@@ -47,3 +47,21 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 ## Git commits
 
 Use the repository skill at `skills/conventional-commits/SKILL.md` whenever creating a commit.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `nornslabs/nuskha`, via the `gh` CLI; external PRs are not a triage surface. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Phase specs
+
+The phase specs are in `docs/specs/`; start with `docs/specs/README.md` and read `00-product-rules.md` before any phase. Design screenshots are in `docs/design/`.
