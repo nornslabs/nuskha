@@ -70,6 +70,36 @@ export const TEXT = {
     download: "Download audio",
     privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
   },
+  reading: {
+    steps: {
+      gate: "It is a prescription",
+      read: "Reading the medicines",
+      write: "Writing in simple words",
+      record: "Recording the audio",
+    },
+    stepStates: { done: "done", now: "in progress", waiting: "waiting" },
+  },
+  // Status screens. A wrong document's headline is scan.wrongDocument.
+  status: {
+    notPrescription: {
+      sentence:
+        "Nuskha only reads prescriptions, so it never has to guess. Please photograph the page your doctor wrote.",
+      primary: "Take another photo",
+      secondary: "It is a prescription, read it anyway",
+    },
+    micOff: {
+      headline: "Your microphone is off",
+      sentence: "Allow it in your browser settings to ask by voice. You can still type, and hear every answer.",
+      primary: "Try again",
+      secondary: "Type instead",
+    },
+    offline: {
+      headline: "You are offline",
+      sentence: "Your saved prescriptions still open and play. Reading a new one needs internet.",
+      primary: "Open saved prescriptions",
+      secondary: "Try again",
+    },
+  },
   conversation: {
     // Read out before a message, so the speaker is not shown by place and colour alone.
     you: "You",
