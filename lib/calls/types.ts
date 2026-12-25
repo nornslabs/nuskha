@@ -1,0 +1,39 @@
+export type CallTakenStatus = "yes" | "not_yet" | "stopped" | "unknown";
+
+export type CallAttemptStatus = "pending" | "connected" | "no_answer" | "busy" | "failed";
+
+export type CallConsentRecord = {
+  prescriptionId: string;
+  patientPhoneEncrypted: string | null;
+  patientConsented: boolean;
+  familyPhoneEncrypted: string | null;
+  familyConsented: boolean;
+  /** Daily call times in "HH:MM" 24-hour local time (08:00-20:59). */
+  dailyTimes: string[];
+  /** Patient timezone offset in minutes from UTC (default 330 for IST). */
+  timezoneOffsetMinutes: number;
+  updatedAt: string;
+};
+
+export type CallAttemptRecord = {
+  attemptId: string;
+  prescriptionId: string;
+  kind: "patient" | "family";
+  webhookSecret: string;
+  retryCount: number;
+  status: CallAttemptStatus;
+  taken: CallTakenStatus | null;
+  medicine: string | null;
+  sideEffect: boolean;
+  wantsCallback: boolean;
+  scheduledFor: string | null;
+  createdAt: string;
+  processedAt: string | null;
+};
+
+export type DailyFamilyAlertKey = {
+  prescriptionId: string;
+  medicine: string;
+  /** YYYY-MM-DD in patient's local time. */
+  dayKey: string;
+};
