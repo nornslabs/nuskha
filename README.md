@@ -76,7 +76,7 @@ flowchart LR
     end
 
     subgraph DATA["Data"]
-        D1[("Supabase Postgres<br/>scans · jobs · results")]
+        D1[("Supabase Postgres<br/>prescriptions · medicines · messages · share links")]
         D2[("Vercel Blob<br/>clips · share file")]
     end
 
@@ -95,7 +95,7 @@ flowchart LR
 | 4. Confidence gate | ≥ 0.6 is fine · 0.4–0.6 asks the patient to confirm · < 0.4 is "not stated". |
 | 5. Explain | One call to Sarvam 105B turns the fields into short spoken sentences, in the patient's language. |
 | 6. Voice | Bulbul reads that text — one clip per medicine, plus a summary and the disclaimer. |
-| 7. Persist | The scan, the clips and a share token. Uploads expire in 24 hours, share links in 48. |
+| 7. Persist | The prescription and its medicines; the photo and clips as private files. Photos are kept at most 24 hours, share links 48. |
 
 ### Scan flow, in sequence
 
@@ -120,7 +120,7 @@ sequenceDiagram
     V-->>S: per-medicine text
     S->>V: bulbul (one clip per medicine)
     V-->>S: audio clips
-    S->>D: save scan, clips, share token
+    S->>D: save prescription, medicines, clips, share link
     W->>S: GET /api/scan/:id (poll every 2 s)
     S-->>W: ready + result
     W-->>U: cards, text first then audio
@@ -209,47 +209,20 @@ pnpm install
 
 **2. Create the database**
 
-Make a Supabase project, then run this in the SQL editor:
+Make a Supabase project, then run each file in `supabase/migrations/` in the SQL editor, in name order (or `supabase db push` with the Supabase CLI).
 
-```sql
-create table scans (
-  id uuid primary key default gen_random_uuid(),
-  created_at timestamptz not null default now(),
-  language text not null,
-  status text not null default 'queued',
-  doc_type text,
-  extracted jsonb,
-  explained jsonb,
-  flags jsonb,
-  expires_at timestamptz
-);
+| Table | Holds |
+|---|---|
+| `prescriptions` | one paper: person, language, status, summary, safety line, photo path |
+| `medicines` | one line of it, each value from the paper with its `ok`/`check`/`missing` state |
+| `messages` | the questions and answers about it |
+| `share_links` | family audio links and when they expire |
 
-create table clips (
-  id uuid primary key default gen_random_uuid(),
-  scan_id uuid references scans(id) on delete cascade,
-  kind text not null,          -- medicine | summary | disclaimer | share
-  url text not null,
-  hash text
-);
-
-create table shares (
-  token text primary key,
-  scan_id uuid references scans(id) on delete cascade,
-  url text not null,
-  bytes integer,
-  expires_at timestamptz not null
-);
-
-alter table scans enable row level security;
-alter table clips enable row level security;
-alter table shares enable row level security;
-```
-
-Row level security is on with no policies, so the anon key can read nothing. The app uses the service-role key from the server only.
+The browser cannot reach the database: row level security is on with no policies, and the anon and authenticated roles hold no privileges. The app uses the service-role key from the server only. `pnpm test:db` checks this against a local Postgres in Docker.
 
 **3. Create the blob store**
 
-In the Vercel dashboard, open Storage → Blob and create a store. Copy the read-write token.
+In the Vercel dashboard, open Storage → Blob and create a **private** store. Copy the read-write token.
 
 **4. Fill in the environment**
 
@@ -270,7 +243,7 @@ Only `NEXT_PUBLIC_APP_URL` is public. Everything else stays on the server.
 
 To run without any accounts, set `NUSKHA_FAKES=1`: Sarvam, the database and file storage are replaced by in-memory fakes. It is refused on the production deployment.
 
-`/health` shows whether the three services are reachable. The database check needs `supabase/migrations/20261225000000_ping.sql`; paste it into the SQL editor.
+`/health` shows whether the three services are reachable. The database check needs the migrations from step 2.
 
 **5. Run it**
 
@@ -282,6 +255,7 @@ pnpm build        # production build
 pnpm lint
 pnpm typecheck
 pnpm test         # server API tests (Vitest)
+pnpm test:db      # database tests on a local Postgres (needs Docker)
 pnpm test:e2e     # browser tests (Playwright); builds and starts the app
 pnpm tsx eval/run-eval.ts   # the accuracy tables
 ```
