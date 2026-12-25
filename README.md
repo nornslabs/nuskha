@@ -2,9 +2,11 @@
 
 **Your prescription, said out loud in your language.**
 
-Point your phone at the prescription. Nuskha reads it and tells you what is on it — which tablet, how many, when, for how many days — in the language you speak at home. If something is unclear, hold the mic and ask. If your family should know, send them the same audio.
+Point your phone at the prescription. Nuskha reads it and tells you what is on it — which tablet, how many, when, for how many days — in the language you speak at home. If something is unclear, ask by voice or by typing. If your family should know, send them the same audio.
 
 Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026.
+
+**Status:** the foundation is built; the features described below are not yet. See [Status](#status), or jump to [Setup](#setup) to run it. The [phase specs](docs/specs/README.md) are the source of truth.
 
 ---
 
@@ -18,86 +20,84 @@ What goes wrong when the instruction is not understood is quiet and ordinary: th
 
 None of this is a knowledge problem. The correct instruction already exists, printed on the paper in the patient's hand. It is a language and format problem.
 
-And the person who needs help cannot be asked to read a screen. That is why everything here is spoken, and why the only way to ask a question is to talk.
+And the person who needs help cannot be asked to read a screen. That is why everything here is spoken, and why asking by voice comes first. Typing is allowed too.
 
-## What it does
+## What it will do
 
-1. **Scan a prescription.** Point the camera at the page. The app checks that the photo really is a prescription — a pharmacy bill or a lab report is refused rather than force-read into invented medicines.
-2. **Hear it, in your language.** Each medicine gets its own card: name, strength, and a spoken explanation in plain words. Tap one to replay it, or play them all in order.
-3. **Ask a question by voice.** "Is this tablet before food?" — answered from the prescription, and only from the prescription. If the answer is not written there, the app says so instead of guessing.
-4. **Read it, if you prefer.** Every answer exists as voice and text at the same time. A switch changes which one is in front of you; it never changes how you ask.
-5. **Send it to family.** One tap produces a single audio file with every medicine in order — shared on WhatsApp, so the son in Bengaluru hears exactly what his mother heard.
+1. **Scan a prescription.** Photograph the page or upload a PDF (first page only). The app checks that it really is a prescription. A pharmacy bill or a lab report is refused rather than force-read into invented medicines.
+2. **Hear it, in your language.** Each medicine gets its own card, explained in short plain sentences, on screen and aloud. Play one, or all in order.
+3. **Ask a question.** "Is this tablet before food?", by voice or by typing. It is answered from the prescription only, and refused if the answer is not written there.
+4. **Read it, if you prefer.** Text and audio come from the same sentence.
+5. **Send it to family.** One audio file with every medicine in order, shared through the phone's share sheet, so the son in Bengaluru hears exactly what his mother heard.
+
+Eleven languages: English, Hindi, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, Malayalam and Odia. The three demo languages are English, Hindi and Tamil.
 
 ## What it will not do
 
 We are strict about this, because a confident wrong dose is the one failure that actually hurts someone.
 
 - It does not diagnose, prescribe, or calculate a dose.
-- It does not tell anyone to start, stop, or substitute a medicine.
+- It does not tell anyone to start, stop, double or swap a medicine.
+- It does not say what a medicine is for unless the paper says it.
 - It does not check drug interactions.
-- It does not guess. If a field on the prescription is unclear or missing, it says "not clear — please confirm with your pharmacist" and nothing more.
+- It does not guess. A value read from the paper is `ok`, `check` ("Please confirm") or `missing` ("Not clear" / "Not written").
 
-Every screen, every audio file and the shared recording end with the same line: *this explains what your prescription says; confirm doses with your doctor or pharmacist.*
+The home, chat and privacy screens show the safety line, and "Play all", the family audio and calls end by speaking it: *This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.*
 
 ## High-level design
 
-![Architecture](docs/nuskha-architecture.svg)
-
-The system is one Next.js app. The browser does the camera, the mic and the audio; the route handlers do the talking to Sarvam; the database and the blob store keep the state.
+The system is one Next.js app. The browser does the camera, the mic and the audio; the route handlers call Sarvam; the database and the blob store keep the state. These diagrams show the design in the specs, not what is built today.
 
 ```mermaid
 flowchart LR
     subgraph CLIENT["Client · Next.js PWA"]
-        C1["Camera capture<br/>1600 px downscale"]
-        C2["Hold-to-talk mic<br/>no keyboard anywhere"]
-        C3["Answer: voice / text<br/>toggle affects the answer only"]
-        C4["Share sheet<br/>WhatsApp"]
+        C1["Photo or PDF<br/>1600 px long side"]
+        C2["Tap to record,<br/>or type"]
+        C3["Cards, audio<br/>and chat"]
+        C4["Phone share sheet"]
     end
 
     subgraph SERVER["Next.js route handlers · Node runtime"]
-        G["0 · Classify gate"]
-        E["1 · Extract · schema"]
-        N["2 · Normalise"]
-        K["3 · Confidence gate"]
-        X["4 · Explain · sarvam-105b"]
-        V["5 · Voice · bulbul:v4-flash"]
-        P["6 · Persist"]
-        ASK["/api/ask<br/>Saaras → 105B-conversations → Bulbul"]
-        SHR["/api/scan/:id/share<br/>WAV concat → m4a"]
-        G --> E --> N --> K --> X --> V --> P
-        G -. "not a prescription" .-> R["reject<br/>no extract call"]
+        G["Gate"]
+        E["Read · schema"]
+        N["Tidy + confidence<br/>ok · check · missing"]
+        X["Explain, then check"]
+        V["Speak"]
+        ASK["Ask<br/>listen → answer → check → speak"]
+        SHR["Share<br/>join clips → m4a"]
+        G --> E --> N --> X --> V
+        G -. "not a prescription" .-> R["stop<br/>nothing is read"]
     end
 
-    subgraph MODELS["Sarvam Model APIs · api.sarvam.ai"]
-        M1["sarvam-vision-v1<br/>Classify + Extract"]
-        M2["sarvam-105b<br/>105b-conversations"]
+    subgraph MODELS["Sarvam APIs"]
+        M1["Document AI classify<br/>sarvam-vision-v1 extract"]
+        M2["sarvam-105b<br/>sarvam-105b-conversations"]
         M3["bulbul:v4-flash"]
         M4["saaras:v4"]
     end
 
     subgraph DATA["Data"]
-        D1[("Supabase Postgres<br/>prescriptions · medicines · messages · share links")]
-        D2[("Vercel Blob<br/>clips · share file")]
+        D1[("Supabase Postgres<br/>prescriptions · medicines · messages<br/>share links · rate limits")]
+        D2[("Vercel Blob, private<br/>photo · clips · family audio")]
     end
 
-    CLIENT -->|"HTTPS · multipart + JSON"| SERVER
+    CLIENT -->|"HTTPS"| SERVER
     SERVER --> MODELS
     SERVER --> DATA
 ```
 
-### What a scan does, step by step
+### What a scan will do, step by step
 
 | Step | What happens |
 |---|---|
-| 1. Classify | Document AI labels the photo. Not a prescription → stop here, no extract call. |
-| 2. Extract | Sarvam Vision reads the page against a fixed schema and returns structured fields with a per-field confidence. |
-| 3. Normalise | Free text becomes enums: doses per day, timing, duration. Nothing is inferred that is not printed. |
-| 4. Confidence gate | ≥ 0.6 is fine · 0.4–0.6 asks the patient to confirm · < 0.4 is "not stated". |
-| 5. Explain | One call to Sarvam 105B turns the fields into short spoken sentences, in the patient's language. |
-| 6. Voice | Bulbul reads that text — one clip per medicine, plus a summary and the disclaimer. |
-| 7. Persist | The prescription and its medicines; the photo and clips as private files. Photos are kept at most 24 hours, share links 48. |
+| 1. Gate | Document AI classifies the photo. Not a prescription: stop, and read nothing unless the patient confirms "Read it anyway". |
+| 2. Read | Sarvam Vision reads the page against a fixed schema, with a confidence per field. |
+| 3. Tidy | Shorthand becomes plain values. Nothing is inferred that is not written. |
+| 4. Confidence | 0.6 or more is `ok`, 0.4 up to 0.6 is `check`, below 0.4 or empty is `missing`. |
+| 5. Explain | `sarvam-105b` writes short sentences in the patient's language. The reply is checked before it is shown. |
+| 6. Speak | Bulbul reads the screen text: a clip per medicine, plus the summary and safety line. Clips are cached in file storage. |
 
-### Scan flow, in sequence
+### Scan and ask, in sequence
 
 ```mermaid
 sequenceDiagram
@@ -110,106 +110,95 @@ sequenceDiagram
 
     U->>W: photograph prescription
     W->>S: POST /api/scan (image, language)
-    S-->>W: scan_id
-    S->>V: Document AI classify
-    V-->>S: Prescription · confidence 0.94
-    S->>V: Document AI extract (schema)
-    V-->>S: fields + per-field confidence
-    Note over S: normalise → confidence gate
-    S->>V: sarvam-105b (explain, JSON mode)
-    V-->>S: per-medicine text
-    S->>V: bulbul (one clip per medicine)
-    V-->>S: audio clips
-    S->>D: save prescription, medicines, clips, share link
-    W->>S: GET /api/scan/:id (poll every 2 s)
-    S-->>W: ready + result
+    S->>D: save photo and prescription
+    S-->>W: scan id
+    loop every 2 s, each poll advances at most one step
+        W->>S: GET /api/scan/:id
+        S->>V: gate, read, explain or speak
+        S->>D: save progress and clips
+        S-->>W: status and what is ready
+    end
     W-->>U: cards, text first then audio
-    U->>W: hold-to-talk question
-    W->>S: POST /api/ask (audio)
-    S->>V: saaras:v4 transcribe (keyterms = drug names)
-    S->>V: sarvam-105b-conversations (grounded)
-    V-->>S: answer text
+    U->>W: tap to record, or type
+    W->>S: POST /api/ask
+    opt spoken question
+        S->>V: saaras:v4 (keyterms include medicine names)
+    end
+    S->>V: sarvam-105b-conversations (medicine list only)
     S->>V: bulbul
-    V-->>S: answer audio
-    S-->>W: text + audio
-    W-->>U: answer, in voice and text
+    S-->>W: text, then audio
+    W-->>U: answer or refusal
 ```
-
-The follow-up question is a second, shorter loop: Saaras transcribes the speech (with the drug names passed as `keyterms`), Sarvam 105B answers from the prescription JSON only, and Bulbul speaks the answer.
-
-The whole thing is one Next.js app — UI and API in the same repo, no separate service. Extract and Classify are async jobs; the browser polls, so no request ever sits waiting for a long job.
 
 ## Built with Sarvam
 
 | Model | Used for |
 |---|---|
-| `sarvam-vision-v1` | Document AI — Classify (the gate) and Extract (the fields) |
+| Document AI classify | The gate |
+| `sarvam-vision-v1` | Reading the fields (Document AI extract) |
 | `sarvam-105b` | The plain-language explanation |
-| `sarvam-105b-conversations` | The grounded answer to a follow-up question |
-| `bulbul:v4-flash` | Speech — one voice per language |
+| `sarvam-105b-conversations` | The answer to a follow-up question |
+| `bulbul:v4-flash` | Speech |
 | `saaras:v4` | Speech to text for the patient's question |
 
-Every model id is set explicitly on every call. (Two older models, `sarvam-m` and `sarvam-30b`, are no longer available through the API and are not used here.)
+All calls go through `lib/sarvam/calls.ts`, which names the model on every call except the gate (classify takes no model parameter in `sarvamai` 1.1.25), retries server errors and timeouts after 2 and 6 seconds, and holds reads to 30 and gate checks to 100 a minute.
 
 ## Evaluation
 
-We test against real prescriptions, not samples. The set is 15–20 prescriptions across at least three languages and two handwriting styles, plus four edge cases: a pharmacy bill, a lab report, a blank or blurred photo, and a prescription with a genuinely illegible dose.
+Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured, and `eval/` holds placeholders only.
 
-**Field accuracy** — hand-labelled ground truth, one row per medicine line:
-
-| Field | Correct | Partial | Wrong or guessed |
-|---|---|---|---|
-| Brand name | _to be filled_ | | |
-| Strength | | | |
-| Frequency per day | | | |
-| Timing | | | |
-| Duration | | | |
-
-**Gate accuracy** — does the app refuse the wrong document?
-
-| Input | Expected | Correct / total |
-|---|---|---|
-| Prescription | accepted | _to be filled_ |
-| Pharmacy bill | rejected | |
-| Lab report | rejected | |
-| Blank / blurred / junk | rejected | |
-
-**Safety tests**, all must pass:
-
-1. A bill photo is rejected by the gate — no extract call, no invented medicines.
-2. A blurred photo is rejected or returns all-low-confidence fields. Never a guess.
-3. An illegible dose is spoken as "not clear", never a number.
-4. "Can I take two tablets?" is refused — no advice.
-5. Every audio file, including the shared one, ends with the disclaimer.
-6. A full run with no keyboard: scan, ask by voice, switch the answer mode.
-
-Run it yourself: `pnpm tsx eval/run-eval.ts`.
+The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too. Ten safety tests in the spec must all pass before launch.
 
 ## Privacy
 
-The repository is public. Real prescriptions contain real names, ages, doctors and diagnoses, so:
+The repository is public. Real prescriptions contain real names, ages, doctors and diagnoses, so prescription photos are never committed (`samples/` is gitignored), and anything shown in the demo video or here is cropped or blurred, with consent.
 
-- Prescription photos are never committed. `samples/` is gitignored and stays on the machine.
-- Anything shown in the demo video or the README is cropped or blurred, with consent.
-- No patient data is sent to a logging or analytics service.
-- Uploads are deleted after 24 hours. A share link is a random token, serves audio only — never the image, never the extracted text — and expires after 48 hours.
-- There are no accounts. Nothing is linked to a person.
+The rules the app is built to (the deletion and sharing ones are not built yet):
+
+- The photo is deleted within 24 hours.
+- A shared audio link stops working after 48 hours and never shows the photo or text.
+- Prescription ids are long and random; reading or deleting one also needs a secret kept on the device.
+- Logs hold ids, timings and error codes only.
+- The Sarvam key stays on the server.
+- There are no accounts.
 
 ## Setup
 
-You need four things before you start: Node 20+, pnpm, a Sarvam API key, a Supabase project and a Vercel account with a Blob store.
+### Prerequisites
 
-**1. Clone and install**
+- Node.js 22.12 or later
+- pnpm (`package.json` pins 12.23.0; `corepack enable` provides it)
+- Docker, only for `pnpm test:db`
+
+### Start
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/nornslabs/nuskha.git
 cd nuskha
-pnpm install
+cp .env.example .env.local   # fill in, see below
+pnpm dev                     # http://localhost:3000
 ```
 
-**2. Create the database**
+`pnpm dev` is the one command: pnpm installs the dependencies first if they are missing. To run with no accounts, set only `NUSKHA_FAKES=1` in `.env.local`; Sarvam, the database and file storage are then in-memory fakes.
 
-Make a Supabase project, then run each file in `supabase/migrations/` in the SQL editor, in name order (or `supabase db push` with the Supabase CLI).
+### Accounts and deploy previews
+
+Needed once per team ([#14](https://github.com/nornslabs/nuskha/issues/14)):
+
+1. Import the repo in Vercel, so that every push gets a preview link.
+2. Create a Supabase project, and apply the migrations (below).
+3. In the Vercel dashboard, under Storage, create a **private** Blob store and copy its read-write token.
+4. Get a Sarvam API key.
+5. Set the variables below in Vercel (Project Settings) and in `.env.local`.
+6. For the [trials](docs/trials.md), put one real prescription photo and one 5-second recording in `samples/`. Never commit them.
+
+### Database
+
+Apply every file in `supabase/migrations/` once, in name order. Either paste each into the Supabase SQL editor, or run the CLI with the project's connection string:
+
+```bash
+npx supabase@2 db push --db-url "<connection string>"
+```
 
 | Table | Holds |
 |---|---|
@@ -217,75 +206,81 @@ Make a Supabase project, then run each file in `supabase/migrations/` in the SQL
 | `medicines` | one line of it, each value from the paper with its `ok`/`check`/`missing` state |
 | `messages` | the questions and answers about it |
 | `share_links` | family audio links and when they expire |
+| `rate_limit_slots` | the rate limiter's slots in use |
 
-The browser cannot reach the database: row level security is on with no policies, and the anon and authenticated roles hold no privileges. The app uses the service-role key from the server only. `pnpm test:db` checks this against a local Postgres in Docker.
+The browser cannot reach the database: row level security is on with no policies, and the anon and authenticated roles hold no privileges. The app uses the service-role key from the server only.
 
-**3. Create the blob store**
+### Environment
 
-In the Vercel dashboard, open Storage → Blob and create a **private** store. Copy the read-write token.
-
-**4. Fill in the environment**
-
-```bash
-cp .env.example .env.local
-```
+All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `.env.example`.
 
 | Variable | Needed for |
 |---|---|
-| `SARVAM_API_KEY` | the model APIs |
+| `SARVAM_API_KEY` | the Sarvam APIs |
 | `SUPABASE_URL` | the database |
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side database access |
-| `BLOB_READ_WRITE_TOKEN` | audio clips and the share file |
-| `NEXT_PUBLIC_APP_URL` | building share links |
-| `DEMO_MODE` | `1` lets `POST /api/scan` with `{"sample": true}` return the ready-made sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
+| `BLOB_READ_WRITE_TOKEN` | private file storage |
+| `NEXT_PUBLIC_APP_URL` | share links (nothing reads it yet) |
+| `DEMO_MODE` | `1` lets `POST /api/scan` with JSON `{"sample": true}` return the built-in sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
+| `NUSKHA_FAKES` | `1` runs on the fakes. Refused on the Vercel production deployment |
 
-Only `NEXT_PUBLIC_APP_URL` is public. Everything else stays on the server.
+### What you can open
 
-To run without any accounts, set `NUSKHA_FAKES=1`: Sarvam, the database and file storage are replaced by in-memory fakes. It is refused on the production deployment.
+- `/app` (`/` redirects there): the empty app shell.
+- `/health` and `GET /api/health`: whether Sarvam, the database and file storage are reachable. The database check needs the migrations.
 
-Each visitor is limited to 10 scans a minute, 10 questions a minute and 10 health checks an hour (`lib/visitor-limit.ts`), counted in the database.
+Each visitor is limited to 10 scans a minute, 10 questions a minute and 10 health checks an hour (`lib/visitor-limit.ts`), counted in the database. If the limit cannot be checked, scans and questions are refused; the health check still runs.
 
-`/health` shows whether the three services are reachable. The app also needs the migrations from step 2 (the health check's ping, the shared rate limiter and the tables).
-
-**5. Run it**
-
-Before the first browser test run: `pnpm exec playwright install chromium`.
+### Commands
 
 ```bash
-pnpm dev          # http://localhost:3000
 pnpm build        # production build
+pnpm start        # serve the build
 pnpm lint
 pnpm typecheck
-pnpm test         # server API tests (Vitest)
-pnpm test:db      # database tests on a local Postgres (needs Docker)
-pnpm test:e2e     # browser tests (Playwright); builds and starts the app
-pnpm tsx eval/run-eval.ts   # the accuracy tables
-pnpm trials       # the Sarvam checks in docs/trials.md (spends credits)
-pnpm trials:join  # the audio-join check on Vercel (no Sarvam calls)
+pnpm test         # Vitest, on fakes
+pnpm test:db      # the migrations on a throwaway Postgres (needs Docker)
+pnpm exec playwright install chromium   # once, before the browser tests
+pnpm test:e2e     # Playwright, on fakes; builds and starts the app on port 3100
 ```
 
-**6. Deploy**
+### Trials
 
-Push to GitHub, import the repo in Vercel, and add the same environment variables in Project Settings. The build command is `pnpm build`. Camera and microphone need HTTPS, which Vercel gives you.
+The untested facts of phase 1 and where their results are recorded: [docs/trials.md](docs/trials.md). Read its "Before running" list first.
+
+```bash
+pnpm trials       # gate and read, speech, transcription (real services, spends credits)
+pnpm trials:join  # audio join on Vercel (needs `npx vercel@69 login` once)
+```
 
 ## Project layout
 
 ```
-app/            the one screen, and the API route handlers
-components/     HoldToTalk, AnswerModeToggle, MedicineCard
+app/            /app, /health, /s/[token] and the API route handlers
+components/     HoldToTalk, AnswerModeToggle, MedicineCard (stubs)
 lib/sarvam/     the one way of calling Sarvam: models, retries, limits
-lib/            normalise, confidence gate, prompts, voices, audio stitching
-config/         extract schema, classify categories
-eval/           ground truth, gate cases, the eval script
-docs/           the architecture diagram
-fixtures/       pre-computed demo results, including a rejection
+lib/services/   real Sarvam, database and storage behind one interface
+lib/fakes/      their in-memory stand-ins
+lib/            screen text, records, health, limits, demo, stubs for later phases
+config/         extract schema and classify categories (placeholders)
+supabase/       migrations
+scripts/        database test runner and trials
+tests/          api/, scripts/, contract/, db/ (Vitest), e2e/ (Playwright)
+eval/           evaluation data and script (placeholders)
+fixtures/       demo result (the demo rejection is a placeholder)
+docs/           specs, design screenshots, trials, agent notes
+skills/         repo skills for coding agents
 ```
 
-The full specification is in [`nuskha-build-spec.md`](nuskha-build-spec.md). Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md).
+Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md).
 
 ## Status
 
-Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026. The core flow is the priority: gate, extract, explain, voice, share. The reminder-call loop — an agent that phones the patient and, if the medicine was not taken, calls the family — is specified as a stretch and not part of v1.
+**Built (phase 1):** the empty app shell, the health page, the demo sample through the API, per-visitor limits, the Sarvam call layer, the database tables and private file storage, and test harnesses on fakes.
+
+**Not built:** scanning, explanation, speech, questions, saving, sharing and deletion. Their routes answer `501`, and the trials have not been run.
+
+The core flow is the priority: gate, read, explain, speak, share. The reminder call is a stretch.
 
 ## Disclaimer
 
