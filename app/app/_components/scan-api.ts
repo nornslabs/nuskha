@@ -83,12 +83,13 @@ export async function continueScan(scan: Scan, body: { retry: true } | { confirm
   if (!response.ok) throw new Error("scan_not_continued");
 }
 
-/** Waits for the explanation. Null when the caller no longer wants it. */
-export async function fetchExplanation(scan: Scan, wanted: () => boolean): Promise<Explanation | null> {
+/** Waits for the explanation in `language`. Null when the caller no longer wants it. */
+export async function fetchExplanation(scan: Scan, language: Language, wanted: () => boolean): Promise<Explanation | null> {
   for (let attempt = 0; attempt < EXPLAIN_ATTEMPTS && wanted(); attempt += 1) {
     const response = await fetch(`/api/scan/${scan.id}/explain`, {
       method: "POST",
-      headers: { "x-prescription-secret": scan.secret },
+      headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+      body: JSON.stringify({ language }),
     });
     if (response.status === 202) {
       await wait(1_000);
