@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
+import { readableMedicine } from "@/lib/readable";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAgent";
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
@@ -211,7 +212,7 @@ export async function placePatientCall(
   }
 
   const medicineSentences = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
     .join(" ");
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
@@ -525,7 +526,7 @@ export async function resolveInboundCall(
   }
 
   const medicines = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
     .join(" ");
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 

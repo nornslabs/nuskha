@@ -119,7 +119,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
                 onSend={onSend}
               />
               <StripCheckButton scan={shown.scan} />
-              <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
+              <PharmacistPrintout medicines={shown.medicines} person={shown.person} safetyLine={shown.safetyLine} />
             </>
           )}
         </>

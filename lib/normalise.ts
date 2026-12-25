@@ -86,7 +86,10 @@ function frequency(text: string): Pick<NormalisedInstruction, "timesPerDay" | "b
     [/\b(?:1\s*)?(?:TDS|TID)\b|\b(?:THRICE DAILY|THRICE A DAY|THREE TIMES DAILY|THREE TIMES A DAY|3 TIMES DAILY|3 TIMES A DAY)\b/, 3, null],
     [/\b(?:1\s*)?QID\b|\b(?:FOUR TIMES DAILY|FOUR TIMES A DAY|4 TIMES DAILY|4 TIMES A DAY)\b/, 4, null],
   ];
-  const match = codes.find(([pattern]) => pattern.test(normalized));
+  const found = codes.filter(([pattern]) => pattern.test(normalized));
+  // "BD at bedtime" says two things: neither is drawn or counted.
+  if (new Set(found.map(([, times]) => times)).size > 1) return { timesPerDay: null, boxes: null, whenNeeded: false, check: true };
+  const [match] = found;
   if (match) return { timesPerDay: match[1], boxes: match[2], whenNeeded: false, check: false };
 
   const times = intervalTimes(normalized) ?? (isOnceDaily(normalized) ? 1 : null);

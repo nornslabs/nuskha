@@ -147,7 +147,13 @@ All calls go through `lib/sarvam/calls.ts`, which names the model on every call 
 
 Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured yet. `pnpm eval` reads the test photos kept on a team member's machine through the app and prints the reading and gate tables; the speed table is still to be added. See [`eval/README.md`](eval/README.md).
 
-The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too. Ten safety tests in the spec must all pass before launch.
+The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too.
+
+Ten safety tests must all pass before launch. One command runs them; it exits non-zero if any fails. See [`eval/safety-cases.md`](eval/safety-cases.md) for what each one checks.
+
+```bash
+pnpm safety   # fakes only, no Sarvam credits; needs `pnpm exec playwright install chromium` once
+```
 
 ## Privacy
 
