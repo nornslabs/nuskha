@@ -80,11 +80,11 @@ function frequency(text: string): Pick<NormalisedInstruction, "timesPerDay" | "b
   }
 
   const codes: Array<[RegExp, number, Boxes | null]> = [
-    [/\b(?:HS|AT BEDTIME|BEDTIME)\b/, 1, [0, 0, 1]],
-    [/\b(?:OD|ONCE DAILY|ONCE A DAY|1 TIMES? DAILY|1 TIMES? A DAY)\b/, 1, null],
-    [/\b(?:BD|BID|TWICE DAILY|TWICE A DAY|2 TIMES DAILY|2 TIMES A DAY)\b/, 2, null],
-    [/\b(?:TDS|TID|THRICE DAILY|THRICE A DAY|THREE TIMES DAILY|THREE TIMES A DAY|3 TIMES DAILY|3 TIMES A DAY)\b/, 3, null],
-    [/\b(?:QID|FOUR TIMES DAILY|FOUR TIMES A DAY|4 TIMES DAILY|4 TIMES A DAY)\b/, 4, null],
+    [/\b(?:1\s*)?HS\b|\b(?:AT BEDTIME|BEDTIME)\b/, 1, [0, 0, 1]],
+    [/\b(?:1\s*)?OD\b|\b(?:ONCE DAILY|ONCE A DAY|1 TIMES? DAILY|1 TIMES? A DAY)\b/, 1, null],
+    [/\b(?:1\s*)?(?:BD|BID)\b|\b(?:TWICE DAILY|TWICE A DAY|2 TIMES DAILY|2 TIMES A DAY)\b/, 2, null],
+    [/\b(?:1\s*)?(?:TDS|TID)\b|\b(?:THRICE DAILY|THRICE A DAY|THREE TIMES DAILY|THREE TIMES A DAY|3 TIMES DAILY|3 TIMES A DAY)\b/, 3, null],
+    [/\b(?:1\s*)?QID\b|\b(?:FOUR TIMES DAILY|FOUR TIMES A DAY|4 TIMES DAILY|4 TIMES A DAY)\b/, 4, null],
   ];
   const match = codes.find(([pattern]) => pattern.test(normalized));
   if (match) return { timesPerDay: match[1], boxes: match[2], whenNeeded: false, check: false };
