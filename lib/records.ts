@@ -81,6 +81,7 @@ export const prescriptionSchema = z.object({
   notSurePrescription: z.boolean(),
   /** Where the photo is in file storage, until it is deleted. */
   photoPath: z.string().nullable(),
+  conversationId: z.string().nullable().optional(),
 });
 
 /** A prescription read back, with its conversation. */

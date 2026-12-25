@@ -39,6 +39,7 @@ function emptyMedicine(): Medicine[] {
 function resultFor(prescription: SavedPrescription, state: ScanWorkflowState, timedOut = false): ScanResult {
   return {
     id: prescription.id,
+    conversationId: prescription.conversationId ?? null,
     status: prescription.status,
     notSurePrescription: prescription.notSurePrescription,
     firstPageOnly: state.firstPageOnly,
@@ -70,6 +71,7 @@ export async function createScan(input: {
   file: File;
   language?: string | null;
   person?: string | null;
+  conversationId?: string | null;
 }): Promise<ScanResult> {
   const language = input.language || "en-IN";
   if (!LANGUAGES.has(language as Language)) throw new ScanRequestError("bad_language");
@@ -81,8 +83,21 @@ export async function createScan(input: {
   const secret = randomBytes(32).toString("base64url");
   const photoPath = `prescriptions/${id}/${prepared.contentType === "application/pdf" ? "source.pdf" : "photo.jpg"}`;
   const services = getServices();
+  const requestedConvId = input.conversationId?.trim() || null;
+  let conversationId: string | undefined;
+  try {
+    const existingConv = requestedConvId ? await services.database.findConversation(requestedConvId) : null;
+    const conversation = existingConv ?? (await services.database.createConversation(requestedConvId ?? undefined));
+    conversationId = conversation.id;
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? (error as { code: string | number }).code : null;
+    if (code !== "42P01" && code !== "42703" && code !== "PGRST204" && code !== "PGRST205" && code !== 404) {
+      throw error;
+    }
+  }
   const prescription: Prescription = {
     id,
+    ...(conversationId ? { conversationId } : {}),
     createdAt: new Date().toISOString(),
     secretHash: hashSecret(secret),
     person: person as ScanPerson | null,

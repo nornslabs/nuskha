@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { DatabaseService, NewScanTurn, ScanTurnRecord } from "./types";
+import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
@@ -24,6 +24,13 @@ const camelKeys = (row: Row) =>
 
 const omit = (row: Row, ...keys: string[]): Row =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
+
+const MISSING_SCHEMA_CODES = new Set<string | number>(["42P01", "42703", "PGRST204", "PGRST205", 404]);
+
+export function isMissingSchemaError(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("code" in error)) return false;
+  return MISSING_SCHEMA_CODES.has((error as { code: string | number }).code);
+}
 
 /** P4: the database's message can quote the data, so only its code travels on. */
 function check(operation: string, { error, status }: { error: { code?: string } | null; status: number }) {
@@ -371,6 +378,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*")
       .eq("scan_id", scanId)
       .order("created_at", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list scan turns", result);
     return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
   },
@@ -386,5 +394,40 @@ export const supabaseDatabase: DatabaseService = {
       .limit(1);
     check("check family call attempt cooldown", result);
     return (result.data?.length ?? 0) > 0;
+  },
+
+  async createConversation(id) {
+    const query = id && UUID.test(id)
+      ? createAdminClient().from("conversations").upsert({ id }, { onConflict: "id" })
+      : createAdminClient().from("conversations").insert({});
+    const result = await query.select("*").single();
+    check("create conversation", result);
+    return camelKeys(result.data) as ConversationRecord;
+  },
+
+  async findConversation(id) {
+    if (!UUID.test(id)) return null;
+    const result = await createAdminClient()
+      .from("conversations")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("find conversation", result);
+    return result.data ? (camelKeys(result.data) as ConversationRecord) : null;
+  },
+
+  async listConversationScans(conversationId) {
+    if (!UUID.test(conversationId)) return [];
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("*, medicines(*), messages(*)")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .order("position", { referencedTable: "medicines" })
+      .order("id", { referencedTable: "messages" });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list conversation scans", result);
+    return (result.data ?? []).map(toSavedPrescription);
   },
 };

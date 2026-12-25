@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/design/Button";
+import { Icon } from "@/components/design/Icon";
+import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
+import { Message } from "@/components/design/Message";
 import { TEXT } from "@/lib/text";
 import { useSheet } from "../../_nav/navigation";
 import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
+import { fetchConversation, savedConversationId, type ConversationResponse } from "../scan-api";
 import { ChatTurns } from "./ChatTurns";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
 import { PaperSnippet } from "./PaperSnippet";
-import { PlayActions } from "./PlayActions";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
 
@@ -75,6 +78,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const sheet = useSheet("medicine");
   const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
+  const [convData, setConvData] = useState<ConversationResponse | null>(null);
   // An answer being heard, or failing, is not the prescription's audio. Nor is
   // what the open sheet plays: it says how that is getting on itself.
   const own: typeof player =
@@ -85,37 +89,121 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
     if (load) play([{ key: "summary", load }]);
   }, [variant, play]);
 
+  useEffect(() => {
+    const scan = shown.scan;
+    const convId = scan?.conversationId ?? savedConversationId();
+    if (!scan || !convId) return;
+    let active = true;
+    void fetchConversation(convId, scan.secret)
+      .then((data) => {
+        if (active) setConvData(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [shown.scan]);
+
+  const busy = own.status === "loading" || own.status === "playing";
+  const comparison = convData?.comparison ?? null;
+  const earlierScans = convData ? convData.scans.filter((s) => s.id !== shown.scan?.id) : [];
+
+  function speakComparison() {
+    if (!comparison || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(comparison.spokenLine));
+  }
+
   return (
-    <main className="flex flex-1 flex-col gap-3 px-5 pt-2 pb-4">
-      <PaperSnippet medicines={shown.medicines} />
-      <Heading count={shown.medicines.length} person={shown.person} />
-      <Banners shown={shown} />
-      {shown.medicines.length === 0 ? (
-        <NoMedicines onRetake={onRetake} />
-      ) : (
-        <>
-          <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
-            {shown.summary}
-          </p>
-          <PlayActions
-            player={own}
-            scan={shown.scan}
-            medicines={shown.medicines}
-            person={shown.person}
-            onPlayAll={() => play(clips.all)}
-            onSend={onSend}
-          />
-          <NextDoseCard medicines={shown.medicines} />
-          <MedicineList
-            medicines={shown.medicines}
-            lang={lang}
-            playingKey={heard}
-            onOpen={(medicine) => sheet.show({ medicine })}
-          />
-        </>
+    <>
+      <main className="flex flex-1 flex-col gap-3 px-5 pt-2 pb-6">
+        <PaperSnippet medicines={shown.medicines} />
+        <Heading count={shown.medicines.length} person={shown.person} />
+        <p className="text-label text-ink-secondary">{TEXT.language.englishNames[shown.language]}</p>
+        <Banners shown={shown} />
+        {comparison && (
+          <section
+            aria-label={TEXT.medicines.comparisonHeading}
+            className={`rounded-2xl border p-3.5 ${comparison.hasMismatch ? "border-warning bg-card" : "border-line bg-card"}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-label font-semibold">{TEXT.medicines.comparisonHeading}</p>
+              <Button variant="text" className="min-h-12 px-2" onClick={speakComparison}>
+                {TEXT.medicines.hearComparison}
+              </Button>
+            </div>
+            <ul className="mt-1.5 flex flex-col gap-1 text-body">
+              {comparison.items.map((item, idx) => (
+                <li key={idx}>{item.message}</li>
+              ))}
+            </ul>
+            {comparison.closingLine && (
+              <p className="mt-2 text-label font-medium text-warning">{comparison.closingLine}</p>
+            )}
+          </section>
+        )}
+        {shown.medicines.length === 0 ? (
+          <NoMedicines onRetake={onRetake} />
+        ) : (
+          <>
+            <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
+              {shown.summary}
+            </p>
+            <NextDoseCard medicines={shown.medicines} />
+            <MedicineList
+              medicines={shown.medicines}
+              lang={lang}
+              playingKey={heard}
+              onOpen={(medicine) => sheet.show({ medicine })}
+            />
+          </>
+        )}
+        <ChatTurns chat={chat} />
+        {earlierScans.map((older) => (
+          <section key={older.id} className="mt-2 flex flex-col gap-2 border-t border-hairline pt-4">
+            <p className="text-label font-semibold text-ink-secondary">
+              {TEXT.medicines.earlierPrescription}
+            </p>
+            {older.explanationSummary && <p className="text-body">{older.explanationSummary}</p>}
+            <MedicineList
+              medicines={older.medicines}
+              lang={older.language.slice(0, 2)}
+              playingKey={null}
+              onOpen={() => {}}
+            />
+            {older.turns.map((t) => (
+              <div key={t.id} className="flex flex-col gap-2">
+                <Message from="patient" text={t.questionText} lang={older.language.slice(0, 2)} />
+                <Message from="nuskha" text={t.answerText} lang={older.language.slice(0, 2)} />
+              </div>
+            ))}
+          </section>
+        ))}
+        <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
+      </main>
+      {shown.medicines.length > 0 && (
+        <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+          <div className="mx-auto flex max-w-chat flex-col gap-2">
+            <p lang={lang} className="text-safety text-ink-secondary">
+              {shown.safetyLine || TEXT.safetyLine}
+            </p>
+            {own.status === "loading" && (
+              <p role="status" className="text-label text-ink-secondary">{TEXT.explanation.loadingAudio}</p>
+            )}
+            {own.status === "failed" && (
+              <p role="status" className="text-label text-warning">{TEXT.explanation.audioFailed}</p>
+            )}
+            <Button className="min-h-12 w-full" onClick={busy ? own.stop : () => play(clips.all)}>
+              <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
+              {busy ? TEXT.explanation.stop : TEXT.explanation.playAll}
+            </Button>
+            <Button variant="white" className="min-h-12 w-full border border-line" onClick={onSend}>
+              <Icon d={SEND_PLANE} />
+              {TEXT.medicines.sendToFamily}
+            </Button>
+          </div>
+        </footer>
       )}
-      <ChatTurns chat={chat} />
-      <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
-    </main>
+    </>
   );
 }

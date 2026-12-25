@@ -3,16 +3,18 @@
 // What the screens about one prescription share: its header, the safety line and
 // the message box, and which prescription they show.
 import type { ComponentType } from "react";
-import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
+import { Icon } from "@/components/design/Icon";
+import { IconButton } from "@/components/design/IconButton";
+import { CHEVRON_RIGHT, SLIDERS } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
-import { goToStart, navigate, useSheet } from "../../_nav/navigation";
+import { goToStart, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
 import { useLanguageChange } from "../use-language-change";
-import { Composer } from "./Composer";
 import { fromReal, fromSample, type Shown } from "./shown";
+import { ToolsSheet } from "./ToolsSheet";
 import { useConversation, type Conversation } from "./use-conversation";
 
 export type BodyProps = { shown: Shown; chat: Conversation; startOver: () => void };
@@ -24,53 +26,42 @@ type FrameProps = {
   onAsk?: () => void;
 };
 
-/** Under a long list it stays at the bottom of the screen. Its band is full width. */
-function Foot({ shown, chat }: { shown: Shown; chat: Conversation }) {
-  return (
-    <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-      {/* The chat column, less the footer's padding. */}
-      <div className="mx-auto max-w-[calc(var(--container-chat)-1.5rem)]">
-        {/* From 1100 wide the panel says it instead. */}
-        <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary large:hidden">
-          {shown.safetyLine || TEXT.safetyLine}
-        </p>
-        <Composer chat={chat} />
-      </div>
-    </footer>
-  );
-}
-
-function Header({ shown, onNewPrescription }: { shown: Shown; onNewPrescription: () => void }) {
+function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
   const { entry, flow } = useApp();
-  const sheet = useSheet("language");
+  const tools = useSheet("tools");
   const change = useLanguageChange();
+  const currentLanguage = entry.data.prescription?.language ?? flow.language;
 
   return (
-    <AppHeader
-      title={shown.person ?? TEXT.appName}
-      language={{
-        value: entry.data.prescription?.language ?? flow.language,
-        onChange: change,
-        open: sheet.open,
-        onOpen: () => sheet.show(),
-        onClose: sheet.close,
-      }}
-      onNewPrescription={onNewPrescription}
-      onMenu={() => navigate("saved")}
-    />
+    <>
+      <header className="sticky top-0 z-20 flex items-center bg-page px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
+        <IconButton variant="text" className="size-12!" label={TEXT.back} onClick={onBack}>
+          <Icon d={CHEVRON_RIGHT} className="rotate-180" />
+        </IconButton>
+        <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? TEXT.appName}</span>
+        <IconButton variant="text" className="size-12!" label={TEXT.medicines.tools} onClick={() => tools.show()}>
+          <Icon d={SLIDERS} />
+        </IconButton>
+      </header>
+      <ToolsSheet
+        open={tools.open}
+        onClose={tools.close}
+        scan={shown.scan}
+        medicines={shown.medicines}
+        person={shown.person}
+        language={currentLanguage}
+        onLanguageChange={(next) => {
+          if (!entry.data.prescription) tools.close();
+          change(next);
+        }}
+      />
+    </>
   );
 }
 
-function Frame({ shown, Body, onAsk }: FrameProps) {
+function Frame({ shown, Body }: FrameProps) {
   const { flow } = useApp();
   const chat = useConversation(shown);
-  const asking: Conversation = {
-    ...chat,
-    send: (text) => {
-      chat.send(text);
-      onAsk?.();
-    },
-  };
 
   function startOver() {
     flow.startOver();
@@ -80,12 +71,11 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
   return (
     <>
       <Haze size="strip" />
-      <Header shown={shown} onNewPrescription={startOver} />
+      <Header shown={shown} onBack={startOver} />
       {/* The chat column (R8.5). A phone has no box of its own for it. */}
       <div className="contents tablet:mx-auto tablet:flex tablet:w-full tablet:max-w-chat tablet:flex-1 tablet:flex-col">
         <Body shown={shown} chat={chat} startOver={startOver} />
       </div>
-      <Foot shown={shown} chat={asking} />
     </>
   );
 }

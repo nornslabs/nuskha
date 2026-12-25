@@ -1,0 +1,95 @@
+import sharp from "sharp";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { GET as getConversationRoute } from "@/app/api/conversations/[id]/route";
+import { POST as scanRoute } from "@/app/api/scan/route";
+import { fakeServices, fakes } from "@/lib/fakes";
+import { aMedicine } from "../contract/records";
+
+async function photoFile(name = "rx.jpg") {
+  const bytes = await sharp({
+    create: { width: 120, height: 80, channels: 3, background: { r: 245, g: 245, b: 245 } },
+  })
+    .jpeg()
+    .toBuffer();
+  return new File([Uint8Array.from(bytes)], name, { type: "image/jpeg" });
+}
+
+beforeEach(() => {
+  vi.stubEnv("NUSKHA_FAKES", "1");
+  vi.stubEnv("DEMO_MODE", "0");
+  fakes.reset();
+});
+
+describe("Multi-scan conversations API", () => {
+  test("POST /api/scan attaches to existing conversation_id and GET /api/conversations/:id returns scans newest first with comparison", async () => {
+    // First upload creates a conversation
+    const form1 = new FormData();
+    form1.set("file", await photoFile("rx1.jpg"));
+    form1.set("language", "en-IN");
+    const res1 = await scanRoute(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "x-real-ip": "203.0.113.90" },
+        body: form1,
+      }),
+    );
+    expect(res1.status).toBe(201);
+    const body1 = await res1.json();
+    expect(typeof body1.conversationId).toBe("string");
+
+    // Second upload with conversation_id reuses the same conversation
+    const form2 = new FormData();
+    form2.set("file", await photoFile("rx2.jpg"));
+    form2.set("language", "en-IN");
+    form2.set("conversation_id", body1.conversationId);
+    const res2 = await scanRoute(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "x-real-ip": "203.0.113.91" },
+        body: form2,
+      }),
+    );
+    expect(res2.status).toBe(201);
+    const body2 = await res2.json();
+    expect(body2.conversationId).toBe(body1.conversationId);
+
+    // Seed extracted medicines & a turn so GET /api/conversations/:id returns comparison + turns
+    const rx1 = (await fakeServices.database.findPrescription(body1.id))!;
+    const rx2 = (await fakeServices.database.findPrescription(body2.id))!;
+    await fakeServices.database.savePrescription({
+      ...rx1,
+      createdAt: "2026-12-25T10:00:00.000Z",
+      status: "ready",
+      medicines: [{ ...aMedicine("Metformin"), strength: { value: "500 mg", state: "ok" } }],
+    });
+    await fakeServices.database.savePrescription({
+      ...rx2,
+      createdAt: "2026-12-25T11:00:00.000Z",
+      status: "ready",
+      medicines: [{ ...aMedicine("Metformin"), strength: { value: "850 mg", state: "ok" } }],
+    });
+    await fakeServices.database.saveScanTurn({
+      scanId: rx1.id,
+      questionText: "When to take Metformin?",
+      answerText: "After food.",
+      answerAudioUrl: null,
+      grounded: true,
+    });
+
+    const convRes = await getConversationRoute(
+      new Request(`http://localhost/api/conversations/${body1.conversationId}`, {
+        headers: { "x-real-ip": "203.0.113.92", "x-prescription-secret": body2.secret },
+      }),
+      { params: Promise.resolve({ id: body1.conversationId }) },
+    );
+    expect(convRes.status).toBe(200);
+    const conv = await convRes.json();
+    expect(conv.id).toBe(body1.conversationId);
+    expect(conv.scans).toHaveLength(2);
+    expect(conv.scans[0].id).toBe(rx2.id); // newest first
+    expect(conv.scans[1].id).toBe(rx1.id);
+    expect(conv.scans[1].turns).toHaveLength(1);
+    expect(conv.comparison?.hasMismatch).toBe(true);
+    expect(conv.comparison?.spokenLine).toContain("Same medicine, different strength");
+  });
+});

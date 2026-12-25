@@ -37,6 +37,7 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
         try {
           const result = await api.fetchScan(current);
           if (!active) return;
+          if (result.conversationId) api.saveConversationId(result.conversationId);
           const { status, summary, timedOut, explanation } = result;
 
           if (status === "ready") {

@@ -292,4 +292,32 @@ export const fakeDatabase: DatabaseService = {
     }
     return false;
   },
+
+  async createConversation(id) {
+    await respond("database");
+    const convId = id ?? randomUUID();
+    const existing = state.conversations.get(convId);
+    if (existing) return structuredClone(existing);
+    const record = { id: convId, createdAt: new Date().toISOString() };
+    state.conversations.set(convId, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async findConversation(id) {
+    await respond("database");
+    return structuredClone(state.conversations.get(id) ?? null);
+  },
+
+  async listConversationScans(conversationId) {
+    await respond("database");
+    const matches = [...state.prescriptions.values()]
+      .filter((rx) => rx.conversationId === conversationId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return structuredClone(
+      matches.map((rx) => ({
+        ...rx,
+        messages: [...(state.messages.get(rx.id) ?? [])],
+      })),
+    );
+  },
 };

@@ -4,7 +4,6 @@ import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
-import { HomeMessageBox } from "../_components/HomeMessageBox";
 import { HomeScreen } from "../_components/HomeScreen";
 import { InstallOffer } from "../_components/InstallOffer";
 import { useFileDrop } from "../_components/use-file-drop";
@@ -48,7 +47,6 @@ export default function Home() {
         <p className="mb-3 px-2 text-safety text-ink-secondary tablet:order-last tablet:mt-3 tablet:mb-0 tablet:text-center">
           {TEXT.safetyLine}
         </p>
-        <HomeMessageBox onAdd={pickers.upload} />
       </footer>
     </>
   );

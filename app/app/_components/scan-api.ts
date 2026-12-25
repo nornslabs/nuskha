@@ -1,7 +1,8 @@
 import type { Language, Medicine } from "@/lib/records";
+import type { PrescriptionComparison } from "@/lib/scan/compare";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
-export type Scan = { id: string; secret: string };
+export type Scan = { id: string; secret: string; conversationId?: string | null };
 
 export type Explanation = {
   language: Language;
@@ -14,6 +15,8 @@ export type Explanation = {
 };
 
 export type ScanResponse = {
+  id?: string;
+  conversationId?: string | null;
   status: "uploaded" | "checking" | "rejected" | "reading" | "ready" | "failed";
   summary: string | null;
   timedOut: boolean;
@@ -23,7 +26,29 @@ export type ScanResponse = {
   explanation?: Explanation;
 };
 
+export type ConversationScanEntry = {
+  id: string;
+  createdAt: string;
+  person: string | null;
+  language: Language;
+  status: ScanResponse["status"];
+  summary: string | null;
+  explanationSummary: string | null;
+  safetyLine: string | null;
+  medicines: Medicine[];
+  notSurePrescription: boolean;
+  turns: ScanTurnRecord[];
+};
+
+export type ConversationResponse = {
+  id: string;
+  createdAt: string;
+  scans: ConversationScanEntry[];
+  comparison: PrescriptionComparison | null;
+};
+
 const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
+const CONVERSATION_KEY = "nuskha.conversation-id.v1";
 const EXPLAIN_ATTEMPTS = 90;
 const RECORD_TIMEOUT_MS = 30_000;
 const SPEECH_ATTEMPTS = 90;
@@ -62,8 +87,28 @@ function setScanUrlParam(id: string | null) {
   window.history.replaceState(window.history.state, "", url.toString());
 }
 
+export function savedConversationId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(CONVERSATION_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveConversationId(id: string | null | undefined) {
+  if (typeof window === "undefined" || !id) return;
+  window.localStorage.setItem(CONVERSATION_KEY, id);
+}
+
+export function forgetConversationId() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(CONVERSATION_KEY);
+}
+
 export function saveScan(scan: Scan) {
   window.localStorage.setItem(DEVICE_SCAN_KEY, JSON.stringify(scan));
+  if (scan.conversationId) saveConversationId(scan.conversationId);
   setScanUrlParam(scan.id);
 }
 
@@ -76,10 +121,26 @@ export async function uploadScan(file: File, language: Language): Promise<Scan> 
   const form = new FormData();
   form.set("file", file);
   form.set("language", language);
+  const existingConvId = savedConversationId();
+  if (existingConvId) form.set("conversation_id", existingConvId);
   const response = await fetch("/api/scan", { method: "POST", body: form });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? "upload_failed");
-  return { id: result.id as string, secret: result.secret as string };
+  if (typeof result.conversationId === "string") saveConversationId(result.conversationId);
+  return {
+    id: result.id as string,
+    secret: result.secret as string,
+    conversationId: (result.conversationId as string | null | undefined) ?? existingConvId ?? null,
+  };
+}
+
+export async function fetchConversation(conversationId: string, secret: string): Promise<ConversationResponse> {
+  const response = await fetch(`/api/conversations/${conversationId}`, {
+    headers: { "x-prescription-secret": secret },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("conversation_unavailable");
+  return (await response.json()) as ConversationResponse;
 }
 
 /** True once the server no longer holds it. */
