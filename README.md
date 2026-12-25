@@ -270,10 +270,15 @@ Only the two `NEXT_PUBLIC_` values are public. Everything else stays on the serv
 
 **5. Run it**
 
+Before the first browser test run: `pnpm exec playwright install chromium`.
+
 ```bash
 pnpm dev          # http://localhost:3000
 pnpm build        # production build
 pnpm lint
+pnpm typecheck
+pnpm test         # server API tests (Vitest)
+pnpm test:e2e     # browser tests (Playwright); builds and starts the app
 pnpm tsx eval/run-eval.ts   # the accuracy tables
 ```
 
