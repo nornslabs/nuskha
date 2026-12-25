@@ -32,7 +32,13 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
   }, [open]);
 
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} className={styles.sheet}>
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      // The close event arrives late, sometimes after the sheet has been reopened.
+      onClose={() => !ref.current?.open && onClose()}
+      className={styles.sheet}
+    >
       {open && (
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-center justify-between gap-3">
