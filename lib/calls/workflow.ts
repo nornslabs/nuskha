@@ -3,6 +3,7 @@ import { secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAgent";
+import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { getServices } from "@/lib/services";
 import { createShareLink } from "@/lib/share/workflow";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
@@ -90,13 +91,14 @@ export async function getConsentSummary(id: string, secret: string | null): Prom
   const prescription = await authorizedPrescription(id, secret);
   if (!prescription) return null;
   const consent = await getServices().database.findCallConsent(id);
+  const derivedTimes = buildDoseTimeline(prescription.medicines).dailyTimes.filter((t) => TIME_HHMM.test(t));
   return {
     callingEnabled: isCallingEnabled(),
     patientPhoneMasked: maskEncryptedPhone(consent?.patientPhoneEncrypted ?? null),
     patientConsented: consent?.patientConsented ?? false,
     familyPhoneMasked: maskEncryptedPhone(consent?.familyPhoneEncrypted ?? null),
     familyConsented: consent?.familyConsented ?? false,
-    dailyTimes: consent?.dailyTimes ?? [],
+    dailyTimes: consent?.dailyTimes?.length ? consent.dailyTimes : derivedTimes,
     timezoneOffsetMinutes: consent?.timezoneOffsetMinutes ?? 330,
   };
 }
@@ -134,7 +136,8 @@ export async function saveConsent(
     }
   }
 
-  const dailyTimes = input.dailyTimes ?? existing?.dailyTimes ?? [];
+  const derivedTimes = buildDoseTimeline(prescription.medicines).dailyTimes.filter((t) => TIME_HHMM.test(t));
+  const dailyTimes = input.dailyTimes ?? (existing?.dailyTimes?.length ? existing.dailyTimes : derivedTimes);
   for (const time of dailyTimes) {
     if (!TIME_HHMM.test(time)) throw new CallWorkflowError("invalid_time");
   }
