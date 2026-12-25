@@ -9,19 +9,26 @@ function wav(base64: string): Blob {
   return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
 }
 
-export async function answerFor(shown: Shown, question: string): Promise<Reply> {
+export async function answerFor(shown: Shown, question: string, answerLanguage?: Shown["language"]): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { text, language, sources, audio } = await askQuestion(shown.scan, question, shown);
-  return { text, language, sources, load: audio ? () => Promise.resolve(wav(audio)) : null };
+  const { kind, text, language, sources, audio } = await askQuestion(shown.scan, question, shown, answerLanguage);
+  return {
+    text,
+    language,
+    sources,
+    grounded: kind !== "refusal",
+    load: audio ? () => Promise.resolve(wav(audio)) : null,
+  };
 }
 
 /** The questions a sample already holds, each answer with the line it rests on. */
 export function sampleTurns({ messages, language }: Shown): Turn[] {
-  return messages.map(({ sender, text, originalLine }, index) => ({
+  return messages.map(({ sender, text, originalLine, grounded }, index) => ({
     id: index + 1,
     from: sender,
     text,
     language,
+    grounded,
     sources: originalLine ? [{ medicine: "", originalLine }] : [],
     load: sender === "nuskha" ? silentClip : null,
   }));

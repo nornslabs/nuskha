@@ -14,6 +14,7 @@ import { DeleteConfirm } from "../_components/DeleteConfirm";
 import { forgetPrescription } from "../_components/forget-prescription";
 import { toListItem } from "../_components/saved/from-device";
 import { groupSaved } from "../_components/saved/group";
+import { CompareSaved } from "../_components/saved/CompareSaved";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
 import { savedSample } from "../_sample/prescriptions";
@@ -137,6 +138,7 @@ export default function Saved() {
             onDelete={({ id }) => sheet.show({ deleting: id })}
           />
         ))}
+        <CompareSaved list={list} />
         {/* The list lives only here (R7.5). */}
         <p className="text-label text-ink-secondary">{words.deviceOnly}</p>
       </main>

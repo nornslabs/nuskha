@@ -476,6 +476,82 @@ export async function processCallWebhook(
   return { outcome: "family_called", followUpAttemptId: familyResult.attemptId };
 }
 
+export type InboundCallInput = {
+  scanId?: string;
+  prescriptionSecret?: string;
+  callerPhone?: string;
+  patientName?: string;
+};
+
+export type InboundCallOutcome =
+  | { outcome: "ok"; agent_variables: { patient_name: string; language: string; medicines: string; safety_line: string } }
+  | { outcome: "unauthorized" | "no_consent" | "not_found" };
+
+/**
+ * Resolve an inbound Sarvam Voice Agent webhook into read-only `agent_variables`
+ * containing the prescription's explanation sentences and safety line (R9.4, R9.5, R9.11, P3).
+ */
+export async function resolveInboundCall(
+  input: InboundCallInput,
+  options: { signatureVerified?: boolean } = {},
+): Promise<InboundCallOutcome> {
+  const hasSigningSecret = Boolean(process.env.SARVAM_WEBHOOK_SECRET ?? process.env.CALLING_WEBHOOK_SECRET);
+  if (hasSigningSecret && options.signatureVerified === false) {
+    return { outcome: "unauthorized" };
+  }
+  if (!hasSigningSecret && !input.prescriptionSecret) {
+    return { outcome: "unauthorized" };
+  }
+
+  const { database } = getServices();
+  if (!input.scanId) return { outcome: "not_found" };
+
+  const prescription = await database.findPrescription(input.scanId);
+  if (!prescription) return { outcome: "not_found" };
+
+  if (!hasSigningSecret && (!input.prescriptionSecret || !secretMatches(input.prescriptionSecret, prescription.secretHash))) {
+    return { outcome: "unauthorized" };
+  }
+
+  const consent = await database.findCallConsent(prescription.id);
+  const hasConsent = Boolean(consent && (consent.patientConsented || consent.familyConsented));
+  if (!hasConsent) {
+    return { outcome: "no_consent" };
+  }
+
+  if (input.callerPhone) {
+    const normalizedCaller = normalizePhone(input.callerPhone);
+    const allowedPhones = [
+      consent?.patientConsented && consent.patientPhoneEncrypted ? decryptPhone(consent.patientPhoneEncrypted) : null,
+      consent?.familyConsented && consent.familyPhoneEncrypted ? decryptPhone(consent.familyPhoneEncrypted) : null,
+    ].filter((p): p is string => Boolean(p));
+    if (!normalizedCaller || (allowedPhones.length > 0 && !allowedPhones.includes(normalizedCaller))) {
+      return { outcome: "unauthorized" };
+    }
+  }
+
+  if (input.patientName && prescription.person) {
+    if (prescription.person.trim().toLowerCase() !== input.patientName.trim().toLowerCase()) {
+      return { outcome: "not_found" };
+    }
+  }
+
+  const medicines = prescription.medicines
+    .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+    .join(" ");
+  const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
+
+  return {
+    outcome: "ok",
+    agent_variables: {
+      patient_name: prescription.person ?? "Patient",
+      language: LANGUAGE_NAME[prescription.language],
+      medicines,
+      safety_line: safetyLine,
+    },
+  };
+}
+
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
 export async function runScheduledCalls(now = new Date()): Promise<{ triggered: number }> {
   if (!isCallingEnabled()) return { triggered: 0 };

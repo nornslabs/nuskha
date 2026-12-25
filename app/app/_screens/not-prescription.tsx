@@ -71,7 +71,18 @@ export default function NotPrescription() {
         }
         headline={headline}
         sentence={note ? `${note} ${words.sentence}` : words.sentence}
-        notice={!sample && flow.error && <ErrorAlert message={flow.error} />}
+        notice={
+          !sample && flow.error ? (
+            <ErrorAlert message={flow.error} />
+          ) : (
+            <p
+              role="status"
+              className="text-label inline-flex rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
+            >
+              Stopped before reading — not a prescription
+            </p>
+          )
+        }
         primary={{
           children: (
             <>
