@@ -19,6 +19,41 @@ export type ChoiceGroupProps<Value extends string> = {
 
 type LookProps = { listClassName: string; optionClassName: string };
 
+type ChoiceProps<Value extends string> = Pick<ChoiceGroupProps<Value>, "disabled" | "onChange"> & {
+  name: string;
+  option: ChoiceGroupProps<Value>["options"][number];
+  checked: boolean;
+  state?: string;
+  className: string;
+};
+
+function Choice<Value extends string>({ name, option, checked, disabled, state, onChange, className }: ChoiceProps<Value>) {
+  return (
+    <label
+      className={classNames(
+        "group text-body relative flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-full py-2 text-center font-semibold wrap-anywhere",
+        className,
+      )}
+    >
+      {/* Covers the whole option, so the touch target and focus ring do too. */}
+      <input
+        type="radio"
+        name={name}
+        value={option.value}
+        checked={checked}
+        disabled={disabled}
+        data-state={state}
+        onChange={() => onChange(option.value)}
+        className="absolute inset-0 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed"
+      />
+      <span className="hidden group-has-checked:inline-flex">
+        <Icon d={TICK} />
+      </span>
+      {option.label}
+    </label>
+  );
+}
+
 /**
  * One value out of a few. Native radios, so arrow keys move the choice and screen
  * readers announce it. The picked one also gets a tick, not only a colour (R2.7).
@@ -42,29 +77,16 @@ export function ChoiceGroup<Value extends string>({
       </span>
       <div className={listClassName}>
         {options.map((option) => (
-          <label
+          <Choice
             key={option.value}
-            className={classNames(
-              "group text-body relative flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-full py-2 text-center font-semibold wrap-anywhere",
-              optionClassName,
-            )}
-          >
-            {/* Covers the whole option, so the touch target and focus ring do too. */}
-            <input
-              type="radio"
-              name={id}
-              value={option.value}
-              checked={option.value === value}
-              disabled={disabled}
-              data-state={state}
-              onChange={() => onChange(option.value)}
-              className="absolute inset-0 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed"
-            />
-            <span className="hidden group-has-checked:inline-flex">
-              <Icon d={TICK} />
-            </span>
-            {option.label}
-          </label>
+            name={id}
+            option={option}
+            checked={option.value === value}
+            disabled={disabled}
+            state={state}
+            onChange={onChange}
+            className={optionClassName}
+          />
         ))}
       </div>
     </div>

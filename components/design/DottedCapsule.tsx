@@ -2,9 +2,10 @@
 
 import { useCallback, useRef, type PointerEvent } from "react";
 import { classNames } from "@/lib/design/class-names";
-import { CAPSULE_DOTS, CAPSULE_GRID, capsulePositions, pushFromFinger, SPIN_MS } from "@/lib/design/dots/capsule";
-import { cellCentres, FAINT_ALPHA, FAINT_RADIUS, fillDot, type Point } from "@/lib/design/dots/dot";
-import { useDotCanvas, type Painter } from "@/lib/design/dots/use-dot-canvas";
+import { CAPSULE_GRID } from "@/lib/design/dots/capsule";
+import { createCapsulePainter } from "@/lib/design/dots/capsule-painter";
+import type { Point } from "@/lib/design/dots/dot";
+import { useDotCanvas } from "@/lib/design/dots/use-dot-canvas";
 
 export type DottedCapsuleProps = {
   /** What a tap does, read out by screen readers. */
@@ -12,42 +13,23 @@ export type DottedCapsuleProps = {
   className?: string;
 };
 
-/**
- * The dotted capsule. Its dots gather, then it floats and tilts; they move away
- * from a finger, and a tap or Enter spins it. Give it a width; it keeps its shape.
- * The white half and dots need the haze or another coral background behind them.
- */
-export function DottedCapsule({ label, className }: DottedCapsuleProps) {
+/** Follows the finger and the taps, and draws the capsule's answer to them. */
+function useCapsule() {
   const finger = useRef<Point | null>(null);
   const spinAsked = useRef(false);
 
-  const createPainter = useCallback((): Painter => {
-    let spinStart: number | null = null;
-    let pushes: Point[] = [];
-
-    return ({ context, time, delta, still, colour }) => {
-      if (spinAsked.current) {
-        spinAsked.current = false;
-        if (!still && spinStart === null) spinStart = time;
-      }
-      const spun = spinStart === null ? null : time - spinStart;
-      const positions = capsulePositions(still ? Infinity : time, spun);
-      // A finished spin ends where it began, so it can simply be forgotten.
-      if (spun !== null && spun >= SPIN_MS) spinStart = null;
-      pushes = still ? [] : pushFromFinger(positions, pushes, finger.current, delta);
-
-      context.fillStyle = colour("card");
-      context.globalAlpha = FAINT_ALPHA;
-      for (const cell of cellCentres(CAPSULE_GRID)) fillDot(context, cell, FAINT_RADIUS);
-      context.globalAlpha = 1;
-      CAPSULE_DOTS.forEach((dot, i) => {
-        const push = pushes[i] ?? { x: 0, y: 0 };
-        context.fillStyle = colour(dot.white ? "card" : "ink");
-        fillDot(context, { x: positions[i].x + push.x, y: positions[i].y + push.y }, dot.radius);
-      });
-    };
-  }, []);
-
+  const createPainter = useCallback(
+    () =>
+      createCapsulePainter({
+        finger: () => finger.current,
+        takeSpin: () => {
+          const asked = spinAsked.current;
+          spinAsked.current = false;
+          return asked;
+        },
+      }),
+    [],
+  );
   const canvas = useDotCanvas(CAPSULE_GRID, createPainter);
 
   function follow(event: PointerEvent<HTMLButtonElement>) {
@@ -60,12 +42,26 @@ export function DottedCapsule({ label, className }: DottedCapsuleProps) {
   function lift() {
     finger.current = null;
   }
+  function spin() {
+    spinAsked.current = true;
+  }
+
+  return { canvas, follow, lift, spin };
+}
+
+/**
+ * The dotted capsule. Its dots gather, then it floats and tilts; they move away
+ * from a finger, and a tap or Enter spins it. Give it a width; it keeps its shape.
+ * The white half and dots need the haze or another coral background behind them.
+ */
+export function DottedCapsule({ label, className }: DottedCapsuleProps) {
+  const { canvas, follow, lift, spin } = useCapsule();
 
   return (
     <button
       type="button"
       aria-label={label}
-      onClick={() => (spinAsked.current = true)}
+      onClick={spin}
       onPointerDown={follow}
       onPointerMove={follow}
       onPointerLeave={lift}

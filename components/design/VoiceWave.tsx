@@ -1,7 +1,8 @@
 "use client";
 
 import { classNames } from "@/lib/design/class-names";
-import { useDotCanvas, type Painter } from "@/lib/design/dots/use-dot-canvas";
+import type { Painter } from "@/lib/design/dots/dot-canvas";
+import { useDotCanvas } from "@/lib/design/dots/use-dot-canvas";
 import { paintVoiceWave, WAVE_GRID } from "@/lib/design/dots/voice-wave";
 
 const createPainter = (): Painter => ({ context, time, still, colour }) =>
