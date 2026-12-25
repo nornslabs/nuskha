@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { IconButton } from "@/components/design/IconButton";
-import { CHEVRON_RIGHT, SLIDERS } from "@/components/design/icons";
+import { CHEVRON_LEFT, SLIDERS } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
 import { goToStart, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
@@ -36,7 +36,7 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
     <>
       <header className="sticky top-0 z-20 flex items-center bg-page px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
         <IconButton variant="text" className="size-12!" label={TEXT.back} onClick={onBack}>
-          <Icon d={CHEVRON_RIGHT} className="rotate-180" />
+          <Icon d={CHEVRON_LEFT} />
         </IconButton>
         <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? TEXT.appName}</span>
         <IconButton variant="text" className="size-12!" label={TEXT.medicines.tools} onClick={() => tools.show()}>
