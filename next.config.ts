@@ -10,6 +10,10 @@ const nextConfig: NextConfig={
   async redirects() {
     return [{ source: "/", destination: "/app", permanent: false }];
   },
+  // The browser asks for a new service worker each time, so an old one never stays.
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

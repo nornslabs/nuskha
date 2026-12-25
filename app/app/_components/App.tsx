@@ -10,6 +10,7 @@ import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
 import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
+import { useServiceWorker } from "./use-service-worker";
 
 // Every file in _screens is the screen of that name. Adding one needs no change here.
 const files = import.meta.glob<{ default: ComponentType }>("../_screens/*.tsx", { eager: true });
@@ -26,6 +27,7 @@ export function App({ start }: { start: ScreenId }) {
   const language = useSavedLanguage();
   useApplyTextSize();
   useOfflineScreen();
+  useServiceWorker();
   useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
