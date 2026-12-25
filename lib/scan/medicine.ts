@@ -42,6 +42,13 @@ function frequencyFromLine(value: string | null): string | null {
   return match?.[0] ?? null;
 }
 
+/** The line, with how often added when the paper wrote that on a line of its own. */
+function withFrequency(line: string, written: string | null): string {
+  if (!written || isCommand(written)) return line;
+  const included = canonicalInstruction(line).toUpperCase().includes(canonicalInstruction(written).toUpperCase());
+  return included ? line : `${line} ${written}`;
+}
+
 function foodValue(value: string | null): string | null {
   if (!value) return null;
   return normalise(value).foodTiming ?? value;
@@ -113,7 +120,9 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
   const writtenDays = stringValue(result.days);
   // Shorthand is not taken from a line that also gives a model orders.
   const instructionLine = originalLine && !isCommand(originalLine) ? originalLine : null;
-  const instructionText = instructionLine ?? [writtenFrequency, writtenFoodTiming, writtenDays].filter(Boolean).join(" ");
+  const instructionText = instructionLine
+    ? withFrequency(instructionLine, writtenFrequency)
+    : [writtenFrequency, writtenFoodTiming, writtenDays].filter(Boolean).join(" ");
   const instruction = normalise(instructionText);
 
   const frequencyScore = confidence(annotations, "frequency") ?? confidence(annotations, "original_line");

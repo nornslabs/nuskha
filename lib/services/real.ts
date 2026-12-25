@@ -27,6 +27,8 @@ export const realServices: Services = {
         requestOptions(options),
       ) as Promise<ChatResponse>,
     speak: async (request, options) => sarvam().textToSpeech.convert(request, requestOptions(options)),
+    transliterate: async (request, options) => sarvam().text.transliterate(request, requestOptions(options)),
+    translate: async (request, options) => sarvam().text.translate(request, requestOptions(options)),
     transcribe: async (request, options) =>
       sarvam().speechToText.transcribe(request, requestOptions(options)),
   },

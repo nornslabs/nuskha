@@ -9,6 +9,8 @@ import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 const CACHE_LEASE_SECONDS = 120;
 const MODEL = "bulbul:v4-flash";
 const MAX_CLIP_CHARACTERS = 2_500;
+// Above the default of 0.6: more feeling in the voice, short of the range that adds noise.
+export const EXPRESSIVENESS = 0.8;
 
 export type SpeechClip =
   | { kind: "summary" }
@@ -31,11 +33,12 @@ export function speechText(text: string): string {
     .trim();
 }
 
-function cacheIdentity(text: string, language: string, voice: string, pace: number): { key: string; path: string } {
+/** `owner` keeps a clip with its prescription, so that deleting one deletes the other. */
+function cacheIdentity(text: string, language: string, voice: string, pace: number, owner?: string): { key: string; path: string } {
   const key = createHash("sha256")
-    .update(JSON.stringify({ model: MODEL, text, language, voice, pace }))
+    .update(JSON.stringify({ model: MODEL, text, language, voice, pace, temperature: EXPRESSIVENESS, owner }))
     .digest("hex");
-  return { key, path: `speech-cache/${key}.wav` };
+  return { key, path: owner ? `prescriptions/${owner}/speech-${key}.wav` : `speech-cache/${key}.wav` };
 }
 
 function binary(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -74,7 +77,9 @@ export async function speakPrescriptionClip(input: {
   const text = speechText(rawText);
   if (!text || text.length > MAX_CLIP_CHARACTERS) throw new SpeechRequestError("speech_unavailable");
   const voice = VOICE_BY_LANGUAGE[prescription.language];
-  const { key, path } = cacheIdentity(text, prescription.language, voice, input.pace);
+  // The summary greets the patient by name.
+  const owner = input.clip.kind === "summary" ? prescription.id : undefined;
+  const { key, path } = cacheIdentity(text, prescription.language, voice, input.pace, owner);
   const cached = await services.storage.read(path);
   if (cached) return audioResponse(cached.body);
 
@@ -99,6 +104,7 @@ export async function speakPrescriptionClip(input: {
       language_code: prescription.language,
       speaker: voice as SpeakRequest["speaker"],
       pace: input.pace,
+      temperature: EXPRESSIVENESS,
       output_audio_codec: "wav",
     });
     const encoded = output.audios[0];

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prescription } from '@/lib/records';
+import { paperSchema } from './paper';
 import type { ScanTurnRecord } from '@/lib/services/types';
 
 export const scanWorkflowStateSchema = z.strictObject({
@@ -11,6 +12,8 @@ export const scanWorkflowStateSchema = z.strictObject({
   confirmedReadAnyway: z.boolean(),
   partial: z.boolean(),
   lastProgressAt: z.iso.datetime({ offset: true }),
+  /** Read with the medicines. Scans made before this was kept have none. */
+  paper: paperSchema.optional(),
 });
 
 export type ScanWorkflowState = z.infer<typeof scanWorkflowStateSchema>;

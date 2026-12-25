@@ -1,3 +1,5 @@
+import { foodTiming } from "@/lib/food-words";
+
 export type Boxes = [number, number, number];
 export type Timing = "Before" | "After";
 export type NormalisedInstruction = {
@@ -96,19 +98,17 @@ function frequency(text: string): Pick<NormalisedInstruction, "timesPerDay" | "b
   return { timesPerDay: times, boxes: null, whenNeeded: false, check: times === null };
 }
 
-function food(text: string): Timing | null {
-  const normalized = text.toUpperCase();
-  if (/\b(?:BF|BEFORE FOOD|BEFORE MEALS?)\b/.test(normalized)) return "Before";
-  if (/\b(?:PC|AFTER FOOD|AFTER MEALS?)\b/.test(normalized)) return "After";
-  return null;
-}
+// A number then "days" in an Indian script. "1 दिन में 2 बार" is how often, not how long.
+const LOCAL_DAYS =
+  /(\d+)\s*(?:दिनों|दिन|দিন|दिवस|நாட்கள்|நாள்|రోజులు|రోజు|ದಿನಗಳು|ದಿನ|દિવસ|ਦਿਨ|ദിവസം|ଦିନ)(?![\p{L}\p{M}])(?!\s*(?:में|मे|मधून|માં|ਵਿੱਚ|ਵਿਚ))/u;
 
 function duration(written: string): number | null {
   const text = canonicalInstruction(written);
   const fraction = /(?:\bx\s*)?(\d+)\s*\/\s*7\b/i.exec(text);
   if (fraction) return Number(fraction[1]);
   const days = /(?:\bx\s*)?(\d+)\s*(?:days?|d)\b/i.exec(text);
-  return days ? Number(days[1]) : null;
+  const found = days ?? LOCAL_DAYS.exec(text.normalize("NFC"));
+  return found ? Number(found[1]) : null;
 }
 
 /** Extract only the small set of shorthand mappings approved by the product rules. */
@@ -116,7 +116,7 @@ export function normalise(text: string): NormalisedInstruction {
   const parsedFrequency = frequency(text);
   return {
     ...parsedFrequency,
-    foodTiming: food(text),
+    foodTiming: foodTiming(text),
     days: duration(text),
   };
 }

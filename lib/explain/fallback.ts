@@ -23,7 +23,10 @@ function actionSentence(medicine: Medicine, copy: Copy): string | null {
     actions.push(copy.timesPerDay(medicine.timesPerDay.value));
   }
   if (medicine.foodTiming.state === "ok" && medicine.foodTiming.value) {
-    actions.push(medicine.foodTiming.value.toLocaleLowerCase() === "before" ? copy.beforeFood : copy.afterFood);
+    const written = medicine.foodTiming.value;
+    const known: Record<string, string> = { before: copy.beforeFood, after: copy.afterFood };
+    // Any other wording is said as written: it must not become "after food" (S1).
+    actions.push(known[written.toLocaleLowerCase()] ?? written);
   }
   if (medicine.otherInstructions.state === "ok" && medicine.otherInstructions.value) {
     actions.push(medicine.otherInstructions.value);
@@ -31,8 +34,8 @@ function actionSentence(medicine: Medicine, copy: Copy): string | null {
   return actions.length ? `${copy.take} ${actions.join(", ")}.` : null;
 }
 
-/** A frequency we could read but not turn into a count is read out as written. */
-function writtenFrequency({ frequency, timesPerDay, whenNeeded }: Medicine): string | null {
+/** A frequency we could read but are unsure of, or cannot count, is read out as written. */
+export function writtenFrequency({ frequency, timesPerDay, whenNeeded }: Medicine): string | null {
   const counted = whenNeeded.value || (timesPerDay.state === "ok" && timesPerDay.value !== null);
   return frequency.state === "check" && !counted ? frequency.value : null;
 }
@@ -43,7 +46,7 @@ function warningSentences(medicine: Medicine, copy: Copy): string[] {
   const unclear = DETAILS.filter((key) => isUnclear(medicine[key]) && !(key === "frequency" && written));
   const absent = ESSENTIAL.filter((key) => isAbsent(medicine[key]));
   return [
-    written ? copy.paperSays(written.replace(/[.!?।]+$/u, "")) : null,
+    written ? copy.seemsToSay(written.replace(/[.!?।]+$/u, "")) : null,
     unclear.length ? copy.notClear(named(unclear)) : null,
     written || unclear.length ? copy.confirm : null,
     absent.length ? copy.notWritten(named(absent)) : null,

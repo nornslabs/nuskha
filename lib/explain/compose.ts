@@ -4,7 +4,12 @@ import type { Language, Medicine } from "@/lib/records";
 import { explain } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
 import { certainMedicine, readableMedicine, valuesOf } from "@/lib/readable";
-import { fixedExplanation } from "./fallback";
+import type { PaperDetails } from "@/lib/scan/paper";
+import { brief } from "./brief";
+import { EXPLANATION_COPY } from "./copy";
+import { saysTheFacts } from "./facts";
+import { hasForeignScript, paperIn } from "./names";
+import { fixedExplanation, writtenFrequency } from "./fallback";
 
 export { fixedExplanation } from "./fallback";
 
@@ -28,6 +33,9 @@ const UNCLEAR_WORDS: Record<Language, string[]> = {
   "ml-IN": ["വ്യക്തമല്ല", "എഴുതിയിട്ടില്ല", "ഉറപ്പാക്കുക", "ഫാർമസിസ്റ്റ്"],
   "od-IN": ["ସ୍ପଷ୍ଟ ନୁହେଁ", "ଲେଖା ନାହିଁ", "ନିଶ୍ଚିତ", "ଫାର୍ମାସିଷ୍ଟ"],
 };
+
+// A greeting, how many medicines, and advice the doctor may have written as two sentences.
+const SUMMARY_SENTENCES = 4;
 
 const ZERO_DIGITS = [
   0x0030, 0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66,
@@ -104,22 +112,27 @@ export function supportedNumbers(written: string, language: Language): Set<strin
 }
 
 function sentenceCount(text: string): number {
-  return text.split(/[.!?।]+/u).map((sentence) => sentence.trim()).filter(Boolean).length;
+  // The dot after "Dr." does not end a sentence.
+  return text.replace(/(?<![\p{L}\p{M}])(?:Dr|Mr|Mrs|डॉ|डा|ডা|ডাঃ|டாக்டர்|டா)\./giu, " ").split(/[.!?।]+/u).map((sentence) => sentence.trim()).filter(Boolean).length;
 }
 
 function containsValue(text: string, value: string): boolean {
   return text.toLocaleLowerCase().includes(value.trim().toLocaleLowerCase());
 }
 
-function safeText(output: Explanation, medicines: Medicine[], language: Language): boolean {
-  if (output.medicines.length !== medicines.length || sentenceCount(output.summary) > 3) return false;
+function safeText(output: Explanation, medicines: Medicine[], language: Language, paper?: PaperDetails): boolean {
+  if (output.medicines.length !== medicines.length || sentenceCount(output.summary) > SUMMARY_SENTENCES) return false;
   // A number is only said where it was read with confidence: for one medicine
   // from its own line, and in the summary from any line.
   const supported = medicines.map((medicine) => supportedNumbers(valuesOf(certainMedicine(medicine)), language));
-  const overall = new Set([...supported.flatMap((numbers) => [...numbers]), String(medicines.length)]);
+  const ofPaper = supportedNumbers([paper?.patientAge, paper?.advice].filter(Boolean).join(" "), language);
+  // The summary counts the medicines and passes on advice. It states no dose or duration.
+  const overall = new Set([...ofPaper, String(medicines.length)]);
+  // A field's name, such as "for_days", is never something to say to a patient.
+  if ([output.summary, ...output.medicines.map((item) => item.sentence)].some((text) => /[a-z]_[a-z]/i.test(text))) return false;
   const unsupported = (text: string, numbers: ReadonlySet<string>) =>
     canonicalNumbersAndWords(text, language).some((number) => !numbers.has(number));
-  if (unsupported(output.summary, overall)) return false;
+  if (unsupported(output.summary, overall) || hasForeignScript(output.summary, language)) return false;
   if (output.medicines.some((item, index) => unsupported(item.sentence.replace(item.name, " "), supported[index]))) return false;
 
   return medicines.every((medicine, index) => {
@@ -127,21 +140,17 @@ function safeText(output: Explanation, medicines: Medicine[], language: Language
     if (item.name !== (medicine.name.value ?? "") || sentenceCount(item.sentence) > 3) return false;
     if (item.name && !containsValue(item.sentence, item.name)) return false;
 
+    const words = item.sentence.replace(item.name, " ");
+    if (!saysTheFacts(words, medicine, language, canonicalNumbersAndWords(words, language))) return false;
+    // How often, when read but unsure, is warned about by the fixed words added afterwards.
+    const added = writtenFrequency(medicine) !== null;
+
     const details = [medicine.name, medicine.strength, medicine.form, medicine.dose, medicine.frequency, medicine.foodTiming, medicine.days, medicine.otherInstructions];
-    const needsWarning = details.some(isUnclear) || isAbsent(medicine.frequency) || isAbsent(medicine.days);
+    const needsWarning = details.some((field) => isUnclear(field) && !(added && field === medicine.frequency)) ||
+      isAbsent(medicine.frequency) || isAbsent(medicine.days);
     const hasWarning = UNCLEAR_WORDS[language].some((word) => item.sentence.toLocaleLowerCase().includes(word.toLocaleLowerCase()));
     return !needsWarning || hasWarning;
   });
-}
-
-/**
- * The model is not shown details the paper never had, so it cannot warn about them,
- * nor any value that was not read with confidence, so it cannot say one.
- */
-function writtenDetails(medicine: Medicine): Partial<Medicine> {
-  return Object.fromEntries(Object.entries(certainMedicine(medicine)).filter(([key, value]) =>
-    key !== "bbox" && (key === "frequency" || key === "days" || value === null || typeof value !== "object" || !("state" in value) || !isAbsent(value)),
-  ));
 }
 
 function parseResponse(content: string | null | undefined): Explanation | null {
@@ -154,10 +163,34 @@ function parseResponse(content: string | null | undefined): Explanation | null {
   }
 }
 
-export async function explainMedicines(saved: Medicine[], language: Language): Promise<Explanation> {
+/** A sentence that says "this medicine" is given the name, which the voice has to say. */
+function named(output: Explanation): Explanation {
+  return {
+    ...output,
+    medicines: output.medicines.map((item) =>
+      containsValue(item.sentence, item.name) ? item : { ...item, sentence: `${item.name}: ${item.sentence}` }),
+  };
+}
+
+/** Where how often was read but is unsure, fixed words say what was read, after the model's. */
+function addingWhatWasRead(output: Explanation, medicines: Medicine[], language: Language): Explanation {
+  const copy = EXPLANATION_COPY[language];
+  return {
+    ...output,
+    medicines: output.medicines.map((item, index) => {
+      const written = writtenFrequency(medicines[index]);
+      if (!written) return item;
+      const unsure = `${copy.seemsToSay(written.replace(/[.!?।]+$/u, ""))} ${copy.confirm}`;
+      return { ...item, sentence: `${item.sentence} ${unsure}` };
+    }),
+  };
+}
+
+export async function explainMedicines(saved: Medicine[], language: Language, paper?: PaperDetails): Promise<Explanation> {
   const medicines = saved.map(readableMedicine);
   if (medicines.length === 0) return fixedExplanation([], language);
 
+  const known = await paperIn(paper, language);
   let reason = "";
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await explain({
@@ -165,17 +198,18 @@ export async function explainMedicines(saved: Medicine[], language: Language): P
         { role: "system", content: SYSTEM_PROMPTS.explain },
         {
           role: "user",
-          content: JSON.stringify({ language, medicines: medicines.map(writtenDetails), validationReason: reason || undefined }),
+          content: JSON.stringify({ language, ...brief(medicines, language, known), validationReason: reason || undefined }),
         },
       ],
-      temperature: 0.2,
+      temperature: 0.3,
       reasoning_effort: null,
       response_format: { type: "json_object" },
       max_tokens: 1800,
     });
-    const output = parseResponse(response.choices[0]?.message.content);
-    if (output && safeText(output, medicines, language)) return output;
-    reason = output ? "Preserve exact names and order, use no unsupported numbers, mark uncertain fields clearly, and keep each medicine to three sentences." : "Return the required JSON object.";
+    const parsed = parseResponse(response.choices[0]?.message.content);
+    const output = parsed && named(parsed);
+    if (output && safeText(output, medicines, language, known)) return addingWhatWasRead(output, medicines, language);
+    reason = output ? "Preserve exact names and order. In each medicine sentence say every supplied time of day, the food words exactly and for_days in digits, and nothing else. Mark uncertain fields clearly, and keep each medicine to three sentences." : "Return the required JSON object.";
   }
 
   return fixedExplanation(medicines, language);

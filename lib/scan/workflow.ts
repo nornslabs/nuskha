@@ -12,6 +12,7 @@ import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { gateDecision } from "./gate";
 import { prepareDocument, ScanInputError } from "./document";
 import { medicinesFromExtraction } from "./medicine";
+import { paperFromExtraction } from "./paper";
 import type { ScanResult, ScanWorkflowState } from "./types";
 
 const LEASE_SECONDS = 90;
@@ -311,7 +312,7 @@ async function pollReadStep(
     medicines,
     summary: terminalSummary(state, partial, medicines),
   };
-  const nextState = { ...state, partial };
+  const nextState = { ...state, partial, paper: paperFromExtraction(extraction) };
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, ready), nextState);
 }
 

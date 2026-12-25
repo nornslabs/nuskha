@@ -17,11 +17,14 @@ type DocAi = SarvamAIClient["docAi"];
 type Chat = SarvamAIClient["chat"];
 type Tts = SarvamAIClient["textToSpeech"];
 type Stt = SarvamAIClient["speechToText"];
+type Text = SarvamAIClient["text"];
 
 export type ClassifyRequest = Request<Parameters<DocAi["classify"]>[0]> & { file: UploadFile[] };
 export type ExtractRequest = Request<Parameters<DocAi["extract"]>[0]> & { file: UploadFile[] };
 export type ChatRequest = Omit<Parameters<Chat["completions"]>[0], "stream">;
 export type SpeakRequest = Parameters<Tts["convert"]>[0];
+export type TransliterateRequest = Parameters<Text["transliterate"]>[0];
+export type TranslateRequest = Parameters<Text["translate"]>[0];
 export type TranscribeRequest = Request<Parameters<Stt["transcribe"]>[0]> & { file: UploadFile };
 
 /** Never streamed, so the reply is one object. */
@@ -40,6 +43,11 @@ export type SarvamService = Service & {
   jobResults(jobId: string, options: CallOptions): Promise<Awaited<ReturnType<DocAi["getResults"]>>>;
   chat(request: ChatRequest, options: CallOptions): Promise<ChatResponse>;
   speak(request: SpeakRequest, options: CallOptions): Promise<Awaited<ReturnType<Tts["convert"]>>>;
+  transliterate(
+    request: TransliterateRequest,
+    options: CallOptions,
+  ): Promise<Awaited<ReturnType<Text["transliterate"]>>>;
+  translate(request: TranslateRequest, options: CallOptions): Promise<Awaited<ReturnType<Text["translate"]>>>;
   transcribe(
     request: TranscribeRequest,
     options: CallOptions,
