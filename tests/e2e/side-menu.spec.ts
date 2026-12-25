@@ -112,7 +112,9 @@ test("under 720 there is no side menu, and Home is the phone's", async ({ page }
   await page.setViewportSize({ width: 719, height: 1000 });
   await page.goto("/app");
 
-  await expect(menu(page)).toBeHidden();
+  // Not in the page at all, so a phone is as it was.
+  await expect(menu(page)).toHaveCount(0);
+  await expect(page.getByText("Your prescriptions")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New prescription" })).toBeVisible();
   expect((await box(page, "safety")).y).toBeLessThan((await box(page, "message")).y);
@@ -136,6 +138,7 @@ test("rotating across 720 keeps the open prescription and the typed message", as
 
 test("the side menu works by keyboard, with visible focus", async ({ page }) => {
   await page.goto("/app");
+  await expect(saved(page, "Me")).toBeVisible();
 
   const reached = [
     menu(page).getByRole("button", { name: "New prescription" }),

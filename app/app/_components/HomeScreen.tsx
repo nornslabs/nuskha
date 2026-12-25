@@ -46,8 +46,8 @@ export function HomeScreen({ error, pickers }: HomeScreenProps) {
         <DottedCapsule label={words.capsule} className="mx-auto mt-1 max-w-[42dvh] tablet:max-w-[38dvh] large:max-w-[min(32rem,65dvh)]" />
       </div>
       <div className="min-h-4 flex-1 tablet:flex-none large:hidden" />
-      <div className="contents large:flex large:w-105 large:flex-col">
-        <h1 className="animate-rise text-home">
+      <div className="contents large:flex large:w-120 large:max-w-[55%] large:flex-col">
+        <h1 className="animate-rise text-home tablet:text-[calc(56px*var(--text-scale))]">
           {words.headline} <span className="block text-ink-faded">{words.headlineFaded}</span>
         </h1>
         <p className="mt-3 hidden text-body text-ink-secondary large:block">{words.sentence}</p>
