@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobNotFoundError, del, get, head, put } from "@vercel/blob";
+import { BlobNotFoundError, del, get, head, list, put } from "@vercel/blob";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { StorageService } from "./types";
 
@@ -43,5 +43,16 @@ export const blobStorage: StorageService = {
 
   async delete(path) {
     await del(path, { abortSignal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
+  },
+
+  async list(prefix) {
+    const paths: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix, cursor, abortSignal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
+      paths.push(...page.blobs.map(({ pathname }) => pathname));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return paths;
   },
 };

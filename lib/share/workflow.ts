@@ -3,11 +3,12 @@ import { secretMatches } from "@/lib/access";
 import { stitch } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { speechText } from "@/lib/explain/speech";
-import { shareCachePaths, sharePaths } from "@/lib/share/cache-paths";
+import { sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { speak } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
+import { deleteFiles, listFiles } from "@/lib/services/files";
 import type { SpeakRequest } from "@/lib/services/types";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
@@ -244,12 +245,12 @@ export async function createShareLink(
 /** Resolves a share token, enforcing the 48-hour expiry and deleting expired audio (R7.17, R7.18). */
 export async function resolveShareLink(token: string, now = Date.now()): Promise<ResolvedShare> {
   if (token.length < 22) return { status: "missing" };
-  const { database, storage } = getServices();
+  const { database } = getServices();
   const link = await database.findShareLink(token);
   if (!link) return { status: "missing" };
 
   if (new Date(link.expiresAt).getTime() <= now) {
-    await storage.delete(link.audioPath).catch(() => {});
+    await deleteFiles([link.audioPath]);
     return { status: "expired" };
   }
 
@@ -261,7 +262,7 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
 
 /** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
 export async function deletePrescriptionData(id: string, secret: string | null): Promise<boolean> {
-  const { database, storage } = getServices();
+  const { database } = getServices();
   const prescription = await database.findPrescription(id);
   if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return false;
 
@@ -273,9 +274,10 @@ export async function deletePrescriptionData(id: string, secret: string | null):
   for (const message of prescription.messages) {
     if (message.clipPath) paths.add(message.clipPath);
   }
-  for (const path of shareCachePaths(prescription)) paths.add(path);
+  // Everything in its folder, such as family audio for other people and languages.
+  for (const path of await listFiles(`prescriptions/${id}/`)) paths.add(path);
 
-  await Promise.all([...paths].map((path) => storage.delete(path).catch(() => {})));
+  await deleteFiles(paths);
   await database.deletePrescription(id);
   return true;
 }
@@ -286,9 +288,8 @@ export async function runRetentionCleanup(now = new Date()): Promise<{
   deletedShareLinks: number;
   deletedFiles: number;
 }> {
-  const { database, storage } = getServices();
-  const result = await database.purgeExpired(now);
-  await Promise.all(result.storagePaths.map((path) => storage.delete(path).catch(() => {})));
+  const result = await getServices().database.purgeExpired(now);
+  await deleteFiles(result.storagePaths);
   return {
     deletedPrescriptions: result.deletedPrescriptions,
     deletedShareLinks: result.deletedShareLinks,

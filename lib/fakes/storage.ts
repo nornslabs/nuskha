@@ -20,4 +20,9 @@ export const fakeStorage: StorageService = {
     await respond("storage");
     state.files.delete(path);
   },
+
+  async list(prefix) {
+    await respond("storage");
+    return [...state.files.keys()].filter((path) => path.startsWith(prefix));
+  },
 };

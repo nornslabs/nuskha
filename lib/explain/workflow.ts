@@ -3,7 +3,7 @@ import { secretMatches } from "@/lib/access";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
-import { shareCachePaths } from "@/lib/share/cache-paths";
+import { deleteFiles, listFiles } from "@/lib/services/files";
 import { SAFETY_LINE_BY_LANGUAGE } from "./copy";
 import { explainMedicines } from "./compose";
 
@@ -62,10 +62,9 @@ const isExplainedIn = (prescription: SavedPrescription, language: Language) =>
 
 /** Family audio was made from the old words: its links stop working, and it is deleted. */
 async function dropFamilyAudio(old: SavedPrescription): Promise<void> {
-  const { database, storage } = getServices();
-  const linked = await database.deleteShareLinks(old.id);
-  const paths = [...new Set([...linked, ...shareCachePaths(old)])];
-  await Promise.all(paths.map((path) => storage.delete(path).catch(() => {})));
+  const linked = await getServices().database.deleteShareLinks(old.id);
+  // Every person's and every language's, not only the current ones.
+  await deleteFiles([...linked, ...(await listFiles(`prescriptions/${old.id}/share-`))]);
 }
 
 /**

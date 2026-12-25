@@ -18,16 +18,3 @@ export function sharePaths({ id, language }: SavedPrescription, person: string |
     medicine: (index: number) => `${folder}/share-med-${language}-${index}.wav`,
   };
 }
-
-/** Every file kept for the current person and for no person, in the prescription's language. */
-export function shareCachePaths(prescription: SavedPrescription): string[] {
-  const shared = sharePaths(prescription, null);
-  return [
-    ...[prescription.person, null].flatMap((person) => {
-      const { audio, separate, intro } = sharePaths(prescription, person);
-      return [audio, separate, intro];
-    }),
-    shared.safety,
-    ...prescription.medicines.map((_, index) => shared.medicine(index)),
-  ];
-}

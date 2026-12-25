@@ -107,6 +107,8 @@ export type StorageService = Service & {
   save(path: string, data: Uint8Array<ArrayBuffer>, contentType: string, options?: { ttlDays?: number }): Promise<void>;
   read(path: string): Promise<StoredFile | null>;
   delete(path: string): Promise<void>;
+  /** Every saved path that starts with `prefix`. */
+  list(prefix: string): Promise<string[]>;
 };
 
 export type Services = {
