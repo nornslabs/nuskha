@@ -15,11 +15,13 @@ export type PhotoPickers = {
   /** Opens the camera even when it was reported off. */
   openCamera: () => void;
   upload: () => void;
+  /** Takes a file from anywhere: refused with a message, or shown on Check the photo. */
+  take: (file: File, source: PhotoSource) => void;
   /** The hidden file inputs, to be rendered by the screen. */
   inputs: ReactNode;
 };
 
-/** The camera and the file chooser. A chosen file goes to Check the photo. */
+/** The camera, the file chooser and dropped files. An accepted file goes to Check the photo. */
 export function usePhotoPickers(): PhotoPickers {
   const { flow } = useApp();
   const camera = useRef<HTMLInputElement>(null);
@@ -27,12 +29,16 @@ export function usePhotoPickers(): PhotoPickers {
   const refused = useCameraRefused();
   const openCamera = () => camera.current?.click();
 
+  function take(file: File, source: PhotoSource) {
+    if (flow.choose(file, source)) showPhoto();
+  }
+
   function picked(source: PhotoSource) {
     return (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.currentTarget.files?.[0];
       // Emptied, so choosing the same file again is still noticed.
       event.currentTarget.value = "";
-      if (file && flow.choose(file, source)) showPhoto();
+      if (file) take(file, source);
     };
   }
 
@@ -40,6 +46,7 @@ export function usePhotoPickers(): PhotoPickers {
     takePhoto: () => (refused ? showPhoto("camera-refused") : openCamera()),
     openCamera,
     upload: () => files.current?.click(),
+    take,
     inputs: (
       <>
         <input ref={camera} type="file" accept={PHOTO_TYPES} capture="environment" onChange={picked("camera")} hidden />
