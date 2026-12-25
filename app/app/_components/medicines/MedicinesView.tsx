@@ -12,6 +12,7 @@ import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { PaperSnippet } from "./PaperSnippet";
 import { PlayActions } from "./PlayActions";
+import { StripCheckButton } from "./StripCheckButton";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
 
@@ -109,6 +110,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             onPlaySlowly={() => play(clips.allSlow)}
             onSend={onSend}
           />
+          <StripCheckButton scan={shown.scan} />
         </>
       )}
       <ChatTurns chat={chat} />
