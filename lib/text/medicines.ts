@@ -53,7 +53,6 @@ export const medicines = {
     button: "Call me",
     calling: "Calling your phone…",
     placed: "Call placed. Answer your phone.",
-    outsideHours: "Calls are placed between 8 AM and 9 PM.",
     failed: "Could not place call just now.",
   },
 } as const;

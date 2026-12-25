@@ -56,7 +56,7 @@ export function PlayActions({ player, scan, onPlayAll, onPlaySlowly, onSend }: P
         return;
       }
       if (!res.ok) {
-        setCallNote(data?.error === "outside_hours" ? TEXT.medicines.call.outsideHours : TEXT.medicines.call.failed);
+        setCallNote(TEXT.medicines.call.failed);
         return;
       }
       setCallNote(TEXT.medicines.call.placed);
