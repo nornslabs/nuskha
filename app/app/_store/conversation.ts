@@ -10,11 +10,21 @@ import type { Source } from "../_components/ask-api";
 import type { Clip } from "../_audio/use-clip-player";
 import { keepDraft } from "./draft";
 
+export type TurnBadge = {
+  text: string;
+  tone: "neutral" | "warning";
+};
+
 export type Reply = {
   text: string;
   language: Language;
   sources: readonly Source[];
   grounded?: boolean;
+  /** Optional photo preview (in-memory only, e.g. a medicine strip check). */
+  imageUrl?: string | null;
+  imageAlt?: string;
+  /** Optional status pill above an assistant turn (e.g. strip-check match result). */
+  badge?: TurnBadge;
   /** Null when speech is unavailable. */
   load: Clip["load"] | null;
 };
@@ -93,8 +103,72 @@ export async function sendQuestion({ key, seed, text, language, answer }: Questi
   }
 }
 
+type StripCheckTurnInput = {
+  key: string;
+  seed?: readonly Turn[];
+  language: Language;
+  questionText: string;
+  imageUrl: string;
+  imageAlt?: string;
+  check: () => Promise<Reply>;
+};
+
+/** Adds the uploaded strip photo to the conversation at once, then appends the result. */
+export async function sendStripCheck({
+  key,
+  seed = [],
+  language,
+  questionText,
+  imageUrl,
+  imageAlt,
+  check,
+}: StripCheckTurnInput) {
+  if (conversations.get(key)?.pending) return;
+  update(
+    key,
+    (old) => ({
+      turns: withTurn(old.turns, {
+        from: "patient",
+        text: questionText,
+        language,
+        imageUrl,
+        imageAlt,
+        sources: [],
+        load: null,
+      }),
+      pending: true,
+      error: null,
+    }),
+    seed,
+  );
+  try {
+    const reply = await check();
+    if (!conversations.has(key)) return;
+    update(key, (old) => {
+      const turns = withTurn(old.turns, { ...reply, from: "nuskha" });
+      const unheard = reply.load && listeners.size > 0 ? turns.length : null;
+      return { turns, pending: false, unheard, error: null };
+    });
+  } catch {
+    if (!conversations.has(key)) return;
+    update(key, () => ({ pending: false, error: TEXT.medicines.stripCheck.failed }));
+  }
+}
+
+function revokeTurnImages(conv: Conversation | undefined) {
+  if (!conv || typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") return;
+  for (const turn of conv.turns) {
+    if (turn.imageUrl?.startsWith("blob:")) URL.revokeObjectURL(turn.imageUrl);
+  }
+}
+
 /** Drops what was asked about one deleted prescription, or about all of them. */
 export function forgetConversations(key?: string) {
+  if (key === undefined) {
+    for (const conv of conversations.values()) revokeTurnImages(conv);
+  } else {
+    revokeTurnImages(conversations.get(key));
+  }
   const kept = key === undefined ? [] : [...conversations].filter(([other]) => other !== key);
   conversations = new Map(kept);
   listeners.forEach((listener) => listener());

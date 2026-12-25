@@ -3,9 +3,16 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import type { StripCheckResult } from "@/lib/strip-check/workflow";
+import { TEXT } from "@/lib/text";
 import type { Scan } from "../scan-api";
 
-export function StripCheckButton({ scan }: { scan: Scan | null }) {
+type StripCheckButtonProps = {
+  scan: Scan | null;
+  /** When provided, hands the selected file and its preview URL to the conversation flow. */
+  onCheck?: (file: File, imageUrl: string) => void;
+};
+
+export function StripCheckButton({ scan, onCheck }: StripCheckButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<StripCheckResult | null>(null);
@@ -15,6 +22,12 @@ export function StripCheckButton({ scan }: { scan: Scan | null }) {
 
   async function onFileSelected(file: File | undefined) {
     if (!file || !scan) return;
+    if (inputRef.current) inputRef.current.value = "";
+    if (onCheck) {
+      const imageUrl = URL.createObjectURL(file);
+      onCheck(file, imageUrl);
+      return;
+    }
     setChecking(true);
     setError(null);
     setResult(null);
@@ -27,7 +40,7 @@ export function StripCheckButton({ scan }: { scan: Scan | null }) {
         body: formData,
       });
       if (!res.ok) {
-        setError("Could not check this strip just now.");
+        setError(TEXT.medicines.stripCheck.failed);
         return;
       }
       const data = (await res.json()) as StripCheckResult;
@@ -37,10 +50,9 @@ export function StripCheckButton({ scan }: { scan: Scan | null }) {
         void audio.play().catch(() => {});
       }
     } catch {
-      setError("Could not check this strip just now.");
+      setError(TEXT.medicines.stripCheck.failed);
     } finally {
       setChecking(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -60,7 +72,7 @@ export function StripCheckButton({ scan }: { scan: Scan | null }) {
         disabled={checking}
         onClick={() => inputRef.current?.click()}
       >
-        {checking ? "Checking strip…" : "Check medicine strip"}
+        {checking ? TEXT.medicines.stripCheck.checking : TEXT.medicines.stripCheck.button}
       </Button>
       {error && <p role="status" className="text-label text-warning">{error}</p>}
       {result && (
@@ -74,10 +86,10 @@ export function StripCheckButton({ scan }: { scan: Scan | null }) {
         >
           <p className="font-medium">
             {result.status === "matched"
-              ? `Matched: ${result.matchedMedicine}`
+              ? TEXT.medicines.stripCheck.matched(result.matchedMedicine ?? "")
               : result.status === "not_on_prescription"
-                ? `Not on prescription: ${result.detectedName}`
-                : "Could not read strip clearly"}
+                ? TEXT.medicines.stripCheck.notOnPrescription(result.detectedName ?? "")
+                : TEXT.medicines.stripCheck.unclear}
           </p>
           <p className="mt-1">{result.message}</p>
         </div>

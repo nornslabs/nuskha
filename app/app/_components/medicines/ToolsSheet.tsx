@@ -5,17 +5,24 @@ import { Button } from "@/components/design/Button";
 import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import { Sheet } from "@/components/design/Sheet";
 import { languageSchema, type Language, type Medicine } from "@/lib/records";
+import type { StripCheckResult } from "@/lib/strip-check/workflow";
 import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
+import { sendStripCheck } from "../../_store/conversation";
 import type { Scan } from "../scan-api";
 import { GoogleCalendarTool } from "./NextDoseCard";
 import { PharmacistPrintout } from "./PharmacistPrintout";
 import { StripCheckButton } from "./StripCheckButton";
 
+function wavBlob(base64: string): Blob {
+  return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
+}
+
 type ToolsSheetProps = {
   open: boolean;
   onClose: () => void;
   scan: Scan | null;
+  conversationKey: string;
   medicines: readonly Medicine[];
   person: string | null;
   safetyLine: string;
@@ -27,6 +34,7 @@ export function ToolsSheet({
   open,
   onClose,
   scan,
+  conversationKey,
   medicines,
   person,
   safetyLine,
@@ -95,7 +103,46 @@ export function ToolsSheet({
           </div>
         )}
 
-        <StripCheckButton scan={scan} />
+        <StripCheckButton
+          scan={scan}
+          onCheck={(file, imageUrl) => {
+            if (!scan) return;
+            const copy = TEXT.medicines.stripCheck;
+            void sendStripCheck({
+              key: conversationKey,
+              language,
+              questionText: copy.question,
+              imageUrl,
+              imageAlt: copy.photoAlt,
+              check: async () => {
+                const formData = new FormData();
+                formData.append("photo", file);
+                const res = await fetch(`/api/scan/${scan.id}/strip-check`, {
+                  method: "POST",
+                  headers: { "x-prescription-secret": scan.secret },
+                  body: formData,
+                });
+                if (!res.ok) throw new Error("strip_check_failed");
+                const data = (await res.json()) as StripCheckResult;
+                const badge =
+                  data.status === "matched"
+                    ? { text: copy.matched(data.matchedMedicine ?? ""), tone: "neutral" as const }
+                    : data.status === "not_on_prescription"
+                      ? { text: copy.notOnPrescription(data.detectedName ?? ""), tone: "warning" as const }
+                      : { text: copy.unclear, tone: "warning" as const };
+                return {
+                  text: data.message,
+                  language,
+                  sources: [],
+                  grounded: data.status === "matched",
+                  badge,
+                  load: data.audioBase64 ? () => Promise.resolve(wavBlob(data.audioBase64!)) : null,
+                };
+              },
+            });
+            onClose();
+          }}
+        />
         <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
 
         <div className="border-t border-hairline pt-3">

@@ -13,12 +13,25 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
   const { load } = turn;
   const [first, ...others] = turn.sources.map((source) => source.originalLine);
   const isRefusal =
+    !turn.badge &&
     turn.from === "nuskha" &&
     (turn.grounded === false ||
       (turn.sources.length === 0 && turn.text.toLowerCase().includes("does not say")));
 
   return (
     <div className="flex flex-col gap-2">
+      {turn.badge && (
+        <span
+          role="status"
+          className={`text-label inline-flex w-fit items-center rounded-full border px-3 py-1 font-semibold ${
+            turn.badge.tone === "warning"
+              ? "border-warning bg-tint text-warning"
+              : "border-line bg-card text-ink"
+          }`}
+        >
+          {turn.badge.text}
+        </span>
+      )}
       {isRefusal && (
         <span
           role="status"
@@ -27,7 +40,13 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           Not on your prescription
         </span>
       )}
-      <Message from={turn.from} text={turn.text} lang={turn.language} />
+      <Message
+        from={turn.from}
+        text={turn.text}
+        lang={turn.language}
+        imageUrl={turn.imageUrl}
+        imageAlt={turn.imageAlt}
+      />
       {load ? (
         <AudioRow
           playing={chat.isPlaying(turn.id)}
