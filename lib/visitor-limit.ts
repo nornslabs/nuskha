@@ -1,8 +1,8 @@
 import "server-only";
-import { hashSecret } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
 import { TEXT } from "@/lib/text";
+import { hmacVisitorNetwork } from "@/lib/visitor-key";
 
 /** R1.12: what one visitor may do in any window. */
 const LIMITS = {
@@ -24,8 +24,7 @@ function visitorAddress(headers: Pick<Headers, "get">): string {
 
 /** Counted in the database, so the limit holds across server instances. */
 function takeVisitorSlot(headers: Pick<Headers, "get">, action: Action) {
-  // Hashed, so that no address is saved (P4).
-  const key = `visitor:${action}:${hashSecret(visitorAddress(headers))}`;
+  const key = `visitor:${action}:${hmacVisitorNetwork(visitorAddress(headers))}`;
   return getServices().database.takeRateLimit({ key, ...LIMITS[action] });
 }
 
