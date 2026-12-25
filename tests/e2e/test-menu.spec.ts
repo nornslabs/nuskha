@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fakeMicrophone } from "./microphone";
 
 // The screens that exist, and what shows that each one opened with its sample data.
 const ENTRIES = [
@@ -23,12 +24,15 @@ const ENTRIES = [
   { entry: "Answers", shows: "Can I take two tablets?" },
   { entry: "Answers: Hindi", shows: "आपके पर्चे में यह जानकारी नहीं है। कृपया अपने फार्मासिस्ट से पूछें।" },
   { entry: "Home: question before a prescription", shows: "Please add your prescription first." },
+  { entry: "Ask by voice", shows: "Listening" },
+  { entry: "Microphone off", shows: "Your microphone is off" },
   { entry: "Saved prescriptions", shows: "Your prescriptions" },
   { entry: "Saved prescriptions: none", shows: "No saved prescriptions yet" },
   { entry: "Saved prescriptions: confirm delete", shows: "Delete this prescription?" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {
+  await fakeMicrophone(page);
   await page.goto("/app/test");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test menu");
   await expect(page.getByRole("listitem")).toHaveText(ENTRIES.map(({ entry }) => entry));

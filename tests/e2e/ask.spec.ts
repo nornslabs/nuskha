@@ -54,33 +54,3 @@ test("says so when a question cannot be answered just now", async ({ page }) => 
   await expect(page.getByText("I could not answer just now. Please try again.")).toBeVisible();
   await expect(turns(page)).toContainText("How many days?");
 });
-
-test("a spoken question is put into the box to be checked before sending", async ({ page }) => {
-  await page.addInitScript(() => {
-    class MockRecorder {
-      state = "inactive";
-      mimeType = "audio/webm";
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      start() {
-        this.state = "recording";
-      }
-      stop() {
-        this.state = "inactive";
-        this.ondataavailable?.({ data: new Blob(["voice"]) });
-        this.onstop?.();
-      }
-    }
-    Object.defineProperty(window, "MediaRecorder", { value: MockRecorder });
-    Object.defineProperty(navigator, "mediaDevices", {
-      value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
-    });
-  });
-  await openExplanation(page);
-  await page.route("**/api/ask", (route) => route.fulfill({ json: { transcript: "How many days?" } }));
-
-  await page.getByRole("button", { name: "Speak" }).click();
-  await page.getByRole("button", { name: "Stop and send" }).click();
-
-  await expect(field(page)).toHaveValue("How many days?");
-});

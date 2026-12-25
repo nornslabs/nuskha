@@ -10,3 +10,5 @@ export const SEND_PLANE = "M21 3 3 10.5l7 3.5 3.5 7ZM10 14 21 3";
 export const TICK = "M5 12.5l4.5 4.5L19 7.5";
 export const SLIDERS = "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4";
 export const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
+export const ARROW_UP = "M12 19V5M6 11l6-6 6 6";
+export const MIC_OFF = `${MIC}M4 4l16 16`;
