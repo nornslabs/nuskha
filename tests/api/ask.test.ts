@@ -92,7 +92,7 @@ function askVoice(id: string, bytes = new Uint8Array([1, 2, 3, 4]), secret = SEC
   );
 }
 
-function modelReply(action: "answer" | "refuse" | "clarify", answer: string, medicineIndexes: number[]) {
+function modelReply(action: "answer" | "refuse" | "clarify" | "urgent", answer: string, medicineIndexes: number[]) {
   return {
     id: "fake-ask-chat",
     created: 0,
@@ -346,4 +346,58 @@ test("rejects requests without the matching device secret", async () => {
   const id = await seedPrescription("en-IN");
   const res = await askText(id, "Is Pantoprazole before food?", "wrong-secret");
   expect(res.status).toBe(404);
+});
+
+describe("questions about the whole prescription", () => {
+  test("answers how many medicines there are, resting on every line", async () => {
+    const id = await seedPrescription("en-IN");
+    const answer = "There are 3 medicines: Pantoprazole, Metformin and Telmisartan.";
+    fakes.sarvamChatResponse(modelReply("answer", answer, [0, 1, 2]));
+
+    const body = await (await askText(id, "How many medicines are in this prescription?")).json();
+
+    expect(body).toMatchObject({ kind: "answer", text: answer });
+    expect(body.sources.map((source: { originalLine: string }) => source.originalLine)).toEqual(
+      Object.values(SAMPLE_TEXT_LINES),
+    );
+  });
+
+  test("answers for every medicine when none is named", async () => {
+    const id = await seedPrescription("en-IN");
+    const answer = "Pantoprazole is before food and Metformin is after food.";
+    fakes.sarvamChatResponse(modelReply("answer", answer, [0, 1]));
+
+    const body = await (await askText(id, "Do I take them before food?")).json();
+
+    expect(body).toMatchObject({ kind: "answer", text: answer });
+  });
+
+  test("answers in a language that has no phrase checks", async () => {
+    const id = await seedPrescription("bn-IN");
+    fakes.sarvamChatResponse(modelReply("answer", "3", [0, 1, 2]));
+
+    const body = await (await askText(id, "কয়টি ওষুধ আছে?")).json();
+
+    expect(body.kind).toBe("answer");
+  });
+
+  test.each(["refuse", "urgent", "clarify"] as const)("uses the fixed %s sentence the model asks for", async (action) => {
+    const id = await seedPrescription("te-IN");
+    fakes.sarvamChatResponse(modelReply(action, "model words", []));
+
+    const body = await (await askText(id, "ప్రశ్న")).json();
+    const copy = askCopy("te-IN");
+
+    expect(body.text).toBe({ refuse: copy.refusal, urgent: copy.urgent, clarify: copy.clarify }[action]);
+    expect(body.text).not.toBe(askCopy("en-IN").refusal);
+  });
+
+  test("does not let the medicine count pass as a number of days for one medicine", async () => {
+    const id = await seedPrescription("en-IN");
+    fakes.sarvamChatResponse(modelReply("answer", "Take Metformin for 3 days.", [1]));
+
+    const body = await (await askText(id, "How many days for Metformin?")).json();
+
+    expect(body.kind).toBe("refusal");
+  });
 });
