@@ -38,4 +38,7 @@ export const medicines = {
   sendToFamily: "Send to family",
   tools: "Tools",
   callMe: "Call me",
+  calendarConnect: "Connect Google Calendar",
+  calendarSyncAll: "Sync all to Google Calendar",
+  calendarSyncing: "Syncing…",
 } as const;

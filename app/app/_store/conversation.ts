@@ -4,6 +4,7 @@
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
 import type { Language } from "@/lib/records";
+import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 import type { Source } from "../_components/ask-api";
 import type { Clip } from "../_audio/use-clip-player";
@@ -97,6 +98,41 @@ export function forgetConversations(key?: string) {
 }
 
 export const answerHeard = (key: string) => update(key, () => ({ unheard: null }));
+
+export const hasConversation = (key: string) => conversations.has(key);
+
+function audioFromUrl(url: string): Clip["load"] {
+  return async () => {
+    const response = await fetch(url);
+    return response.blob();
+  };
+}
+
+/** Hydrates persisted scan_turns into the conversation store if not already loaded. */
+export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], language: Language) {
+  if (conversations.has(key) || records.length === 0) return;
+  const turns: Turn[] = [];
+  for (const record of records) {
+    turns.push({
+      id: turns.length + 1,
+      from: "patient",
+      text: record.questionText,
+      language,
+      sources: [],
+      load: null,
+    });
+    turns.push({
+      id: turns.length + 1,
+      from: "nuskha",
+      text: record.answerText,
+      language,
+      grounded: record.grounded,
+      sources: [],
+      load: record.answerAudioUrl ? audioFromUrl(record.answerAudioUrl) : null,
+    });
+  }
+  update(key, () => ({ turns, pending: false, error: null, unheard: null }));
+}
 
 export const clearError = (key: string) => {
   if (conversations.get(key)?.error) update(key, () => ({ error: null }));

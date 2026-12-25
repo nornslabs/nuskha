@@ -39,6 +39,7 @@ export function useSavedCopies(needs: Needs) {
     generationRef.current += 1;
     const opened = { id: item.id, secret: item.secret };
     const outdated = needsExplaining(item, savedLanguage());
+    api.saveScan(opened);
     setScan(opened);
     dropPhoto();
     show({

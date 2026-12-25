@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Medicine, Prescription } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService } from "@/lib/services/types";
@@ -68,6 +69,7 @@ export const fakeDatabase: DatabaseService = {
     for (const key of state.dailyFamilyAlerts) {
       if (key.startsWith(`${id}:`)) state.dailyFamilyAlerts.delete(key);
     }
+    state.scanTurns.delete(id);
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -251,5 +253,28 @@ export const fakeDatabase: DatabaseService = {
   async recordDailyFamilyAlert(prescriptionId, medicine, dayKey) {
     await respond("database");
     state.dailyFamilyAlerts.add(`${prescriptionId}:${medicine.toLowerCase()}:${dayKey}`);
+  },
+
+  async saveScanTurn(turn) {
+    await respond("database");
+    requirePrescription(turn.scanId);
+    const record = {
+      id: randomUUID(),
+      scanId: turn.scanId,
+      createdAt: new Date().toISOString(),
+      questionText: turn.questionText,
+      answerText: turn.answerText,
+      answerAudioUrl: turn.answerAudioUrl,
+      grounded: turn.grounded,
+    };
+    const existing = state.scanTurns.get(turn.scanId) ?? [];
+    state.scanTurns.set(turn.scanId, [...existing, structuredClone(record)]);
+    return structuredClone(record);
+  },
+
+  async listScanTurns(scanId) {
+    await respond("database");
+    const turns = state.scanTurns.get(scanId) ?? [];
+    return structuredClone([...turns].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   },
 };

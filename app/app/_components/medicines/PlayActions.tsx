@@ -7,6 +7,7 @@ import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { useClipPlayer } from "../../_audio/use-clip-player";
 import type { Scan } from "../scan-api";
+import { GoogleCalendarTool } from "./NextDoseCard";
 import { PharmacistPrintout } from "./PharmacistPrintout";
 import { StripCheckButton } from "./StripCheckButton";
 
@@ -101,6 +102,7 @@ export function PlayActions({ player, scan, medicines = [], person, onPlayAll, o
             </Button>
           )}
           {callNote && <p role="status" className="text-label">{callNote}</p>}
+          <GoogleCalendarTool medicines={medicines} scan={scan ?? null} />
           <StripCheckButton scan={scan ?? null} />
           <PharmacistPrintout medicines={medicines} person={person} />
         </div>

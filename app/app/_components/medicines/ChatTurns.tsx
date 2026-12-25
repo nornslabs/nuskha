@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AudioRow } from "@/components/design/AudioRow";
 import { Message } from "@/components/design/Message";
 import { TEXT } from "@/lib/text";
+import { useAnswerMode } from "../../_store/answer-mode";
 import type { Turn } from "../../_store/conversation";
 import type { Conversation } from "./use-conversation";
 
@@ -44,26 +45,59 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
   );
 }
 
+/** Typing or voice-response indicator while the LLM is generating an answer. */
+function PendingTurn({ mode }: { mode: "voice" | "text" }) {
+  return (
+    <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-label text-ink-secondary">
+      {mode === "voice" ? (
+        <span aria-hidden className="inline-flex h-4 items-center gap-0.5">
+          <span className="h-2 w-0.5 animate-pulse rounded-full bg-ink-secondary" />
+          <span className="h-4 w-0.5 animate-pulse rounded-full bg-ink-secondary [animation-delay:150ms]" />
+          <span className="h-3 w-0.5 animate-pulse rounded-full bg-ink-secondary [animation-delay:300ms]" />
+          <span className="h-4 w-0.5 animate-pulse rounded-full bg-ink-secondary [animation-delay:450ms]" />
+        </span>
+      ) : (
+        <span aria-hidden className="inline-flex items-center gap-1">
+          <span className="size-1.5 animate-bounce rounded-full bg-ink-secondary" />
+          <span className="size-1.5 animate-bounce rounded-full bg-ink-secondary [animation-delay:150ms]" />
+          <span className="size-1.5 animate-bounce rounded-full bg-ink-secondary [animation-delay:300ms]" />
+        </span>
+      )}
+      <span>{mode === "voice" ? TEXT.chat.preparingVoice : TEXT.chat.typing}</span>
+    </div>
+  );
+}
+
 /** The questions and answers. `followOnOpen` starts at the newest one. */
 export function ChatTurns({ chat, followOnOpen = false }: { chat: Conversation; followOnOpen?: boolean }) {
+  const mode = useAnswerMode();
   const last = useRef<HTMLDivElement>(null);
   const count = chat.turns.length;
   const seen = useRef(followOnOpen ? 0 : count);
 
-  // A new turn must not stay below the fold or under the footer.
+  // A new turn or pending indicator must not stay below the fold or under the footer.
   useEffect(() => {
-    if (count > seen.current) last.current?.scrollIntoView({ block: "center" });
+    if (count > seen.current || chat.pending) last.current?.scrollIntoView({ block: "center" });
     seen.current = count;
-  }, [count]);
+  }, [count, chat.pending]);
 
-  if (!count) return null;
+  if (!count && !chat.pending) return null;
   return (
     <section aria-label={TEXT.chat.questions} aria-live="polite" className="flex flex-col gap-4">
       {chat.turns.map((turn, index) => (
-        <div key={turn.id} ref={index === count - 1 ? last : undefined} className="scroll-mt-36">
+        <div
+          key={turn.id}
+          ref={!chat.pending && index === count - 1 ? last : undefined}
+          className="scroll-mt-36"
+        >
           <ChatTurn turn={turn} chat={chat} />
         </div>
       ))}
+      {chat.pending && (
+        <div ref={last} className="scroll-mt-36">
+          <PendingTurn mode={mode} />
+        </div>
+      )}
     </section>
   );
 }

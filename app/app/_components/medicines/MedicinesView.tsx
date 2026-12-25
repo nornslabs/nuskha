@@ -105,7 +105,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             onPlayAll={() => play(clips.all)}
             onSend={onSend}
           />
-          <NextDoseCard medicines={shown.medicines} scan={shown.scan} />
+          <NextDoseCard medicines={shown.medicines} />
           <MedicineList
             medicines={shown.medicines}
             lang={lang}

@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { DatabaseService } from "./types";
+import type { DatabaseService, NewScanTurn, ScanTurnRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
@@ -353,5 +353,25 @@ export const supabaseDatabase: DatabaseService = {
         day_key: dayKey,
       }),
     );
+  },
+
+  async saveScanTurn(turn: NewScanTurn) {
+    const result = await createAdminClient()
+      .from("scan_turns")
+      .insert(toRow(turn))
+      .select("*")
+      .single();
+    check("save scan turn", result);
+    return camelKeys(result.data) as ScanTurnRecord;
+  },
+
+  async listScanTurns(scanId: string) {
+    const result = await createAdminClient()
+      .from("scan_turns")
+      .select("*")
+      .eq("scan_id", scanId)
+      .order("created_at", { ascending: true });
+    check("list scan turns", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
   },
 };

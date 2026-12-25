@@ -3,8 +3,17 @@ import { useEffect, useState } from "react";
 import { TEXT } from "@/lib/text";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { useAnswerMode } from "../../_store/answer-mode";
-import { answerHeard, clearError, sendQuestion, useStoredConversation, type Turn } from "../../_store/conversation";
+import {
+  answerHeard,
+  clearError,
+  hasConversation,
+  hydrateTurns,
+  sendQuestion,
+  useStoredConversation,
+  type Turn,
+} from "../../_store/conversation";
 import { PACES, useSpeed } from "../../_store/speed";
+import { fetchScan } from "../scan-api";
 import { answerFor, sampleTurns } from "./reply";
 import type { Shown } from "./shown";
 
@@ -50,6 +59,19 @@ export function useConversation(shown: Shown) {
   const [problem, setProblem] = useState<string | null>(null);
   const audio = useAnswerAudio(key, stored.turns, stored.unheard);
   const pending = stored.pending;
+
+  useEffect(() => {
+    if (!scan || hasConversation(key)) return;
+    let active = true;
+    void fetchScan(scan)
+      .then((res) => {
+        if (active && res.turns?.length) hydrateTurns(key, res.turns, language);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scan, key, language]);
 
   function send(text: string) {
     if (!text.trim() || pending) return;
