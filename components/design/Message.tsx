@@ -43,7 +43,7 @@ export function Message({ from, text, lang, appear = false }: MessageProps) {
   return (
     <div data-paused={hidden || undefined} className={mine ? "flex justify-end pl-10" : "flex"}>
       <p className={mine ? "rounded-3xl bg-tint px-4 py-3 wrap-anywhere" : "wrap-anywhere"}>
-        <span className="sr-only">{mine ? TEXT.conversation.you : TEXT.appName}: </span>
+        <span className="sr-only">{TEXT.conversation.speaker(mine ? TEXT.conversation.you : TEXT.appName)}</span>
         <span lang={lang}>{appear ? <AppearingWords text={text} /> : text}</span>
       </p>
     </div>

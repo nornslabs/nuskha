@@ -9,6 +9,7 @@ import { Section } from "../_components/Section";
 
 // Sample values only, never real prescription data.
 const ANSWER = "Yes. One tablet every morning, before food.";
+const REPLAY = "Show the answer again";
 
 function Messages() {
   const [shown, setShown] = useState(0);
@@ -25,7 +26,7 @@ function Messages() {
         <Message key={shown} from="nuskha" text={ANSWER} appear />
       </div>
       <Button variant="white" className="self-start" onClick={() => setShown(shown + 1)}>
-        Show the answer again
+        {REPLAY}
       </Button>
     </Section>
   );
