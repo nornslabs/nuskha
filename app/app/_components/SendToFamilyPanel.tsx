@@ -108,12 +108,7 @@ export function SendToFamilyPanel({
         }
       }
 
-      if (
-        file &&
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function" &&
-        (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }))
-      ) {
+      if (file && typeof navigator !== "undefined" && typeof navigator.share === "function") {
         try {
           await navigator.share({
             files: [file],
@@ -122,6 +117,7 @@ export function SendToFamilyPanel({
           return;
         } catch (err) {
           if (err instanceof DOMException && err.name === "AbortError") return;
+          // Fall through to direct download / separate clips when file sharing is unsupported.
         }
       }
 
@@ -139,18 +135,13 @@ export function SendToFamilyPanel({
       setReadyMode(created.mode);
       if (created.clips) setSeparateClips(created.clips);
 
-      const fullUrl = `${window.location.origin}${created.url}`;
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        try {
-          await navigator.share({
-            title: "Nuskha prescription audio",
-            text: "Listen to the prescription explanation",
-            url: fullUrl,
-          });
-          return;
-        } catch {
-          // User cancelled or share sheet rejected; fall back to inline link/download options.
-        }
+      if (file) {
+        const objectUrl = URL.createObjectURL(file);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = file.name || "nuskha-prescription.m4a";
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
       }
     } catch {
       setError("Could not prepare family audio right now. Please try again.");
