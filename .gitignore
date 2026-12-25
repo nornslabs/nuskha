@@ -53,3 +53,5 @@ next-env.d.ts
 /playwright-report/
 
 /docs/agents/context.md
+# Supabase CLI scratch files
+supabase/.temp/
