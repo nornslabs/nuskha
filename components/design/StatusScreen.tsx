@@ -12,8 +12,8 @@ export type StatusScreenProps = {
   sentence: string;
   /** The black button. None where there is nothing to press for it. */
   primary?: Omit<ButtonProps, "variant">;
-  /** The text-only button. */
-  secondary: Omit<ButtonProps, "variant">;
+  /** The text-only button, where there is a second way on. */
+  secondary?: Omit<ButtonProps, "variant">;
   /** Above the picture, over the haze: the app name or a back button. */
   header?: ReactNode;
   /** Between the words and the buttons, such as an error. */
@@ -44,7 +44,7 @@ export function StatusScreen(props: StatusScreenProps) {
         <p className="text-body text-ink-secondary">{sentence}</p>
         {notice}
         {primary && <Button {...primary} variant="black" />}
-        <Button {...secondary} variant="text" />
+        {secondary && <Button {...secondary} variant="text" />}
       </div>
     </div>
   );

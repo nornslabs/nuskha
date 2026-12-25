@@ -106,19 +106,26 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             playingKey={heard}
             onOpen={(medicine) => sheet.show({ medicine })}
           />
-          <PlayActions
-            player={own}
-            scan={shown.scan}
-            onPlayAll={() => play(clips.all)}
-            onPlaySlowly={() => play(clips.allSlow)}
-            onSend={onSend}
-          />
-          <StripCheckButton scan={shown.scan} />
-          <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
+          {shown.demo ? (
+            // Its sound and answers would be made up, so it offers neither.
+            <p className="text-label text-ink-secondary">{TEXT.demo.limits}</p>
+          ) : (
+            <>
+              <PlayActions
+                player={own}
+                scan={shown.scan}
+                onPlayAll={() => play(clips.all)}
+                onPlaySlowly={() => play(clips.allSlow)}
+                onSend={onSend}
+              />
+              <StripCheckButton scan={shown.scan} />
+              <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
+            </>
+          )}
         </>
       )}
       <ChatTurns chat={chat} />
-      <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
+      <MedicineSheet medicines={shown.medicines} clip={shown.demo ? undefined : clips.medicine} open={sheet.open} onClose={sheet.close} />
     </main>
   );
 }

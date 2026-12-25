@@ -4,6 +4,7 @@ import { app } from "./app";
 import { chat, conversation } from "./chat";
 import { checkPhoto } from "./check-photo";
 import { common } from "./common";
+import { demo } from "./demo";
 import { detail } from "./detail";
 import { errors } from "./errors";
 import { health } from "./health";
@@ -28,6 +29,7 @@ export const TEXT = {
   chat,
   checkPhoto,
   conversation,
+  demo,
   detail,
   errors,
   explanation,
