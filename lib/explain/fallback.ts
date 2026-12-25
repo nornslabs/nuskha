@@ -23,7 +23,10 @@ function actionSentence(medicine: Medicine, copy: Copy): string | null {
     actions.push(copy.timesPerDay(medicine.timesPerDay.value));
   }
   if (medicine.foodTiming.state === "ok" && medicine.foodTiming.value) {
-    actions.push(medicine.foodTiming.value.toLocaleLowerCase() === "before" ? copy.beforeFood : copy.afterFood);
+    const written = medicine.foodTiming.value;
+    const known: Record<string, string> = { before: copy.beforeFood, after: copy.afterFood };
+    // Any other wording is said as written: it must not become "after food" (S1).
+    actions.push(known[written.toLocaleLowerCase()] ?? written);
   }
   if (medicine.otherInstructions.state === "ok" && medicine.otherInstructions.value) {
     actions.push(medicine.otherInstructions.value);
