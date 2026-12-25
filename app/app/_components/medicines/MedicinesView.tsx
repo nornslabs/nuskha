@@ -12,6 +12,7 @@ import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
 import { PaperSnippet } from "./PaperSnippet";
+import { PharmacistPrintout } from "./PharmacistPrintout";
 import { PlayActions } from "./PlayActions";
 import { StripCheckButton } from "./StripCheckButton";
 import type { Shown } from "./shown";
@@ -113,6 +114,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             onSend={onSend}
           />
           <StripCheckButton scan={shown.scan} />
+          <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
         </>
       )}
       <ChatTurns chat={chat} />
