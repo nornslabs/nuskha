@@ -14,11 +14,15 @@ export const SAFETY_LINE_BY_LANGUAGE: Record<Language, string> = {
   "od-IN": "ଏହା ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପ୍ସନରେ ଲେଖାଥିବା କଥା ବୁଝାଏ। ଏହା ଡାକ୍ତରୀ ପରାମର୍ଶ ନୁହେଁ। ଔଷଧର ମାତ୍ରା ଡାକ୍ତର କିମ୍ବା ଫାର୍ମାସିଷ୍ଟଙ୍କ ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
 };
 
+// The warning sentences outside English, Hindi and Tamil have not been checked by a native speaker.
 export const EXPLANATION_COPY: Record<Language, {
   summary: string;
   noMedicines: string;
-  uncertain: string;
-  durationNotClear: string;
+  fields: Record<"name" | "strength" | "form" | "dose" | "frequency" | "foodTiming" | "otherInstructions" | "days", string>;
+  notClear: (fields: string) => string;
+  notWritten: (fields: string) => string;
+  paperSays: (words: string) => string;
+  confirm: string;
   take: string;
   timesPerDay: (count: number) => string;
   whenNeeded: string;
@@ -28,68 +32,90 @@ export const EXPLANATION_COPY: Record<Language, {
 }> = {
   "en-IN": {
     summary: "Here is what your prescription says.", noMedicines: "No medicines were found on this prescription.",
-    uncertain: "Some details are not clear or not written. Please confirm them with your pharmacist.",
-    durationNotClear: "The number of days is not clear or not written.", take: "Take", timesPerDay: (n) => `${n} times a day`,
+    fields: { name: "name", strength: "strength", form: "form", dose: "dose", frequency: "how often", foodTiming: "food timing", otherInstructions: "other instructions", days: "number of days" },
+    notClear: (fields) => `Not clear: ${fields}.`, notWritten: (fields) => `Not written: ${fields}.`,
+    paperSays: (words) => `Your paper says: ${words}.`, confirm: "Please confirm with your pharmacist.",
+    take: "Take", timesPerDay: (n) => `${n} times a day`,
     whenNeeded: "only when needed", beforeFood: "before food", afterFood: "after food", days: (n) => `${n} days`,
   },
   "hi-IN": {
     summary: "आपकी पर्ची में लिखी जानकारी यह है।", noMedicines: "इस पर्ची में कोई दवा नहीं मिली।",
-    uncertain: "कुछ जानकारी साफ़ नहीं है या लिखी नहीं है। कृपया फार्मासिस्ट से पुष्टि करें।",
-    durationNotClear: "दिनों की संख्या साफ़ नहीं है या लिखी नहीं है।", take: "लें", timesPerDay: (n) => `दिन में ${n} बार`,
+    fields: { name: "नाम", strength: "ताकत", form: "प्रकार", dose: "खुराक", frequency: "कितनी बार", foodTiming: "खाने का समय", otherInstructions: "अन्य निर्देश", days: "दिनों की संख्या" },
+    notClear: (fields) => `साफ़ नहीं: ${fields}.`, notWritten: (fields) => `लिखा नहीं है: ${fields}.`,
+    paperSays: (words) => `आपकी पर्ची में लिखा है: ${words}.`, confirm: "कृपया फार्मासिस्ट से पुष्टि करें।",
+    take: "लें", timesPerDay: (n) => `दिन में ${n} बार`,
     whenNeeded: "ज़रूरत पड़ने पर ही", beforeFood: "खाने से पहले", afterFood: "खाने के बाद", days: (n) => `${n} दिन`,
   },
   "bn-IN": {
     summary: "আপনার প্রেসক্রিপশনে যা লেখা আছে তা এখানে দেওয়া হলো।", noMedicines: "এই প্রেসক্রিপশনে কোনো ওষুধ পাওয়া যায়নি।",
-    uncertain: "কিছু তথ্য স্পষ্ট নয় বা লেখা নেই। ফার্মাসিস্টের সঙ্গে নিশ্চিত করুন।",
-    durationNotClear: "কত দিন তা স্পষ্ট নয় বা লেখা নেই।", take: "নিন", timesPerDay: (n) => `দিনে ${n} বার`,
+    fields: { name: "নাম", strength: "শক্তি", form: "ধরন", dose: "মাত্রা", frequency: "কতবার", foodTiming: "খাওয়ার সময়", otherInstructions: "অন্য নির্দেশ", days: "দিনের সংখ্যা" },
+    notClear: (fields) => `স্পষ্ট নয়: ${fields}.`, notWritten: (fields) => `লেখা নেই: ${fields}.`,
+    paperSays: (words) => `আপনার প্রেসক্রিপশনে লেখা আছে: ${words}.`, confirm: "ফার্মাসিস্টের সঙ্গে নিশ্চিত করুন।",
+    take: "নিন", timesPerDay: (n) => `দিনে ${n} বার`,
     whenNeeded: "শুধু প্রয়োজন হলে", beforeFood: "খাওয়ার আগে", afterFood: "খাওয়ার পরে", days: (n) => `${n} দিন`,
   },
   "mr-IN": {
     summary: "तुमच्या प्रिस्क्रिप्शनमध्ये लिहिलेली माहिती येथे आहे.", noMedicines: "या प्रिस्क्रिप्शनमध्ये औषधे आढळली नाहीत.",
-    uncertain: "काही माहिती स्पष्ट नाही किंवा लिहिलेली नाही. फार्मासिस्टकडून खात्री करा.",
-    durationNotClear: "किती दिवस हे स्पष्ट नाही किंवा लिहिलेले नाही.", take: "घ्या", timesPerDay: (n) => `दिवसातून ${n} वेळा`,
+    fields: { name: "नाव", strength: "ताकद", form: "प्रकार", dose: "मात्रा", frequency: "किती वेळा", foodTiming: "जेवणाची वेळ", otherInstructions: "इतर सूचना", days: "दिवसांची संख्या" },
+    notClear: (fields) => `स्पष्ट नाही: ${fields}.`, notWritten: (fields) => `लिहिलेले नाही: ${fields}.`,
+    paperSays: (words) => `तुमच्या प्रिस्क्रिप्शनमध्ये लिहिले आहे: ${words}.`, confirm: "फार्मासिस्टकडून खात्री करा.",
+    take: "घ्या", timesPerDay: (n) => `दिवसातून ${n} वेळा`,
     whenNeeded: "फक्त गरज असल्यास", beforeFood: "जेवणापूर्वी", afterFood: "जेवणानंतर", days: (n) => `${n} दिवस`,
   },
   "ta-IN": {
     summary: "உங்கள் மருந்துச் சீட்டில் எழுதப்பட்ட தகவல் இதோ.", noMedicines: "இந்த மருந்துச் சீட்டில் மருந்துகள் எதுவும் கிடைக்கவில்லை.",
-    uncertain: "சில விவரங்கள் தெளிவாக இல்லை அல்லது எழுதப்படவில்லை. மருந்தாளரிடம் உறுதிப்படுத்துங்கள்.",
-    durationNotClear: "எத்தனை நாட்கள் என்பது தெளிவாக இல்லை அல்லது எழுதப்படவில்லை.", take: "எடுத்துக்கொள்ளுங்கள்", timesPerDay: (n) => `ஒரு நாளில் ${n} முறை`,
+    fields: { name: "பெயர்", strength: "வலிமை", form: "வகை", dose: "அளவு", frequency: "எத்தனை முறை", foodTiming: "உணவு நேரம்", otherInstructions: "பிற குறிப்புகள்", days: "நாட்களின் எண்ணிக்கை" },
+    notClear: (fields) => `தெளிவாக இல்லை: ${fields}.`, notWritten: (fields) => `எழுதப்படவில்லை: ${fields}.`,
+    paperSays: (words) => `உங்கள் சீட்டில் எழுதியிருப்பது: ${words}.`, confirm: "மருந்தாளரிடம் உறுதிப்படுத்துங்கள்.",
+    take: "எடுத்துக்கொள்ளுங்கள்", timesPerDay: (n) => `ஒரு நாளில் ${n} முறை`,
     whenNeeded: "தேவைப்பட்டால் மட்டும்", beforeFood: "உணவுக்கு முன்", afterFood: "உணவுக்குப் பின்", days: (n) => `${n} நாட்கள்`,
   },
   "te-IN": {
     summary: "మీ ప్రిస్క్రిప్షన్‌లో రాసిన సమాచారం ఇది.", noMedicines: "ఈ ప్రిస్క్రిప్షన్‌లో మందులు కనిపించలేదు.",
-    uncertain: "కొన్ని వివరాలు స్పష్టంగా లేవు లేదా రాయలేదు. ఫార్మసిస్ట్‌తో నిర్ధారించుకోండి.",
-    durationNotClear: "ఎన్ని రోజులు అనేది స్పష్టంగా లేదు లేదా రాయలేదు.", take: "తీసుకోండి", timesPerDay: (n) => `రోజుకు ${n} సార్లు`,
+    fields: { name: "పేరు", strength: "శక్తి", form: "రకం", dose: "మోతాదు", frequency: "ఎన్నిసార్లు", foodTiming: "భోజన సమయం", otherInstructions: "ఇతర సూచనలు", days: "రోజుల సంఖ్య" },
+    notClear: (fields) => `స్పష్టంగా లేదు: ${fields}.`, notWritten: (fields) => `రాయలేదు: ${fields}.`,
+    paperSays: (words) => `మీ చీటీలో రాసింది: ${words}.`, confirm: "ఫార్మసిస్ట్‌తో నిర్ధారించుకోండి.",
+    take: "తీసుకోండి", timesPerDay: (n) => `రోజుకు ${n} సార్లు`,
     whenNeeded: "అవసరమైనప్పుడు మాత్రమే", beforeFood: "భోజనానికి ముందు", afterFood: "భోజనం తర్వాత", days: (n) => `${n} రోజులు`,
   },
   "kn-IN": {
     summary: "ನಿಮ್ಮ ಔಷಧ ಚೀಟಿಯಲ್ಲಿ ಬರೆದಿರುವ ಮಾಹಿತಿ ಇಲ್ಲಿದೆ.", noMedicines: "ಈ ಔಷಧ ಚೀಟಿಯಲ್ಲಿ ಔಷಧಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
-    uncertain: "ಕೆಲವು ವಿವರಗಳು ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ ಅಥವಾ ಬರೆಯಲಾಗಿಲ್ಲ. ಔಷಧಿಕಾರರೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
-    durationNotClear: "ಎಷ್ಟು ದಿನ ಎಂಬುದು ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ ಅಥವಾ ಬರೆಯಲಾಗಿಲ್ಲ.", take: "ತೆಗೆದುಕೊಳ್ಳಿ", timesPerDay: (n) => `ದಿನಕ್ಕೆ ${n} ಬಾರಿ`,
+    fields: { name: "ಹೆಸರು", strength: "ಶಕ್ತಿ", form: "ರೂಪ", dose: "ಪ್ರಮಾಣ", frequency: "ಎಷ್ಟು ಬಾರಿ", foodTiming: "ಊಟದ ಸಮಯ", otherInstructions: "ಇತರ ಸೂಚನೆಗಳು", days: "ದಿನಗಳ ಸಂಖ್ಯೆ" },
+    notClear: (fields) => `ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ: ${fields}.`, notWritten: (fields) => `ಬರೆಯಲಾಗಿಲ್ಲ: ${fields}.`,
+    paperSays: (words) => `ನಿಮ್ಮ ಚೀಟಿಯಲ್ಲಿ ಬರೆದಿರುವುದು: ${words}.`, confirm: "ಔಷಧಿಕಾರರೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
+    take: "ತೆಗೆದುಕೊಳ್ಳಿ", timesPerDay: (n) => `ದಿನಕ್ಕೆ ${n} ಬಾರಿ`,
     whenNeeded: "ಅಗತ್ಯವಿದ್ದಾಗ ಮಾತ್ರ", beforeFood: "ಊಟಕ್ಕೆ ಮೊದಲು", afterFood: "ಊಟದ ನಂತರ", days: (n) => `${n} ದಿನಗಳು`,
   },
   "gu-IN": {
     summary: "તમારા પ્રિસ્ક્રિપ્શનમાં લખેલી માહિતી અહીં છે.", noMedicines: "આ પ્રિસ્ક્રિપ્શનમાં કોઈ દવા મળી નથી.",
-    uncertain: "કેટલીક વિગતો સ્પષ્ટ નથી અથવા લખેલી નથી. ફાર્માસિસ્ટ સાથે ખાતરી કરો.",
-    durationNotClear: "કેટલા દિવસ તે સ્પષ્ટ નથી અથવા લખેલું નથી.", take: "લો", timesPerDay: (n) => `દિવસમાં ${n} વાર`,
+    fields: { name: "નામ", strength: "શક્તિ", form: "પ્રકાર", dose: "માત્રા", frequency: "કેટલી વાર", foodTiming: "જમવાનો સમય", otherInstructions: "અન્ય સૂચના", days: "દિવસોની સંખ્યા" },
+    notClear: (fields) => `સ્પષ્ટ નથી: ${fields}.`, notWritten: (fields) => `લખેલું નથી: ${fields}.`,
+    paperSays: (words) => `તમારી પ્રિસ્ક્રિપ્શનમાં લખ્યું છે: ${words}.`, confirm: "ફાર્માસિસ્ટ સાથે ખાતરી કરો.",
+    take: "લો", timesPerDay: (n) => `દિવસમાં ${n} વાર`,
     whenNeeded: "માત્ર જરૂર પડે ત્યારે", beforeFood: "જમ્યા પહેલાં", afterFood: "જમ્યા પછી", days: (n) => `${n} દિવસ`,
   },
   "pa-IN": {
     summary: "ਤੁਹਾਡੀ ਪਰਚੀ ਉੱਤੇ ਲਿਖੀ ਜਾਣਕਾਰੀ ਇਹ ਹੈ।", noMedicines: "ਇਸ ਪਰਚੀ ਉੱਤੇ ਕੋਈ ਦਵਾਈ ਨਹੀਂ ਮਿਲੀ।",
-    uncertain: "ਕੁਝ ਜਾਣਕਾਰੀ ਸਾਫ਼ ਨਹੀਂ ਹੈ ਜਾਂ ਲਿਖੀ ਨਹੀਂ ਹੈ। ਫਾਰਮਾਸਿਸਟ ਨਾਲ ਪੱਕੀ ਕਰੋ।",
-    durationNotClear: "ਕਿੰਨੇ ਦਿਨ ਇਹ ਸਾਫ਼ ਨਹੀਂ ਹੈ ਜਾਂ ਲਿਖਿਆ ਨਹੀਂ ਹੈ।", take: "ਲਵੋ", timesPerDay: (n) => `ਦਿਨ ਵਿੱਚ ${n} ਵਾਰ`,
+    fields: { name: "ਨਾਮ", strength: "ਤਾਕਤ", form: "ਕਿਸਮ", dose: "ਮਾਤਰਾ", frequency: "ਕਿੰਨੀ ਵਾਰ", foodTiming: "ਖਾਣੇ ਦਾ ਸਮਾਂ", otherInstructions: "ਹੋਰ ਹਦਾਇਤਾਂ", days: "ਦਿਨਾਂ ਦੀ ਗਿਣਤੀ" },
+    notClear: (fields) => `ਸਾਫ਼ ਨਹੀਂ: ${fields}.`, notWritten: (fields) => `ਲਿਖਿਆ ਨਹੀਂ: ${fields}.`,
+    paperSays: (words) => `ਤੁਹਾਡੀ ਪਰਚੀ ਉੱਤੇ ਲਿਖਿਆ ਹੈ: ${words}.`, confirm: "ਫਾਰਮਾਸਿਸਟ ਨਾਲ ਪੱਕੀ ਕਰੋ।",
+    take: "ਲਵੋ", timesPerDay: (n) => `ਦਿਨ ਵਿੱਚ ${n} ਵਾਰ`,
     whenNeeded: "ਸਿਰਫ਼ ਲੋੜ ਪੈਣ ਤੇ", beforeFood: "ਖਾਣੇ ਤੋਂ ਪਹਿਲਾਂ", afterFood: "ਖਾਣੇ ਤੋਂ ਬਾਅਦ", days: (n) => `${n} ਦਿਨ`,
   },
   "ml-IN": {
     summary: "നിങ്ങളുടെ കുറിപ്പടിയിൽ എഴുതിയ വിവരങ്ങൾ ഇതാ.", noMedicines: "ഈ കുറിപ്പടിയിൽ മരുന്നുകളൊന്നും കണ്ടെത്തിയില്ല.",
-    uncertain: "ചില വിവരങ്ങൾ വ്യക്തമല്ല അല്ലെങ്കിൽ എഴുതിയിട്ടില്ല. ഫാർമസിസ്റ്റിനോട് ഉറപ്പാക്കുക.",
-    durationNotClear: "എത്ര ദിവസം എന്ന് വ്യക്തമല്ല അല്ലെങ്കിൽ എഴുതിയിട്ടില്ല.", take: "കഴിക്കുക", timesPerDay: (n) => `ദിവസത്തിൽ ${n} തവണ`,
+    fields: { name: "പേര്", strength: "ശക്തി", form: "രൂപം", dose: "അളവ്", frequency: "എത്ര തവണ", foodTiming: "ഭക്ഷണ സമയം", otherInstructions: "മറ്റ് നിർദ്ദേശങ്ങൾ", days: "ദിവസങ്ങളുടെ എണ്ണം" },
+    notClear: (fields) => `വ്യക്തമല്ല: ${fields}.`, notWritten: (fields) => `എഴുതിയിട്ടില്ല: ${fields}.`,
+    paperSays: (words) => `നിങ്ങളുടെ കുറിപ്പടിയിൽ എഴുതിയത്: ${words}.`, confirm: "ഫാർമസിസ്റ്റിനോട് ഉറപ്പാക്കുക.",
+    take: "കഴിക്കുക", timesPerDay: (n) => `ദിവസത്തിൽ ${n} തവണ`,
     whenNeeded: "ആവശ്യമുള്ളപ്പോൾ മാത്രം", beforeFood: "ഭക്ഷണത്തിന് മുമ്പ്", afterFood: "ഭക്ഷണത്തിന് ശേഷം", days: (n) => `${n} ദിവസം`,
   },
   "od-IN": {
     summary: "ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପ୍ସନରେ ଲେଖାଥିବା ସୂଚନା ଏଠାରେ ଅଛି।", noMedicines: "ଏହି ପ୍ରେସକ୍ରିପ୍ସନରେ କୌଣସି ଔଷଧ ମିଳିଲା ନାହିଁ।",
-    uncertain: "କିଛି ସୂଚନା ସ୍ପଷ୍ଟ ନୁହେଁ କିମ୍ବା ଲେଖା ନାହିଁ। ଫାର୍ମାସିଷ୍ଟଙ୍କ ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
-    durationNotClear: "କେତେ ଦିନ ତାହା ସ୍ପଷ୍ଟ ନୁହେଁ କିମ୍ବା ଲେଖା ନାହିଁ।", take: "ନିଅନ୍ତୁ", timesPerDay: (n) => `ଦିନକୁ ${n} ଥର`,
+    fields: { name: "ନାମ", strength: "ଶକ୍ତି", form: "ପ୍ରକାର", dose: "ମାତ୍ରା", frequency: "କେତେ ଥର", foodTiming: "ଖାଇବା ସମୟ", otherInstructions: "ଅନ୍ୟ ନିର୍ଦ୍ଦେଶ", days: "ଦିନ ସଂଖ୍ୟା" },
+    notClear: (fields) => `ସ୍ପଷ୍ଟ ନୁହେଁ: ${fields}.`, notWritten: (fields) => `ଲେଖା ନାହିଁ: ${fields}.`,
+    paperSays: (words) => `ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପ୍ସନରେ ଲେଖା ଅଛି: ${words}.`, confirm: "ଫାର୍ମାସିଷ୍ଟଙ୍କ ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
+    take: "ନିଅନ୍ତୁ", timesPerDay: (n) => `ଦିନକୁ ${n} ଥର`,
     whenNeeded: "କେବଳ ଆବଶ୍ୟକ ହେଲେ", beforeFood: "ଖାଇବା ପୂର୍ବରୁ", afterFood: "ଖାଇବା ପରେ", days: (n) => `${n} ଦିନ`,
   },
 };

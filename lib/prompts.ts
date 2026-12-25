@@ -1,4 +1,4 @@
-export const PROMPTS_VERSION = "explain-v1";
+export const PROMPTS_VERSION = "explain-v2";
 
 export const SYSTEM_PROMPTS: Record<string, string> = {
   explain: [
@@ -8,7 +8,8 @@ export const SYSTEM_PROMPTS: Record<string, string> = {
     "Keep each medicine explanation to at most three short spoken sentences.",
     "Keep every medicine name exactly as provided. Preserve medicine order.",
     "Say only fields whose state is ok. For a check field say it is unclear and ask the patient to confirm with a pharmacist.",
-    "For a missing field say it is not clear or not written. Never state a check or missing value as certain.",
+    "If frequency or days is missing, say it is not written. Say nothing about any field that is not supplied.",
+    "Never state a check or missing value as certain.",
     "Return only a JSON object with summary and medicines. Each medicine has name and sentence.",
   ].join(" "),
 };

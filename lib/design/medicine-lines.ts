@@ -1,3 +1,4 @@
+import { isAbsent } from "@/lib/field-state";
 import type { Timing } from "@/lib/normalise";
 import type { Field, Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
@@ -28,6 +29,11 @@ const asWritten = (value: string) => value;
 const FOOD_WORDS = new Map<string, string>(Object.entries(WORDS.food satisfies Record<Timing, string>));
 const foodWords = (value: string) => FOOD_WORDS.get(value) ?? value;
 
+/** A detail that is left out, not asked about, when the paper has none. */
+function optionalLine(name: string, field: Field<string>, format: (value: string) => string) {
+  return isAbsent(field) ? null : line(name, field, format);
+}
+
 /** The morning, noon and night amounts, or null when boxes must not be drawn. */
 export function shownBoxes({ boxes, whenNeeded }: Medicine) {
   return whenNeeded.value || boxes.state === "missing" ? null : boxes.value;
@@ -48,8 +54,8 @@ export function medicineLines(medicine: Medicine) {
   const boxes = shownBoxes(medicine);
   return {
     name: line(fields.name, medicine.name, asWritten),
-    strength: line(fields.strength, medicine.strength, asWritten),
-    food: line(fields.food, medicine.foodTiming, foodWords),
+    strength: optionalLine(fields.strength, medicine.strength, asWritten),
+    food: optionalLine(fields.food, medicine.foodTiming, foodWords),
     days: line(fields.days, medicine.days, WORDS.days),
     // With boxes, a line is only needed to ask for them to be confirmed.
     frequency: !boxes
@@ -64,7 +70,7 @@ export function medicineLines(medicine: Medicine) {
 export function detailLines({ form, originalLine }: Medicine) {
   const { fields } = TEXT.detail;
   return {
-    form: form.value === null && form.state === "missing" ? null : line(fields.form, form, asWritten),
+    form: optionalLine(fields.form, form, asWritten),
     originalLine: line(fields.originalLine, originalLine, asWritten),
   };
 }

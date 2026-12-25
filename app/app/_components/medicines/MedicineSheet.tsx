@@ -119,7 +119,7 @@ export function MedicineSheet({ medicines, clip, open, onClose }: MedicineSheetP
       title={<Value line={lines.name} />}
       subtitle={
         <>
-          <Value line={lines.strength} />
+          {lines.strength && <Value line={lines.strength} />}
           {form && (
             <>
               {" "}
@@ -137,9 +137,11 @@ export function MedicineSheet({ medicines, clip, open, onClose }: MedicineSheetP
         </p>
       )}
       <dl>
-        <Row label={TEXT.detail.food}>
-          <Value line={lines.food} />
-        </Row>
+        {lines.food && (
+          <Row label={TEXT.detail.food}>
+            <Value line={lines.food} />
+          </Row>
+        )}
         <Row label={TEXT.detail.howLong}>
           <Value line={lines.days} />
         </Row>

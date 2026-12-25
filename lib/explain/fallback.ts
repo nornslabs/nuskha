@@ -1,3 +1,4 @@
+import { isAbsent, isUnclear } from "@/lib/field-state";
 import type { Language, Medicine } from "@/lib/records";
 import { EXPLANATION_COPY } from "./copy";
 
@@ -6,12 +7,14 @@ export type FixedExplanation = {
   medicines: Array<{ name: string; sentence: string }>;
 };
 
-function fallbackMedicine(medicine: Medicine, language: Language): { name: string; sentence: string } {
-  const copy = EXPLANATION_COPY[language];
-  const name = medicine.name.value ?? "";
-  const strength = medicine.strength.state === "ok" ? medicine.strength.value : null;
-  const nameSentence = [name, strength].filter(Boolean).join(", ") || copy.uncertain;
+type Copy = (typeof EXPLANATION_COPY)[Language];
+type DetailKey = keyof Copy["fields"];
 
+const DETAILS: DetailKey[] = ["name", "strength", "form", "dose", "frequency", "foodTiming", "otherInstructions", "days"];
+/** The patient needs these two, so their absence is said. Any other absent detail is left out. */
+const ESSENTIAL: DetailKey[] = ["frequency", "days"];
+
+function actionSentence(medicine: Medicine, copy: Copy): string | null {
   const actions: string[] = [];
   if (medicine.dose.state === "ok" && medicine.dose.value) actions.push(medicine.dose.value);
   if (medicine.form.state === "ok" && medicine.form.value) actions.push(medicine.form.value);
@@ -25,22 +28,41 @@ function fallbackMedicine(medicine: Medicine, language: Language): { name: strin
   if (medicine.otherInstructions.state === "ok" && medicine.otherInstructions.value) {
     actions.push(medicine.otherInstructions.value);
   }
-  const actionSentence = actions.length
-    ? `${copy.take} ${actions.join(", ")}.`
-    : copy.uncertain;
-  const duration = medicine.days.state === "ok" && medicine.days.value !== null
-    ? copy.days(medicine.days.value)
-    : copy.durationNotClear;
-  const needsReview = [medicine.name, medicine.strength, medicine.form, medicine.dose, medicine.frequency, medicine.foodTiming, medicine.otherInstructions]
-    .some((field) => field.state !== "ok");
-  const durationText = duration.replace(/[.!?।]+$/u, "");
-  const uncertaintyText = copy.uncertain.replace(/[.!?।]+$/u, "");
-  const uncertaintyClause = language === "en-IN"
-    ? uncertaintyText[0].toLocaleLowerCase() + uncertaintyText.slice(1)
-    : uncertaintyText;
-  const closingSentence = `${durationText}${needsReview ? `; ${uncertaintyClause}` : ""}.`;
+  return actions.length ? `${copy.take} ${actions.join(", ")}.` : null;
+}
 
-  return { name, sentence: `${nameSentence}. ${actionSentence} ${closingSentence}`.trim() };
+/** A frequency we could read but not turn into a count is read out as written. */
+function writtenFrequency({ frequency, timesPerDay, whenNeeded }: Medicine): string | null {
+  const counted = whenNeeded.value || (timesPerDay.state === "ok" && timesPerDay.value !== null);
+  return frequency.state === "check" && !counted ? frequency.value : null;
+}
+
+function warningSentences(medicine: Medicine, copy: Copy): string[] {
+  const written = writtenFrequency(medicine);
+  const named = (keys: DetailKey[]) => keys.map((key) => copy.fields[key]).join(", ");
+  const unclear = DETAILS.filter((key) => isUnclear(medicine[key]) && !(key === "frequency" && written));
+  const absent = ESSENTIAL.filter((key) => isAbsent(medicine[key]));
+  return [
+    written ? copy.paperSays(written.replace(/[.!?।]+$/u, "")) : null,
+    unclear.length ? copy.notClear(named(unclear)) : null,
+    written || unclear.length ? copy.confirm : null,
+    absent.length ? copy.notWritten(named(absent)) : null,
+  ].filter((sentence): sentence is string => sentence !== null);
+}
+
+function fallbackMedicine(medicine: Medicine, language: Language): { name: string; sentence: string } {
+  const copy = EXPLANATION_COPY[language];
+  const name = medicine.name.value ?? "";
+  const strength = medicine.strength.state === "ok" ? medicine.strength.value : null;
+  const title = [name, strength].filter(Boolean).join(", ");
+  const sentences = [
+    title ? `${title}.` : null,
+    actionSentence(medicine, copy),
+    medicine.days.state === "ok" && medicine.days.value !== null ? `${copy.days(medicine.days.value)}.` : null,
+    ...warningSentences(medicine, copy),
+  ];
+
+  return { name, sentence: sentences.filter(Boolean).join(" ") };
 }
 
 export function fixedExplanation(medicines: Medicine[], language: Language): FixedExplanation {
