@@ -11,7 +11,17 @@ export type DeviceSavedPrescription = {
   medicines: Medicine[];
   clips: Record<string, string>;
   messages: Message[];
+  /** The two warnings over a result (R3.1). Copies saved before these were kept have neither. */
+  notSurePrescription?: boolean;
+  partial?: boolean;
+  /** The language was changed away from this copy's while it was open, so it is explained again (R3.17). */
+  outdated?: boolean;
 };
+
+/** True for an outdated copy, until its own language is chosen again. Others stay readable as saved. */
+export function needsExplaining(item: DeviceSavedPrescription, language: Language): boolean {
+  return item.outdated === true && item.language !== language;
+}
 
 export type PendingServerDelete = {
   id: string;
@@ -112,6 +122,14 @@ export function setSavedPerson(id: string, person: string | null, storage?: Stor
   });
   if (updated) writeJson(store, SAVED_KEY, next);
   return updated;
+}
+
+/** Marks the open copy when another language is chosen. It is kept, for when that changes back. */
+export function markSavedOutdated(id: string, storage?: Storage): DeviceSavedPrescription[] {
+  const store = getStorage(storage);
+  const next = listSavedPrescriptions(storage).map((item) => (item.id === id ? { ...item, outdated: true } : item));
+  writeJson(store, SAVED_KEY, next);
+  return next;
 }
 
 /** Removes one prescription from device storage (R7.21). */

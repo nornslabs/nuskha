@@ -9,6 +9,8 @@ export const BUTTON_VARIANTS = {
   black: "bg-ink text-card disabled:bg-dot-empty",
   white: "border border-hairline bg-card text-ink disabled:bg-dot-empty",
   text: "text-ink disabled:bg-transparent",
+  /** Pale coral, for deleting. */
+  tint: "bg-tint text-warning disabled:bg-dot-empty",
 };
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANTS;

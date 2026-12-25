@@ -96,8 +96,13 @@ test("share sheet sends prebuilt M4A audio file on first tap without repeat shar
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload" }).click();
   await (await chooser).setFiles(PICTURE);
+  // The audio is built in the background, before "Send to family" is pressed.
+  const built = page.waitForResponse((response) => response.url().includes("/share?"));
+  await page.getByRole("button", { name: "Use this photo" }).click();
+  await built;
+  await page.getByRole("button", { name: "Send to family" }).click();
 
-  const sendButton = page.getByRole("button", { name: "Send" });
+  const sendButton = page.getByRole("button", { name: "Send", exact: true });
   await expect(sendButton).toBeEnabled();
   await sendButton.click();
 

@@ -1,27 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const scan = { id: "uploaded-in-browser-test", secret: "device-secret-for-upload-test" };
-const picture = { name: "rx.jpg", mimeType: "image/jpeg", buffer: Buffer.from("fake-jpeg") };
-const checking = { status: "checking", summary: null, timedOut: false, notSurePrescription: false, partial: false };
-
-/** Stubs the scan API and records what each upload sent. */
-async function fakeScan(page: Page) {
-  const uploads: string[] = [];
-  await page.route("**/api/scan", async (route) => {
-    uploads.push(route.request().postDataBuffer()?.toString() ?? "");
-    await route.fulfill({ json: scan });
-  });
-  await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: checking }));
-  return uploads;
-}
-
-async function chooseFrom(page: Page, button: "Take photo" | "Upload") {
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: button }).click();
-  return chooser;
-}
-
-const safetyLine = (page: Page) => page.getByRole("contentinfo").getByText("does not give medical advice");
+import { expect, test } from "@playwright/test";
+import { pantoprazole as aMedicine } from "../../app/app/_sample/medicines";
+import { checking, chooseFrom, fakeScan, picture, scan, sendPhoto } from "./helpers";
 
 test("Take photo asks for the camera and uploads the picture", async ({ page }) => {
   const uploads = await fakeScan(page);
@@ -30,9 +9,9 @@ test("Take photo asks for the camera and uploads the picture", async ({ page }) 
   const chooser = await chooseFrom(page, "Take photo");
   expect(await chooser.element().getAttribute("capture")).toBe("environment");
   await chooser.setFiles(picture);
+  await page.getByRole("button", { name: "Use this photo" }).click();
 
-  await expect(page.getByRole("heading", { name: "Checking the document…" })).toBeVisible();
-  await expect(safetyLine(page)).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Reading your prescription" })).toBeVisible();
   expect(uploads).toHaveLength(1);
 });
 
@@ -48,6 +27,7 @@ test("Upload sends the language chosen in the header", async ({ page }) => {
   const chooser = await chooseFrom(page, "Upload");
   expect(await chooser.element().getAttribute("capture")).toBeNull();
   await chooser.setFiles(picture);
+  await page.getByRole("button", { name: "Use this photo" }).click();
 
   await expect.poll(() => uploads.length).toBe(1);
   expect(uploads[0]).toContain("hi-IN");
@@ -68,13 +48,14 @@ test("a file of the wrong type or size is refused, even when picked twice", asyn
   expect(uploads).toEqual([]);
 });
 
-test("New prescription starts over and forgets the scan", async ({ page }) => {
+test("Take another photo starts over and forgets the scan", async ({ page }) => {
   await fakeScan(page);
+  await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "failed" } }));
   await page.goto("/app");
-  await (await chooseFrom(page, "Upload")).setFiles(picture);
-  await expect(page.getByRole("heading", { name: "Checking the document…" })).toBeVisible();
+  await sendPhoto(page);
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
 
-  await page.getByRole("button", { name: "New prescription" }).click();
+  await page.getByRole("button", { name: "Take another photo" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
@@ -90,15 +71,15 @@ test("an explanation that arrives after starting over is not shown for the next 
     if (asked > 1) return route.fulfill({ status: 202, json: {} });
     await held;
     await route.fulfill({
-      json: { summary: "Old summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
+      json: { language: "en-IN", summary: "Old summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
     });
   });
   await page.goto("/app");
-  await (await chooseFrom(page, "Upload")).setFiles(picture);
+  await sendPhoto(page);
   await expect.poll(() => asked).toBe(1);
 
-  await page.getByRole("button", { name: "New prescription" }).click();
-  await (await chooseFrom(page, "Upload")).setFiles(picture);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await sendPhoto(page);
   await expect.poll(() => asked).toBe(2);
   const late = page.waitForResponse(`**/api/scan/${scan.id}/explain`);
   release();
@@ -123,18 +104,21 @@ test("speech that arrives after starting over is not played", async ({ page }) =
   await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "ready" } }));
   await page.route(`**/api/scan/${scan.id}/explain`, (route) =>
     route.fulfill({
-      json: { summary: "A summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
+      json: { language: "en-IN", summary: "A summary.", safetyLine: "", medicines: [aMedicine], notSurePrescription: false, partial: false },
     }),
   );
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  let speechRequests = 0;
   await page.route(`**/api/scan/${scan.id}/speech`, async (route) => {
-    await held;
+    speechRequests += 1;
+    if (speechRequests > 1) await held;
     await route.fulfill({ contentType: "audio/wav", body: "fake-wav" });
   });
   await page.goto("/app");
-  await (await chooseFrom(page, "Upload")).setFiles(picture);
+  await sendPhoto(page);
+  await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
   const asked = page.waitForRequest(`**/api/scan/${scan.id}/speech`);
-  await page.getByRole("button", { name: "Play summary" }).click();
+  await page.getByRole("button", { name: "Play all" }).click();
   await asked;
 
   await page.getByRole("button", { name: "New prescription" }).click();

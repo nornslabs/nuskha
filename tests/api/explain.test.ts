@@ -9,13 +9,18 @@ import { aMedicine, aPrescription } from "../contract/records";
 const secret = "patient-device-secret";
 const url = "http://localhost/api/scan";
 
-async function readyPrescription(language: Language = "en-IN", medicine: Medicine = aMedicine("Aspirin")) {
+async function readyPrescription(
+  language: Language = "en-IN",
+  medicine: Medicine = aMedicine("Aspirin"),
+  doubt: { notSurePrescription?: boolean; partial?: boolean } = {},
+) {
   const prescription = aPrescription({
     secretHash: hashSecret(secret),
     language,
     medicines: [medicine],
     status: "ready",
     explanationSummary: null,
+    notSurePrescription: doubt.notSurePrescription ?? false,
   });
   await fakeServices.database.savePrescription(prescription);
   await fakeServices.database.createScanWorkflow({
@@ -27,7 +32,7 @@ async function readyPrescription(language: Language = "en-IN", medicine: Medicin
       gateRequestKey: "gate-key",
       readRequestKey: "read-key",
       confirmedReadAnyway: false,
-      partial: false,
+      partial: doubt.partial ?? false,
       lastProgressAt: new Date().toISOString(),
     },
   });
@@ -216,4 +221,15 @@ test("does not synthesize the same clip while another request holds its cache le
   expect(fakes.sarvamCalls().filter(({ operation }) => operation === "speak")).toHaveLength(1);
   fakes.unhang("sarvam");
   expect((await first).status).toBe(200);
+});
+
+test.each([
+  { notSurePrescription: true, partial: false },
+  { notSurePrescription: false, partial: true },
+])("tells the app what to warn about, on a new and a kept explanation: %o", async (doubt) => {
+  fakes.sarvamChatResponse(chatResponse("Take Aspirin."));
+  const id = await readyPrescription("en-IN", aMedicine("Aspirin"), doubt);
+
+  expect(await (await explainRequest(id)).json()).toMatchObject({ ...doubt, cached: false });
+  expect(await (await explainRequest(id)).json()).toMatchObject({ ...doubt, cached: true });
 });

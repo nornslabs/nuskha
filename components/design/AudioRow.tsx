@@ -6,6 +6,7 @@ import { usePageHidden } from "@/lib/design/page-hidden";
 import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
 import { Icon } from "./Icon";
+import { PLAY, STOP } from "./icons";
 import { IconButton } from "./IconButton";
 
 export type AudioRowProps = {
@@ -14,6 +15,9 @@ export type AudioRowProps = {
   onToggle: () => void;
   /** The line as written on the paper. */
   originalLine?: string | null;
+  /** How long the audio is, at the end of the row. */
+  duration?: string | null;
+  disabled?: boolean;
 };
 
 // Bar heights in pixels: a drawing, not the sound itself.
@@ -22,10 +26,7 @@ const BARS = [
   17, 8, 12, 5, 7,
 ].map((height) => Math.round(height * 0.55));
 
-const PLAY = "M8 5v14l11-7Z";
-const STOP = "M7 7h10v10H7Z";
-
-function Wave({ playing }: { playing: boolean }) {
+function Wave({ playing, wide }: { playing: boolean; wide: boolean }) {
   const hidden = usePageHidden();
 
   return (
@@ -33,7 +34,7 @@ function Wave({ playing }: { playing: boolean }) {
       aria-hidden
       data-wave
       data-paused={hidden || undefined}
-      className={classNames("flex h-8 shrink-0 items-center gap-px", playing && styles.playing)}
+      className={classNames("flex h-8 shrink-0 items-center", wide ? "gap-[3px]" : "gap-px", playing && styles.playing)}
     >
       {BARS.map((height, i) => (
         <span
@@ -47,18 +48,19 @@ function Wave({ playing }: { playing: boolean }) {
 }
 
 /** Play or stop, the wave, and the paper's own words. */
-export function AudioRow({ playing, onToggle, originalLine }: AudioRowProps) {
+export function AudioRow({ playing, onToggle, originalLine, duration, disabled }: AudioRowProps) {
   const words = TEXT.conversation;
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <IconButton label={playing ? words.stop : words.play} onClick={onToggle}>
+      <IconButton label={playing ? words.stop : words.play} onClick={onToggle} disabled={disabled}>
         <Icon d={playing ? STOP : PLAY} className="size-5 fill-current" />
       </IconButton>
-      <Wave playing={playing} />
+      <Wave playing={playing} wide={duration !== undefined} />
       {originalLine && (
         <p className="ml-auto min-w-0 font-paper text-paper text-ink-secondary wrap-anywhere">{originalLine}</p>
       )}
+      {duration && <p className="text-label ml-auto">{duration}</p>}
     </div>
   );
 }

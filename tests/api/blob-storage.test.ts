@@ -1,4 +1,4 @@
-import { get, put } from "@vercel/blob";
+import { get, list, put } from "@vercel/blob";
 import { beforeEach, expect, test, vi } from "vitest";
 import { realServices } from "@/lib/services/real";
 import { storageContract } from "../contract/storage";
@@ -9,6 +9,7 @@ vi.mock("@vercel/blob", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@vercel/blob")>()),
   put: vi.fn(),
   get: vi.fn(),
+  list: vi.fn(),
 }));
 
 const blobs = new Map<string, { data: Buffer; contentType: string }>();
@@ -20,6 +21,12 @@ beforeEach(() => {
     blobs.set(path, { data: body as Buffer, contentType: options.contentType! });
     return {} as Awaited<ReturnType<typeof put>>;
   });
+  vi.mocked(list).mockImplementation(async (options) => ({
+    blobs: [...blobs.keys()]
+      .filter((pathname) => pathname.startsWith(options?.prefix ?? ""))
+      .map((pathname) => ({ pathname }) as Awaited<ReturnType<typeof list>>["blobs"][number]),
+    hasMore: false,
+  }));
   vi.mocked(get).mockImplementation(async (path) => {
     const blob = blobs.get(path);
     if (!blob) return null;

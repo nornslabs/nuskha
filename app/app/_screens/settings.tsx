@@ -1,0 +1,71 @@
+"use client";
+
+import { ChoiceChips } from "@/components/design/ChoiceChips";
+import { Haze } from "@/components/design/Haze";
+import { Icon } from "@/components/design/Icon";
+import { CHEVRON_RIGHT, DOWNLOAD, LOCK, TRASH } from "@/components/design/icons";
+import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
+import { classNames } from "@/lib/design/class-names";
+import { TEXT_SIZES } from "@/lib/design/text-size";
+import { TEXT } from "@/lib/text";
+import { BackHeader } from "../_components/BackHeader";
+import { LANGUAGE_OPTIONS } from "../_components/language-options";
+import { useDeleteEverything } from "../_components/use-delete-everything";
+import { navigate } from "../_nav/navigation";
+import { ANSWER_MODES, saveAnswerMode, useAnswerMode } from "../_store/answer-mode";
+import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { SPEEDS, saveSpeed, useSpeed } from "../_store/speed";
+import { saveTextSize, useSavedTextSize } from "../_store/text-size";
+
+const words = TEXT.settings;
+
+const ANSWER_OPTIONS = ANSWER_MODES.map((value) => ({ value, label: words.answerModes[value] }));
+const SPEED_OPTIONS = SPEEDS.map((value) => ({ value, label: words.speeds[value] }));
+const SIZE_OPTIONS = TEXT_SIZES.map((value) => ({ value, label: words.textSizes[value] }));
+type RowProps = { icon: string; label: string; onClick?: () => void; danger?: boolean };
+
+/** A line that opens something, or deletes. */
+function Row({ icon, label, onClick, danger }: RowProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={classNames(
+        "flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-2xl text-left text-medicine",
+        danger && "text-coral-text",
+      )}
+    >
+      <Icon d={icon} />
+      <span className="min-w-0 flex-1">{label}</span>
+      {!danger && <Icon d={CHEVRON_RIGHT} />}
+    </button>
+  );
+}
+
+export default function Settings() {
+  const deleteEverything = useDeleteEverything();
+  const answerMode = useAnswerMode();
+  const speed = useSpeed();
+  const textSize = useSavedTextSize();
+  const language = useSavedLanguage() ?? "en-IN";
+
+  return (
+    <>
+      <Haze size="strip" />
+      <BackHeader title={words.title} />
+      <main className="flex flex-1 flex-col gap-4 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <h1 className="sr-only">{words.title}</h1>
+        <SegmentedSwitch label={words.answers} options={ANSWER_OPTIONS} value={answerMode} onChange={saveAnswerMode} onHaze />
+        <SegmentedSwitch label={words.speed} options={SPEED_OPTIONS} value={speed} onChange={saveSpeed} />
+        <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
+        <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
+        <div>
+          <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />
+          <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
+          <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
+        </div>
+      </main>
+      {deleteEverything.confirm}
+    </>
+  );
+}

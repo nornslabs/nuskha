@@ -27,6 +27,14 @@ export function storageContract(storage: () => StorageService) {
       expect(await bytesOf(file!.body)).toEqual(new Uint8Array([2]));
     });
 
+    test("lists the paths under a prefix, and no others", async () => {
+      const folder = `prescriptions/${randomUUID()}/`;
+      await storage().save(`${folder}share-a.wav`, new Uint8Array([1]), "audio/wav");
+      await storage().save(`${folder}photo.jpg`, new Uint8Array([1]), "image/jpeg");
+
+      expect(await storage().list(`${folder}share-`)).toEqual([`${folder}share-a.wav`]);
+    });
+
     test("finds nothing at a path that was never saved", async () => {
       expect(await storage().read(`prescriptions/${randomUUID()}/none.wav`)).toBeNull();
     });

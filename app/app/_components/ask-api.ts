@@ -1,0 +1,56 @@
+// Asking about a prescription: a typed question, or a recording to put into words.
+import type { Language, Medicine } from "@/lib/records";
+import { TEXT } from "@/lib/text";
+import type { Scan } from "./scan-api";
+
+export type Source = { medicine: string; originalLine: string };
+
+export type Answer = {
+  kind: "answer" | "refusal" | "clarify" | "urgent";
+  text: string;
+  sources: Source[];
+  language: Language;
+  /** A WAV in base64. Null when speech is unavailable. */
+  audio: string | null;
+};
+
+/** What the phone has, sent with a question in case the server's copy has expired (R7.6). */
+export type Fallback = { language: Language; medicines: readonly Medicine[] };
+
+export async function askQuestion(scan: Scan, question: string, { language, medicines }: Fallback): Promise<Answer> {
+  const response = await fetch("/api/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+    body: JSON.stringify({ id: scan.id, question, language, medicines }),
+  });
+  const result = await response.json() as Answer & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? "ask_unavailable");
+  return result;
+}
+
+/** A recording as the server takes it: an audio type, and a name that matches it. */
+function audioFile(recording: Blob): [Blob, string] {
+  const type = recording.type.startsWith("audio/") ? recording.type : "audio/webm";
+  const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  const blob = recording.type === type ? recording : new Blob([recording], { type });
+  return [blob, `question-audio.${extension}`];
+}
+
+/** The words heard, or what to tell the patient instead. */
+export async function transcribeRecording(scan: Scan, audio: Blob): Promise<{ transcript: string } | { problem: string }> {
+  const form = new FormData();
+  form.set("id", scan.id);
+  form.set("audio", ...audioFile(audio));
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "x-prescription-secret": scan.secret },
+      body: form,
+    });
+    const result = await response.json() as { transcript?: string; message?: string };
+    if (response.ok && result.transcript) return { transcript: result.transcript };
+    return { problem: result.message ?? TEXT.voice.unavailable };
+  } catch {
+    return { problem: TEXT.voice.unavailable };
+  }
+}

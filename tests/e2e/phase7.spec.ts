@@ -52,7 +52,7 @@ test("saves explained prescription on device, opens offline, and deletes after c
     }),
   );
   await page.route(`**/api/scan/${SCAN.id}/share**`, (route) =>
-    route.fulfill({
+    route.request().method() === "GET" ? route.fulfill({ contentType: "audio/mp4", body: "m4a" }) : route.fulfill({
       json: {
         mode: "combined",
         filename: "nuskha-prescription.m4a",
@@ -70,28 +70,35 @@ test("saves explained prescription on device, opens offline, and deletes after c
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload" }).click();
   await (await chooser).setFiles(PICTURE);
+  await page.getByRole("button", { name: "Use this photo" }).click();
 
+  await page.getByRole("button", { name: "Send to family" }).click();
   await expect(page.getByRole("heading", { name: "Send to family" })).toBeVisible();
   await expect(page.getByText("Only the audio is sent.")).toBeVisible();
   await page.getByRole("button", { name: "Send on WhatsApp" }).click();
   await expect(page.getByRole("link", { name: "Download audio" })).toBeVisible();
 
-  // Return to home and verify saved prescription appears in device list
+  // Leave it and verify the saved prescription appears in the device list
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "New prescription" }).click();
-  const savedSection = page.getByRole("region", { name: "Saved prescriptions" });
-  await expect(savedSection).toBeVisible();
-  await expect(savedSection).toContainText("1 medicine");
-  await expect(savedSection).toContainText("Prescriptions are saved on this device only.");
+  await page.getByRole("button", { name: "Menu" }).click();
+  const saved = page.getByRole("main");
+  const rows = saved.getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("1 medicine");
+  await expect(saved).toContainText("Prescriptions are saved on this device only.");
 
   // Open the saved prescription even when the scan endpoint is offline
   shareOffline = true;
-  await savedSection.getByRole("button", { name: /1 medicine/ }).click();
-  await expect(page.getByRole("heading", { name: "Pantoprazole" })).toBeVisible();
+  await rows.getByRole("button", { name: /1 medicine/ }).click();
+  await expect(page.getByRole("heading", { name: "Pantoprazole 40 mg" })).toBeVisible();
 
-  // Return home and confirm deletion
-  await page.getByRole("button", { name: "New prescription" }).click();
-  await savedSection.getByRole("button", { name: "Delete", exact: true }).click();
-  await savedSection.getByRole("button", { name: "Confirm delete" }).click();
-  await expect(savedSection).toHaveCount(0);
-  expect(serverDeleted).toBe(true);
+  // Return to the list and confirm deletion
+  await page.goBack();
+  await rows.getByRole("button", { name: /^Delete / }).click();
+  expect(serverDeleted).toBe(false);
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByText("No saved prescriptions yet", { exact: true })).toBeVisible();
+  await expect.poll(() => serverDeleted).toBe(true);
 });

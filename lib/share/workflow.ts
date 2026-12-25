@@ -3,9 +3,12 @@ import { secretMatches } from "@/lib/access";
 import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { speechText } from "@/lib/explain/speech";
+import { sharePaths } from "@/lib/share/cache-paths";
+import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { speak } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
+import { deleteFiles, listFiles } from "@/lib/services/files";
 import type { SpeakRequest } from "@/lib/services/types";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
@@ -56,33 +59,6 @@ export type ResolvedShare =
   | { status: "expired" }
   | { status: "active"; expiresAt: string; audioPath: string; safetyLine: string };
 
-/** Builds the family intro sentence without numbering for a single medicine (R7.8). */
-export function buildFamilyIntro(person: string | null, medicineCount: number, language: Language): string {
-  const who = person?.trim();
-  if (language === "hi-IN") {
-    if (medicineCount === 1) {
-      return who ? `${who} के पर्चे में एक दवा है।` : "इस पर्चे में एक दवा है।";
-    }
-    return who
-      ? `${who} के पर्चे में ${medicineCount} दवाएँ हैं।`
-      : `इस पर्चे में ${medicineCount} दवाएँ हैं।`;
-  }
-  if (language === "ta-IN") {
-    if (medicineCount === 1) {
-      return who ? `${who} மருந்துச் சீட்டில் ஒரு மருந்து உள்ளது.` : "இந்த மருந்துச் சீட்டில் ஒரு மருந்து உள்ளது.";
-    }
-    return who
-      ? `${who} மருந்துச் சீட்டில் ${medicineCount} மருந்துகள் உள்ளன.`
-      : `இந்த மருந்துச் சீட்டில் ${medicineCount} மருந்துகள் உள்ளன.`;
-  }
-  if (medicineCount === 1) {
-    return who ? `This is ${who}'s prescription with one medicine.` : "This prescription has one medicine.";
-  }
-  return who
-    ? `This is ${who}'s prescription with ${medicineCount} medicines.`
-    : `This prescription has ${medicineCount} medicines.`;
-}
-
 async function readStreamBytes(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -112,11 +88,6 @@ async function authorizedPrescription(id: string, secret: string | null): Promis
   if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
   if (prescription.status !== "ready") throw new ShareWorkflowError("not_ready");
   return prescription;
-}
-
-function personCacheKey(person: string | null): string {
-  if (!person?.trim()) return "default";
-  return Buffer.from(person.trim().toLowerCase(), "utf8").toString("base64url").slice(0, 24);
 }
 
 async function cachedWav(
@@ -151,8 +122,8 @@ export async function prepareFamilyAudio(
     await database.savePrescription({ ...prescription, person: nextPerson });
   }
 
-  const key = personCacheKey(nextPerson);
-  const audioPath = `prescriptions/${id}/share-${key}.m4a`;
+  const paths = sharePaths(prescription, nextPerson);
+  const audioPath = paths.audio;
 
   const existingCombined = await storage.read(audioPath);
   if (existingCombined) {
@@ -172,7 +143,7 @@ export async function prepareFamilyAudio(
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   const [introWav, medicineWavs, safetyWav] = await Promise.all([
-    cachedWav(`prescriptions/${id}/share-intro-${key}.wav`, introText, prescription.language),
+    cachedWav(paths.intro, introText, prescription.language),
     Promise.all(
       prescription.medicines.map(async (medicine, index) => {
         if (medicine.clipPath) {
@@ -183,14 +154,14 @@ export async function prepareFamilyAudio(
         }
         if (!medicine.spokenSentence) return null;
         const wav = await cachedWav(
-          `prescriptions/${id}/share-med-${index}.wav`,
+          paths.medicine(index),
           medicine.spokenSentence,
           prescription.language,
         );
         return { label: medicine.name.value ?? "Medicine", wav };
       }),
     ),
-    cachedWav(`prescriptions/${id}/share-safety.wav`, safetyLine, prescription.language),
+    cachedWav(paths.safety, safetyLine, prescription.language),
   ]);
 
   const clips: Array<{ label: string; wav: Buffer }> = [
@@ -257,12 +228,12 @@ export async function createShareLink(
 /** Resolves a share token, enforcing the 48-hour expiry and deleting expired audio (R7.17, R7.18). */
 export async function resolveShareLink(token: string, now = Date.now()): Promise<ResolvedShare> {
   if (token.length < 22) return { status: "missing" };
-  const { database, storage } = getServices();
+  const { database } = getServices();
   const link = await database.findShareLink(token);
   if (!link) return { status: "missing" };
 
   if (new Date(link.expiresAt).getTime() <= now) {
-    await storage.delete(link.audioPath).catch(() => {});
+    await deleteFiles([link.audioPath]);
     return { status: "expired" };
   }
 
@@ -274,7 +245,7 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
 
 /** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
 export async function deletePrescriptionData(id: string, secret: string | null): Promise<boolean> {
-  const { database, storage } = getServices();
+  const { database } = getServices();
   const prescription = await database.findPrescription(id);
   if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return false;
 
@@ -286,19 +257,10 @@ export async function deletePrescriptionData(id: string, secret: string | null):
   for (const message of prescription.messages) {
     if (message.clipPath) paths.add(message.clipPath);
   }
-  const key = personCacheKey(prescription.person);
-  paths.add(`prescriptions/${id}/share-${key}.m4a`);
-  paths.add(`prescriptions/${id}/share-${key}.clips.json`);
-  paths.add(`prescriptions/${id}/share-intro-${key}.wav`);
-  paths.add(`prescriptions/${id}/share-default.m4a`);
-  paths.add(`prescriptions/${id}/share-default.clips.json`);
-  paths.add(`prescriptions/${id}/share-intro-default.wav`);
-  paths.add(`prescriptions/${id}/share-safety.wav`);
-  for (let index = 0; index < prescription.medicines.length; index++) {
-    paths.add(`prescriptions/${id}/share-med-${index}.wav`);
-  }
+  // Everything in its folder, such as family audio for other people and languages.
+  for (const path of await listFiles(`prescriptions/${id}/`)) paths.add(path);
 
-  await Promise.all([...paths].map((path) => storage.delete(path).catch(() => {})));
+  await deleteFiles(paths);
   await database.deletePrescription(id);
   return true;
 }
@@ -309,9 +271,8 @@ export async function runRetentionCleanup(now = new Date()): Promise<{
   deletedShareLinks: number;
   deletedFiles: number;
 }> {
-  const { database, storage } = getServices();
-  const result = await database.purgeExpired(now);
-  await Promise.all(result.storagePaths.map((path) => storage.delete(path).catch(() => {})));
+  const result = await getServices().database.purgeExpired(now);
+  await deleteFiles(result.storagePaths);
   return {
     deletedPrescriptions: result.deletedPrescriptions,
     deletedShareLinks: result.deletedShareLinks,

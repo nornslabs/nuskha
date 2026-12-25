@@ -1,0 +1,22 @@
+export const share = {
+  title: "Send to family",
+  whose: "Whose prescription is this?",
+  people: { mom: "Mom", dad: "Dad", me: "Me", other: "Other" },
+  send: "Send on WhatsApp",
+  // Where the phone offers only its general share sheet (R7.12).
+  sendAny: "Send",
+  updating: "Updating audio…",
+  customName: "Custom person name",
+  namePlaceholder: "Enter name",
+  sheetTitle: "Nuskha prescription audio",
+  needsHttps: "Direct sharing requires HTTPS (or localhost). You can download the audio below.",
+  refused: "Your browser could not share the audio file directly. You can download it below.",
+  separate: "Combined audio is unavailable; play or share separate clips:",
+  failed: "Could not prepare family audio right now. Please try again.",
+  download: "Download audio",
+  retry: "Try again",
+  duration: (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+  quote: (words: string) => `“${words}…”`,
+  downloadClip: (label: string) => `Download ${label}`,
+  privacy: "Only the audio is sent. Your photo is never sent.",
+} as const;

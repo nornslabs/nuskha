@@ -1,81 +1,16 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/design/Icon";
-import { CAMERA, MIC } from "@/components/design/icons";
+import { CAMERA, MIC, MIC_OFF, OFFLINE } from "@/components/design/icons";
 import { ReadingPhoto } from "@/components/design/ReadingPhoto";
 import { StatusIcon, StatusScreen, type StatusScreenProps } from "@/components/design/StatusScreen";
 import { StepList } from "@/components/design/StepList";
 import { TEXT } from "@/lib/text";
+import { SamplePaper } from "../../app/_sample/SamplePaper";
+import { SampleReceipt } from "../../app/_sample/SampleReceipt";
 import { Section } from "../_components/Section";
 
 const { steps } = TEXT.reading;
 const { notPrescription, micOff, offline } = TEXT.status;
-
-const MIC_OFF = `${MIC}M4 4l16 16`;
-const OFFLINE = "M3 9a13 13 0 0 1 18 0M6.5 12.5a8 8 0 0 1 11 0M10 16a3 3 0 0 1 4 0M12 19h.01M4 4l16 16";
-
-// A made-up receipt, never a real document.
-const RECEIPT = {
-  shop: "Sample Medical Store",
-  kind: "Cash memo",
-  lines: [
-    ["Item 1", "₹120.00"],
-    ["Item 2", "₹85.00"],
-    ["GST 5%", "₹10.25"],
-  ],
-  total: ["Total", "₹215.25"],
-} as const;
-
-function SampleReceipt() {
-  return (
-    <div className="text-label w-full max-w-60 rotate-2 rounded-2xl bg-card p-4">
-      <p className="text-medicine text-center">{RECEIPT.shop}</p>
-      <p className="text-center">{RECEIPT.kind}</p>
-      <ul className="my-2 border-y border-dashed border-ink-secondary py-2">
-        {RECEIPT.lines.map(([item, price]) => (
-          <li key={item} className="flex justify-between gap-3">
-            <span>{item}</span>
-            <span>{price}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-medicine flex justify-between gap-3">
-        <span>{RECEIPT.total[0]}</span>
-        <span>{RECEIPT.total[1]}</span>
-      </p>
-    </div>
-  );
-}
-
-// A made-up prescription, never a real one.
-const PAPER = {
-  symbol: "\u211e",
-  clinic: "Sample Clinic, Pune",
-  date: "24/12/26",
-  medicines: [
-    ["Pantoprazole 40 mg", "1-0-0 BF \u00d7 15 days"],
-    ["Metformin 500 mg", "1-0-1 PC \u00d7 30 days"],
-    ["Telmisartan 40 mg", "1-0-0 \u00d7 ~~"],
-  ],
-};
-
-function SamplePaper() {
-  return (
-    <div className="flex flex-col gap-2 bg-card p-4">
-      <p className="text-label flex flex-wrap justify-between gap-x-3 border-b border-ink pb-1">
-        <span>{PAPER.clinic}</span>
-        <span>{PAPER.date}</span>
-      </p>
-      <p className="text-section">{PAPER.symbol}</p>
-      {PAPER.medicines.map(([name, dose]) => (
-        <p key={name} className="text-paper font-paper">
-          {name}
-          <br />
-          {dose}
-        </p>
-      ))}
-    </div>
-  );
-}
 
 const withIcon = (d: string, label: string) => (
   <>

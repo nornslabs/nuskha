@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { languageSchema } from "@/lib/records";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { explainPrescription } from "@/lib/explain/workflow";
 import { errorCode } from "@/lib/errors";
@@ -5,13 +7,29 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
+// No body keeps the prescription's language.
+const bodySchema = z.strictObject({ language: languageSchema.optional() });
+
+async function parseBody(request: Request) {
+  const text = await request.text();
+  if (!text) return bodySchema.safeParse({});
+  try {
+    return bodySchema.safeParse(JSON.parse(text));
+  } catch {
+    return bodySchema.safeParse(null);
+  }
+}
+
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
 
+  const body = await parseBody(request);
+  if (!body.success) return Response.json({ error: "bad_language" }, { status: 400 });
+
   try {
-    const result = await explainPrescription(id, request.headers.get("x-prescription-secret"));
+    const result = await explainPrescription(id, request.headers.get("x-prescription-secret"), body.data.language);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(result, {
       status: result.status === "ready" ? 200 : 202,

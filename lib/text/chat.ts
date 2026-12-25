@@ -1,0 +1,22 @@
+export const conversation = {
+  // Read out before a message, so the speaker is not shown by place and colour alone.
+  you: "You",
+  speaker: (name: string) => `${name}: `,
+  play: "Play",
+  stop: "Stop",
+  add: "Add",
+  speak: "Speak",
+  send: "Send",
+  placeholder: "Ask about your prescription",
+} as const;
+
+// Questions and answers.
+export const chat = {
+  addFirst: "Please add your prescription first.",
+  questions: "Prescription questions",
+  tapToHear: "Tap Play to hear it. You can still read the answer.",
+  noSpeech: "Speech is unavailable right now. You can still read the answer.",
+  failed: "I could not answer just now. Please try again.",
+  working: "Working…",
+  addUnsupported: "Please use the prescription scan to add a document.",
+} as const;

@@ -81,6 +81,8 @@ export type DatabaseService = Service & {
   saveShareLink(link: ShareLink): Promise<void>;
   /** Returns expired links too: the caller decides what expiry means. */
   findShareLink(token: string): Promise<ShareLink | null>;
+  /** Removes a prescription's share links, returning their audio paths. */
+  deleteShareLinks(prescriptionId: string): Promise<string[]>;
   /**
    * Removes prescriptions older than 24h and share links past their expiry,
    * returning storage paths that should be deleted.
@@ -105,6 +107,8 @@ export type StorageService = Service & {
   save(path: string, data: Uint8Array<ArrayBuffer>, contentType: string, options?: { ttlDays?: number }): Promise<void>;
   read(path: string): Promise<StoredFile | null>;
   delete(path: string): Promise<void>;
+  /** Every saved path that starts with `prefix`. */
+  list(prefix: string): Promise<string[]>;
 };
 
 export type Services = {

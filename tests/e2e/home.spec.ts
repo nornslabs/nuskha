@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectReadableOverHaze } from "./contrast";
 
 // Expected wording and timings are copied from the design and specs, never read back from the app.
-test("home shows the header, capsule, headline, buttons and message box", async ({ page }) => {
+test("home shows the header, capsule, headline, buttons and what asking needs", async ({ page }) => {
   await page.goto("/app");
 
   const header = page.getByRole("banner");
@@ -11,19 +11,13 @@ test("home shows the header, capsule, headline, buttons and message box", async 
     await expect(header.getByRole("button", { name })).toBeVisible();
   }
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
-  for (const name of ["Spin the capsule", "Take photo", "Upload", "Add", "Speak"]) {
+  for (const name of ["Spin the capsule", "Take photo", "Upload"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "This explains what your prescription says.",
+  );
   await expect(page.getByRole("textbox", { name: "Ask about your prescription" })).toBeVisible();
-});
-
-test("the message box is the design's height, with 44 px buttons", async ({ page }) => {
-  await page.goto("/app");
-
-  const box = await page.locator("form").boundingBox();
-  const mic = await page.getByRole("button", { name: "Speak" }).boundingBox();
-  expect(box!.height).toBe(54);
-  expect(mic!.height).toBe(44);
 });
 
 const RISING = ["heading", "Take photo", "Upload"] as const;
@@ -89,8 +83,15 @@ for (const textSize of ["small", "medium", "large"]) {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/app");
+      // The screen is drawn once the phone is read; measure it after it has risen.
+      for (const name of RISING) await expect.poll(() => rising(page, name), { message: name }).toEqual([]);
       await page.evaluate((size) => (document.documentElement.dataset.textSize = size), textSize);
-
+      // Let the new size take: with reduced motion even a transition needs a frame or two.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        await Promise.all(document.getAnimations().filter((a) => !(a.effect?.getTiming().iterations === Infinity)).map((a) => a.finished));
+      });
       // Nothing runs off the side.
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
       // Each part starts below the one before it.
@@ -108,7 +109,7 @@ for (const textSize of ["small", "medium", "large"]) {
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         bottom = box.y + box.height;
       }
-      // R2.5. The buttons and message box have their own solid backgrounds.
+      // R2.5. The buttons have their own solid backgrounds.
       await expectReadableOverHaze(page.locator("[data-haze]").locator(".."), `${textSize} ${viewport.width}`);
     });
   }

@@ -21,7 +21,7 @@ import {
   savePrescriptionOnDevice,
   setSavedPerson,
 } from "@/lib/saved/device-store";
-import { buildFamilyIntro } from "@/lib/share/workflow";
+import { buildFamilyIntro } from "@/lib/share/intro";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const SECRET = "patient-device-secret";

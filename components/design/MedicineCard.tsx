@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { classNames } from "@/lib/design/class-names";
 import { DOSE_TIMES, doseUnit, medicineLines, shownBoxes, type CardLine } from "@/lib/design/medicine-lines";
 import type { Medicine } from "@/lib/records";
@@ -11,28 +11,48 @@ export type MedicineCardProps = {
   index?: number;
   /** While this medicine's audio plays, its dots pulse. */
   playing?: boolean;
+  /** Makes the whole card open the medicine. */
+  onOpen?: () => void;
+  /** Said about this medicine, across the foot of the card. */
+  children?: ReactNode;
 };
 
 const tone = ({ warning }: CardLine, calm: string) => (warning ? "text-warning font-semibold" : calm);
 
-export function MedicineCard({ medicine, index = 0, playing = false }: MedicineCardProps) {
+export function MedicineCard({ medicine, index = 0, playing = false, onOpen, children }: MedicineCardProps) {
   const { name, strength, food, days, frequency } = medicineLines(medicine);
   const boxes = shownBoxes(medicine);
   const unit = doseUnit(medicine);
+  const title = (
+    <>
+      {name.text}
+      {!strength.warning && <span className="font-normal whitespace-nowrap text-ink-secondary"> {strength.text}</span>}
+    </>
+  );
 
   return (
     <article
       data-playing={playing || undefined}
       className={classNames(
-        "flex flex-wrap items-center gap-3 rounded-3xl border border-hairline bg-card p-4 wrap-anywhere",
+        "relative flex flex-wrap items-center gap-3 rounded-3xl border border-hairline bg-card p-4 wrap-anywhere",
         styles.card,
       )}
       style={{ "--card-index": index } as CSSProperties}
     >
       <div className="min-w-36 flex-1">
         <h3 className={classNames("text-medicine", tone(name, ""))}>
-          {name.text}
-          {!strength.warning && <span className="font-normal whitespace-nowrap text-ink-secondary"> {strength.text}</span>}
+          {onOpen ? (
+            // Stretched over the card, so a tap anywhere on it opens the medicine.
+            <button
+              type="button"
+              onClick={onOpen}
+              className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink"
+            >
+              {title}
+            </button>
+          ) : (
+            title
+          )}
         </h3>
         {strength.warning && <p className={classNames("text-label", tone(strength, ""))}>{strength.text}</p>}
         <p className={classNames("text-label", tone(food, "text-ink-secondary"))}>{food.text}</p>
@@ -46,6 +66,7 @@ export function MedicineCard({ medicine, index = 0, playing = false }: MedicineC
           ))}
         </div>
       )}
+      {children && <div className="w-full border-t border-hairline pt-3">{children}</div>}
     </article>
   );
 }

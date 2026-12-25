@@ -1,0 +1,80 @@
+// What is saved on this phone: opening, naming and deleting it.
+import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  clearSavedPrescriptions,
+  listSavedPrescriptions,
+  needsExplaining,
+  removeSavedPrescription,
+  setSavedPerson,
+  type DeviceSavedPrescription,
+} from "@/lib/saved/device-store";
+import { savedLanguage } from "../../_store/language";
+import * as api from "../scan-api";
+import { explanationOf } from "./device-copy";
+import { deleteFromServer } from "./pending-deletes";
+import type { Explain } from "./use-explain";
+import { BLANK_VIEW, type Show } from "./view";
+
+/** The list, newest first. */
+export function useSavedItems() {
+  const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
+  return { savedItems, setSavedItems };
+}
+
+type Needs = {
+  scan: api.Scan | null;
+  setScan: Dispatch<SetStateAction<api.Scan | null>>;
+  setSavedItems: Dispatch<SetStateAction<DeviceSavedPrescription[]>>;
+  show: Show;
+  generationRef: RefObject<number>;
+  explain: Explain;
+  dropPhoto: () => void;
+  startOver: () => void;
+};
+
+export function useSavedCopies(needs: Needs) {
+  const { scan, setScan, setSavedItems, show, generationRef, explain, dropPhoto, startOver } = needs;
+
+  function openSaved(item: DeviceSavedPrescription) {
+    generationRef.current += 1;
+    const opened = { id: item.id, secret: item.secret };
+    const outdated = needsExplaining(item, savedLanguage());
+    setScan(opened);
+    dropPhoto();
+    show({
+      ...BLANK_VIEW,
+      offlineOpened: true,
+      status: "ready",
+      summary: item.summary,
+      explanation: outdated ? null : explanationOf(item),
+    });
+    if (outdated) void explain(opened);
+  }
+
+  /** Who a saved prescription is for (R7.3). */
+  function renameSaved(id: string, person: string) {
+    setSavedPerson(id, person);
+    setSavedItems(listSavedPrescriptions());
+  }
+
+  async function deleteSaved(item: DeviceSavedPrescription) {
+    removeSavedPrescription(item.id);
+    setSavedItems(listSavedPrescriptions());
+    // It may be on screen, or be the one a reload would bring back.
+    if (scan?.id === item.id) startOver();
+    else if (api.savedScan()?.id === item.id) api.forgetScan();
+    await deleteFromServer(item);
+  }
+
+  async function deleteAllSaved() {
+    // The one being read is not on the list yet, but the server has it.
+    const open = [scan, api.savedScan()].filter((found) => found !== null);
+    const all = new Map([...open, ...listSavedPrescriptions()].map((item) => [item.id, item]));
+    clearSavedPrescriptions();
+    setSavedItems([]);
+    startOver();
+    for (const item of all.values()) await deleteFromServer(item);
+  }
+
+  return { openSaved, renameSaved, deleteSaved, deleteAllSaved };
+}

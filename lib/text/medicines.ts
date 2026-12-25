@@ -1,0 +1,38 @@
+export const medicine = {
+  times: { morning: "Morning", noon: "Noon", night: "Night" },
+  shortTimes: { morning: "Morn", noon: "Noon", night: "Night" },
+  units: { tablet: "tablet", capsule: "capsule", dose: "dose" },
+  // "Morning, 1 tablet" (R2.7).
+  dot: (time: string, amount: string, unit: string, plural: boolean) =>
+    `${time}, ${amount} ${unit}${plural ? "s" : ""}`,
+  noDose: (time: string) => `${time}, none`,
+  // What a value is called when it cannot be shown (S1).
+  fields: { name: "Name", strength: "Strength", food: "Food timing", days: "Days", frequency: "How often" },
+  notWritten: (field: string) => `${field} not written, ask`,
+  unclear: (field: string) => `${field} unclear, ask`,
+  confirm: (value: string) => `${value}, please confirm`,
+  food: { Before: "Before food", After: "After food" },
+  days: (count: number) => (count === 1 ? "1 day" : `${count} days`),
+  timesPerDay: (count: number) => (count === 1 ? "Once a day" : `${count} times a day`),
+  whenNeeded: "Only when needed",
+} as const;
+
+// Hearing a prescription.
+export const explanation = {
+  playAll: "Play all",
+  stop: "Stop",
+  loadingAudio: "Loading audio…",
+  audioFailed: "Audio did not load. Try again.",
+  retryAudio: "Retry audio",
+  notReady: "The explanation is not ready yet.",
+} as const;
+
+// The Medicines screen.
+export const medicines = {
+  count: (count: number) => (count === 1 ? "1 medicine" : `${count} medicines`),
+  forPerson: (person: string) => `For ${person}`,
+  paper: "From your paper",
+  unsureLine: ", please confirm",
+  noneHint: "Take another photo and check that every medicine line can be seen.",
+  sendToFamily: "Send to family",
+} as const;
