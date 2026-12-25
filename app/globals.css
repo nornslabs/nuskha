@@ -1,26 +1,148 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Coral haze design tokens (docs/specs/02-design-system.md).
+ * Colours: bg-page, text-ink, text-coral-text ... In canvas or SVG code use
+ * var(--color-coral). `static` keeps every variable, used by a class or not.
+ */
+@theme static {
+  --color-page: #f7f6f4;
+  --color-ink: #14151c;
+  --color-ink-secondary: #5b5d66;
+  --color-ink-faded: #7a7c86; /* large headline words only */
+  --color-coral: #dc5426; /* dots, waves, ticks; never small text */
+  --color-coral-text: #b03d0e;
+  --color-warning: #a5300c;
+  --color-tint: #fde3d9; /* your message, selected time */
+  --color-dot-empty: #ecedf0;
+  --color-card: #ffffff;
+  --color-hairline: rgb(0 0 0 / 0.07);
 }
 
+/*
+ * Type styles: text-home, text-screen, text-section, text-medicine, text-body,
+ * text-label, text-safety, text-paper. Each sets size, weight and line height,
+ * and follows the chosen text size through --text-scale. `inline` makes the
+ * variables resolve on the element, so the text size and language apply.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter-tight), var(--font-indic), system-ui, sans-serif;
+  --font-paper: var(--font-kalam), var(--font-indic), cursive;
+
+  --text-home: calc(40px * var(--text-scale));
+  --text-home--font-weight: 600;
+  --text-home--line-height: var(--leading-headline);
+  --text-home--letter-spacing: var(--tracking-headline);
+
+  --text-screen: calc(clamp(32px, 8.5vw, 36px) * var(--text-scale));
+  --text-screen--font-weight: 600;
+  --text-screen--line-height: var(--leading-headline);
+  --text-screen--letter-spacing: var(--tracking-headline);
+
+  --text-section: calc(24px * var(--text-scale));
+  --text-section--font-weight: 600;
+  --text-section--line-height: var(--leading-title);
+  --text-section--letter-spacing: var(--tracking-headline);
+
+  --text-medicine: calc(16px * var(--text-scale));
+  --text-medicine--font-weight: 600;
+  --text-medicine--line-height: var(--leading-title);
+
+  --text-body: calc(15px * var(--text-scale));
+  --text-body--font-weight: 400;
+  --text-body--line-height: 1.5;
+
+  --text-label: calc(13px * var(--text-scale));
+  --text-label--font-weight: 500;
+  --text-label--line-height: 1.5;
+
+  --text-safety: calc(12px * var(--text-scale));
+  --text-safety--font-weight: 400;
+  --text-safety--line-height: 1.5;
+
+  --text-paper: calc(15px * var(--text-scale));
+  --text-paper--line-height: 1.6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Every Indian script font (app/fonts.ts), in one list. */
+html {
+  --font-indic: var(--font-deva), var(--font-beng), var(--font-taml), var(--font-telu), var(--font-knda),
+    var(--font-gujr), var(--font-guru), var(--font-mlym), var(--font-orya);
+}
+
+/* Text size. The defaults spec is silent, so Small is 0.9x and Large 1.2x. */
+:root {
+  color-scheme: light;
+  --text-scale: 1;
+}
+:root[data-text-size="small"] {
+  --text-scale: 0.9;
+}
+:root[data-text-size="large"] {
+  --text-scale: 1.2;
+}
+
+/*
+ * Headlines are tight in Latin script only. Indian scripts need a line height of
+ * at least 1.5, and letter spacing would break their joined letters. Mark such
+ * text with `lang`.
+ */
+:root,
+:lang(en) {
+  --leading-headline: 1.03;
+  --leading-title: 1.25;
+  --tracking-headline: -0.045em;
+}
+:lang(hi),
+:lang(bn),
+:lang(mr),
+:lang(ta),
+:lang(te),
+:lang(kn),
+:lang(gu),
+:lang(pa),
+:lang(ml),
+:lang(od),
+:lang(or) {
+  --leading-headline: 1.5;
+  --leading-title: 1.5;
+  --tracking-headline: normal;
+}
+
+/* A state can be forced with data-state, so the parts page can show it. */
+@custom-variant hovered (&:where(:enabled:hover, [data-state="hover"]));
+@custom-variant pressed (&:where(:enabled:active, [data-state="pressed"]));
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* R2.6: one focus ring for every control. */
+  :focus-visible,
+  [data-state="focus"] {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/*
+ * R2.2: with reduced motion every CSS animation and transition jumps to its
+ * finished state. Write animations so their last frame (or the unanimated
+ * style) is the finished one. Scripted motion uses useReducedMotion().
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
 }
