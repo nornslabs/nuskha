@@ -72,9 +72,23 @@ function canonicalNumbersAndWords(text: string, language: Language): string[] {
   const words = NUMBER_WORDS[language];
   if (!words) return values;
   const tokens = text.toLocaleLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
-  for (const token of tokens) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
     const value = words[token];
-    if (value !== undefined) values.push(String(value));
+    if (value === undefined) continue;
+
+    if (language === "en-IN" && value >= 20 && value < 100 && value % 10 === 0) {
+      let unitIndex = index + 1;
+      if (tokens[unitIndex] === "and") unitIndex += 1;
+      const unit = words[tokens[unitIndex]];
+      if (unit !== undefined && unit >= 1 && unit <= 9) {
+        values.push(String(value + unit));
+        index = unitIndex;
+        continue;
+      }
+    }
+
+    values.push(String(value));
   }
   return values;
 }
