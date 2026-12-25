@@ -205,4 +205,62 @@ export const supabaseDatabase: DatabaseService = {
     if (!result.data) return null;
     return parse("find share link", shareLinkSchema, camelKeys(result.data));
   },
+
+  async purgeExpired(now = new Date()) {
+    const client = createAdminClient();
+    const prescriptionCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+    const shareCutoff = now.toISOString();
+    const storagePaths = new Set<string>();
+
+    const expiredPrescriptions = await client
+      .from("prescriptions")
+      .select("id, photo_path, medicines, messages(clip_path), share_links(audio_path)")
+      .lte("created_at", prescriptionCutoff);
+    check("list expired prescriptions", expiredPrescriptions);
+
+    const prescriptionIds: string[] = [];
+    for (const row of expiredPrescriptions.data ?? []) {
+      prescriptionIds.push(row.id as string);
+      if (typeof row.photo_path === "string") storagePaths.add(row.photo_path);
+      if (Array.isArray(row.medicines)) {
+        for (const med of row.medicines as Array<{ clipPath?: string | null }>) {
+          if (med?.clipPath) storagePaths.add(med.clipPath);
+        }
+      }
+      if (Array.isArray(row.messages)) {
+        for (const msg of row.messages as Array<{ clip_path?: string | null }>) {
+          if (msg?.clip_path) storagePaths.add(msg.clip_path);
+        }
+      }
+      if (Array.isArray(row.share_links)) {
+        for (const link of row.share_links as Array<{ audio_path?: string | null }>) {
+          if (link?.audio_path) storagePaths.add(link.audio_path);
+        }
+      }
+    }
+
+    if (prescriptionIds.length > 0) {
+      check("delete expired prescriptions", await client.from("prescriptions").delete().in("id", prescriptionIds));
+    }
+
+    const expiredLinks = await client
+      .from("share_links")
+      .select("token, audio_path")
+      .lte("expires_at", shareCutoff);
+    check("list expired share links", expiredLinks);
+
+    const linkTokens = (expiredLinks.data ?? []).map((row) => {
+      if (typeof row.audio_path === "string") storagePaths.add(row.audio_path);
+      return row.token as string;
+    });
+    if (linkTokens.length > 0) {
+      check("delete expired share links", await client.from("share_links").delete().in("token", linkTokens));
+    }
+
+    return {
+      deletedPrescriptions: prescriptionIds.length,
+      deletedShareLinks: linkTokens.length,
+      storagePaths: [...storagePaths],
+    };
+  },
 };
