@@ -155,3 +155,19 @@ test("with no webcam, a refused photo is replaced by uploading one", async ({ pa
   await page.getByRole("button", { name: "Upload a photo" }).click();
   expect(await (await chooser).element().getAttribute("capture")).toBeNull();
 });
+
+test("a file dropped while the live view is open is not taken", async ({ page }) => {
+  await page.goto("/app");
+  await takePhoto(page).click();
+  await expect(shutter(page)).toBeEnabled();
+
+  const dropped = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["fake-jpeg"], "rx.jpg", { type: "image/jpeg" }));
+    return data;
+  });
+  await view(page).dispatchEvent("drop", { dataTransfer: dropped });
+
+  await expect(shutter(page)).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+});

@@ -6,6 +6,8 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { HomeMessageBox } from "../_components/HomeMessageBox";
 import { HomeScreen } from "../_components/HomeScreen";
+import { useFileDrop } from "../_components/use-file-drop";
+import { useMinWidth } from "../_components/use-min-width";
 import { usePhotoPickers } from "../_components/use-photo-pickers";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
 
@@ -13,6 +15,10 @@ export default function Home() {
   const { flow } = useApp();
   const sheet = useSheet("language");
   const pickers = usePhotoPickers();
+  // R8.7. An open sheet is in the way, so nothing is taken from behind it.
+  const webcam = useSheet("camera");
+  const large = useMinWidth("large");
+  useFileDrop(large && !sheet.open && !webcam.open, (file) => pickers.take(file, "files"));
 
   function startOver() {
     flow.startOver();
