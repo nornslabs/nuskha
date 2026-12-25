@@ -2,6 +2,8 @@
 
 Review target: the fixed fallback sentences and safety line used when the explanation model response fails validation.
 
+Generate the current text for reviewers with `pnpm phase5:copy-review`. The packet is assembled from the runtime fallback code so it cannot silently drift from the text patients hear and read. Keep reviewer decisions in the ledger below.
+
 ## Review criteria
 
 For each language, ask a native speaker to read the summary, safety line, and fallback for a medicine with checked, unclear, and missing fields. Confirm that the wording:
