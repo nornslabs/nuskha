@@ -55,3 +55,11 @@ next-env.d.ts
 /docs/agents/context.md
 # Supabase CLI scratch files
 supabase/.temp/
+
+# P6: no photo of a paper beside the evaluation
+/eval/**/*.[jJ][pP][gG]
+/eval/**/*.[jJ][pP][eE][gG]
+/eval/**/*.[pP][nN][gG]
+/eval/**/*.[wW][eE][bB][pP]
+/eval/**/*.[hH][eE][iI][cC]
+/eval/**/*.[pP][dD][fF]

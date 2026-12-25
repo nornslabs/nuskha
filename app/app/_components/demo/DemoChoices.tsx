@@ -62,7 +62,7 @@ export function DemoChoices() {
       {/* One line and one row of buttons, so that Home still fits one screen. */}
       <p className="text-label text-ink-secondary">
         <span id={titleId} role="heading" aria-level={2} className="font-semibold text-ink">{TEXT.demoLabel}</span>
-        {" · "}
+        {" "}
         {TEXT.demo.hint}
       </p>
       {failed && <ErrorAlert message={TEXT.demo.failed} />}

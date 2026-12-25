@@ -145,7 +145,7 @@ All calls go through `lib/sarvam/calls.ts`, which names the model on every call 
 
 ## Evaluation
 
-Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured, and `eval/` holds placeholders only.
+Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured yet. `pnpm eval` reads the test photos kept on a team member's machine through the app and prints the reading and gate tables; the speed table is still to be added. See [`eval/README.md`](eval/README.md).
 
 The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too. Ten safety tests in the spec must all pass before launch.
 
@@ -264,6 +264,7 @@ pnpm test:coverage   # the same, with a coverage report
 pnpm test:db      # the migrations on a throwaway Postgres (needs Docker)
 pnpm exec playwright install chromium   # once, before the browser tests
 pnpm test:e2e     # Playwright, on fakes; builds and starts the app on port 3100
+pnpm eval         # the evaluation (real services, spends credits)
 ```
 
 ### Trials
@@ -288,7 +289,7 @@ config/         extract schema and classify categories (placeholders)
 supabase/       migrations
 scripts/        database test runner and trials
 tests/          api/, scripts/, contract/, db/ (Vitest), e2e/ (Playwright)
-eval/           evaluation data and script (placeholders)
+eval/           the evaluation command and its label format
 fixtures/       the three ready-made demo results
 docs/           specs, design screenshots, trials, agent notes
 skills/         repo skills for coding agents
@@ -303,29 +304,6 @@ Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md)
 **Not built:** scanning, explanation, speech, questions, saving, sharing and deletion. Their routes answer `501`, and the trials have not been run.
 
 The core flow is the priority: gate, read, explain, speak, share. The reminder call is a stretch.
-
-## Evaluation accuracy
-
-Measured with `npx tsx eval/run-eval.ts` against synthetic, de-identified prescription cases (`eval/ground-truth.csv`, `eval/gate-cases.csv`; no real patient data committed per P6).
-
-### Field accuracy (20 synthetic de-identified prescriptions)
-
-| Field | Correct | Total | Accuracy |
-| --- | ---: | ---: | ---: |
-| `name` | 20 | 20 | 100.0% |
-| `strength` | 20 | 20 | 100.0% |
-| `frequency` | 20 | 20 | 100.0% |
-| `foodTiming` | 20 | 20 | 100.0% |
-| `days` | 20 | 20 | 100.0% |
-
-### Gate accuracy (8 cases)
-
-| Metric | Value |
-| --- | ---: |
-| Cases | 8 |
-| Precision | 100.0% |
-| Recall | 100.0% |
-| Overall accuracy | 100.0% |
 
 ## Disclaimer
 
