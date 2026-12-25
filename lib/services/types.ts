@@ -1,15 +1,62 @@
-/**
- * The three outside services the app depends on. Each later ticket adds the
- * operations it needs here, then to the real adapter and to the fake.
- */
+import type { SarvamAIClient } from "sarvamai";
+
 export type Service = {
   /** Resolves if the service answers with our credentials, rejects if not. */
   ping(): Promise<void>;
 };
 
+/** A file held in memory, so that a retry can send it again. */
+export type UploadFile = { data: Uint8Array; filename: string; contentType: string };
+
+type Request<T> = Omit<T, "file">;
+type DocAi = SarvamAIClient["docAi"];
+type Chat = SarvamAIClient["chat"];
+type Tts = SarvamAIClient["textToSpeech"];
+type Stt = SarvamAIClient["speechToText"];
+
+export type ClassifyRequest = Request<Parameters<DocAi["classify"]>[0]> & { file: UploadFile[] };
+export type ExtractRequest = Request<Parameters<DocAi["extract"]>[0]> & { file: UploadFile[] };
+export type ChatRequest = Omit<Parameters<Chat["completions"]>[0], "stream">;
+export type SpeakRequest = Parameters<Tts["convert"]>[0];
+export type TranscribeRequest = Request<Parameters<Stt["transcribe"]>[0]> & { file: UploadFile };
+
+/** Never streamed, so the reply is one object. */
+export type ChatResponse = Exclude<Awaited<ReturnType<Chat["completions"]>>, AsyncIterable<unknown>>;
+
+export type CallOptions = { timeoutInSeconds: number };
+
+/**
+ * One request to Sarvam each, with no retries, limits or model defaults. App
+ * code calls Sarvam through `@/lib/sarvam/calls`, never through these.
+ */
+export type SarvamService = Service & {
+  classify(request: ClassifyRequest, options: CallOptions): Promise<Awaited<ReturnType<DocAi["classify"]>>>;
+  extract(request: ExtractRequest, options: CallOptions): Promise<Awaited<ReturnType<DocAi["extract"]>>>;
+  jobStatus(jobId: string, options: CallOptions): Promise<Awaited<ReturnType<DocAi["getStatus"]>>>;
+  jobResults(jobId: string, options: CallOptions): Promise<Awaited<ReturnType<DocAi["getResults"]>>>;
+  chat(request: ChatRequest, options: CallOptions): Promise<ChatResponse>;
+  speak(request: SpeakRequest, options: CallOptions): Promise<Awaited<ReturnType<Tts["convert"]>>>;
+  transcribe(
+    request: TranscribeRequest,
+    options: CallOptions,
+  ): Promise<Awaited<ReturnType<Stt["transcribe"]>>>;
+};
+
+export type RateLimit = { key: string; limit: number; windowSeconds: number };
+/** `retryAfterMs` is how long until a slot frees up. */
+export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMs: number };
+
+export type DatabaseService = Service & {
+  /**
+   * Takes one slot under `key`, allowing at most `limit` in any window of
+   * `windowSeconds`, counted across every server instance. A refusal takes none.
+   */
+  takeRateLimit(limit: RateLimit): Promise<RateLimitResult>;
+};
+
 export type Services = {
-  sarvam: Service;
-  database: Service;
+  sarvam: SarvamService;
+  database: DatabaseService;
   storage: Service;
 };
 

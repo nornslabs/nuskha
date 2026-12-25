@@ -270,7 +270,7 @@ Only `NEXT_PUBLIC_APP_URL` is public. Everything else stays on the server.
 
 To run without any accounts, set `NUSKHA_FAKES=1`: Sarvam, the database and file storage are replaced by in-memory fakes. It is refused on the production deployment.
 
-`/health` shows whether the three services are reachable. The database check needs `supabase/migrations/20261225000000_ping.sql`; paste it into the SQL editor.
+`/health` shows whether the three services are reachable. The app also needs the files in `supabase/migrations/` (the health check's ping and the shared rate limiter); paste each into the SQL editor, in name order.
 
 **5. Run it**
 
@@ -295,7 +295,7 @@ Push to GitHub, import the repo in Vercel, and add the same environment variable
 ```
 app/            the one screen, and the API route handlers
 components/     HoldToTalk, AnswerModeToggle, MedicineCard
-lib/sarvam/     one module per Sarvam product
+lib/sarvam/     the one way of calling Sarvam: models, retries, limits
 lib/            normalise, confidence gate, prompts, voices, audio stitching
 config/         extract schema, classify categories
 eval/           ground truth, gate cases, the eval script
