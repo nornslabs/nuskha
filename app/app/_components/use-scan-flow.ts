@@ -5,6 +5,8 @@ import type { Language } from "@/lib/records";
 import { getSavedPrescription, listSavedPrescriptions, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import { stoppedOffline } from "../_nav/navigation";
+import { hydrateTurns } from "../_store/conversation";
+import { ensurePrefsLoaded, hydratePrefs } from "../_store/prefs";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
 import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
@@ -26,38 +28,116 @@ export type ScanFlowEvents = {
 export type ScanFlow = ReturnType<typeof useScanFlow>;
 
 type Restore = {
+  conversationId?: string | null;
   onStart: () => void;
   setScan: Dispatch<SetStateAction<api.Scan | null>>;
+  show: Show;
   setSavedItems: Dispatch<SetStateAction<DeviceSavedPrescription[]>>;
 };
 
-/** Brings back what a reload left, and catches up on deletions made offline. */
-function useRestore({ onStart, setScan, setSavedItems }: Restore) {
+/** Loads prefs, the session's conversation list, and any `/conversations/[id]` from the DB. */
+function useRestore({ conversationId, onStart, setScan, show, setSavedItems }: Restore) {
   useEffect(() => {
-    const urlId = api.urlScanId();
-    const activeSaved = api.savedScan();
-    const fromUrl = urlId
-      ? (activeSaved?.id === urlId ? activeSaved : getSavedPrescription(urlId))
-      : null;
-    const restored = fromUrl
-      ? {
-          id: fromUrl.id,
-          secret: fromUrl.secret,
-          conversationId:
-            activeSaved?.id === fromUrl.id ? activeSaved.conversationId : api.savedConversationId(),
-        }
-      : null;
-    if (restored) api.saveScan(restored);
-    startTransition(() => {
-      if (restored) setScan(restored);
-      setSavedItems(listSavedPrescriptions());
-    });
-    if (restored) onStart();
+    let active = true;
+    void ensurePrefsLoaded();
+
+    const targetConvId = conversationId ?? api.urlConversationId();
+    if (targetConvId) {
+      void api
+        .fetchConversation(targetConvId, api.savedScan()?.secret)
+        .then((data) => {
+          if (!active) return;
+          if (data.prefs) hydratePrefs(data.prefs, Boolean(data.hasSavedPrefs));
+          const newest = data.scans[0];
+          if (!newest) return;
+          const opened: api.Scan = {
+            id: newest.id,
+            secret: api.savedScan()?.id === newest.id ? api.savedScan()!.secret : "",
+            conversationId: data.id,
+          };
+          hydrateTurns(newest.id, newest.turns, newest.language);
+          setScan(opened);
+          if (newest.status === "ready") {
+            show({
+              status: "ready",
+              summary: newest.summary,
+              timedOut: false,
+              offlineOpened: true,
+              explanation: {
+                language: newest.language,
+                summary: newest.explanationSummary ?? newest.summary ?? "",
+                safetyLine: newest.safetyLine ?? TEXT.safetyLine,
+                medicines: newest.medicines,
+                notSurePrescription: newest.notSurePrescription,
+                partial: false,
+                turns: newest.turns,
+              },
+            });
+          } else {
+            show({ status: newest.status, summary: newest.summary, timedOut: false });
+          }
+          onStart();
+        })
+        .catch(() => {
+          if (active) show({ error: TEXT.app.scanUnavailable });
+        });
+    } else {
+      const urlId = api.urlScanId();
+      const activeSaved = api.savedScan();
+      const fromUrl = urlId
+        ? (activeSaved?.id === urlId ? activeSaved : getSavedPrescription(urlId))
+        : null;
+      const restored = fromUrl
+        ? {
+            id: fromUrl.id,
+            secret: fromUrl.secret,
+            conversationId: activeSaved?.id === fromUrl.id ? activeSaved.conversationId : null,
+          }
+        : null;
+      startTransition(() => {
+        if (restored) setScan(restored);
+        setSavedItems(listSavedPrescriptions());
+      });
+      if (restored) onStart();
+    }
+
+    // Load the visitor's conversation list from the DB (scoped by httpOnly session cookie).
+    void api
+      .fetchConversations()
+      .then((conversations) => {
+        if (!active) return;
+        const dbItems: DeviceSavedPrescription[] = conversations
+          .filter((c): c is api.ConversationSummary & { latestScan: NonNullable<api.ConversationSummary["latestScan"]> } =>
+            c.latestScan !== null,
+          )
+          .map((c) => ({
+            id: c.latestScan.id,
+            secret: "",
+            conversationId: c.id,
+            createdAt: c.latestScan.createdAt,
+            person: c.latestScan.person,
+            language: c.latestScan.language,
+            summary: c.latestScan.summary,
+            safetyLine: c.latestScan.safetyLine ?? TEXT.safetyLine,
+            medicines: c.latestScan.medicines,
+            clips: {},
+            messages: [],
+            notSurePrescription: c.latestScan.notSurePrescription,
+          }));
+        setSavedItems(dbItems);
+      })
+      .catch(() => {
+        // Offline or unavailable: keep empty/in-memory list.
+      });
+
     void flushPendingDeletes();
     const onOnline = () => void flushPendingDeletes();
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [onStart, setScan, setSavedItems]);
+    return () => {
+      active = false;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [conversationId, onStart, setScan, show, setSavedItems]);
 }
 
 type Recovery = {
@@ -114,14 +194,13 @@ function useStartOver(generationRef: RefObject<number>, show: Show, clear: () =>
   return function startOver() {
     generationRef.current += 1;
     api.forgetScan();
-    api.forgetConversationId();
     clear();
     show(BLANK_VIEW);
   };
 }
 
 /** One prescription, from the chosen file to its explanation. */
-export function useScanFlow({ onStart }: ScanFlowEvents) {
+export function useScanFlow({ onStart, conversationId }: ScanFlowEvents & { conversationId?: string | null }) {
   const [scan, setScan] = useState<api.Scan | null>(null);
   const [restart, setRestart] = useState(0);
   const { view, show } = useScanView();
@@ -131,7 +210,7 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generationRef = useRef(0);
 
-  useRestore({ onStart, setScan, setSavedItems });
+  useRestore({ conversationId, onStart, setScan, show, setSavedItems });
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
   const onConversationId = useCallback((scanId: string, conversationId: string) => {

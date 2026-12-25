@@ -3,6 +3,7 @@ import type { Language, Medicine, Message } from "@/lib/records";
 export type DeviceSavedPrescription = {
   id: string;
   secret: string;
+  conversationId?: string | null;
   createdAt: string;
   person: string | null;
   language: Language;
@@ -32,14 +33,24 @@ export type PendingServerDelete = {
 const SAVED_KEY = "nuskha:saved-prescriptions:v1";
 const PENDING_DELETES_KEY = "nuskha:pending-deletes:v1";
 
-function getStorage(storage?: Storage): Storage | null {
-  if (storage) return storage;
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
+const memoryData = new Map<string, string>();
+const memoryFallback: Storage = {
+  get length() {
+    return memoryData.size;
+  },
+  clear: () => memoryData.clear(),
+  getItem: (key) => memoryData.get(key) ?? null,
+  key: (index) => [...memoryData.keys()][index] ?? null,
+  removeItem: (key) => {
+    memoryData.delete(key);
+  },
+  setItem: (key, value) => {
+    memoryData.set(key, value);
+  },
+};
+
+function getStorage(storage?: Storage): Storage {
+  return storage ?? memoryFallback;
 }
 
 function readJson<T>(storage: Storage | null, key: string, fallback: T): T {

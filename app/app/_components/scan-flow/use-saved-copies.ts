@@ -10,7 +10,10 @@ import {
   type DeviceSavedPrescription,
 } from "@/lib/saved/device-store";
 import { deletePhotos } from "@/lib/saved/photo-store";
+import { TEXT } from "@/lib/text";
+import { hydrateTurns } from "../../_store/conversation";
 import { savedLanguage } from "../../_store/language";
+import { hydratePrefs } from "../../_store/prefs";
 import * as api from "../scan-api";
 import { explanationOf } from "./device-copy";
 import { deleteFromServer } from "./pending-deletes";
@@ -39,7 +42,52 @@ export function useSavedCopies(needs: Needs) {
 
   function openSaved(item: DeviceSavedPrescription) {
     generationRef.current += 1;
-    const opened = { id: item.id, secret: item.secret };
+    const asked = generationRef.current;
+    if (item.conversationId && !item.secret) {
+      const opened = { id: item.id, secret: "", conversationId: item.conversationId };
+      api.saveScan(opened);
+      setScan(opened);
+      dropPhoto();
+      show({
+        ...BLANK_VIEW,
+        offlineOpened: true,
+        status: "ready",
+        summary: item.summary,
+        explanation: explanationOf(item),
+      });
+      void api
+        .fetchConversation(item.conversationId)
+        .then((data) => {
+          if (generationRef.current !== asked) return;
+          if (data.prefs) hydratePrefs(data.prefs, Boolean(data.hasSavedPrefs));
+          const newest = data.scans[0];
+          if (!newest) return;
+          hydrateTurns(newest.id, newest.turns, newest.language);
+          show({
+            ...BLANK_VIEW,
+            offlineOpened: true,
+            status: newest.status,
+            summary: newest.summary,
+            explanation:
+              newest.status === "ready"
+                ? {
+                    language: newest.language,
+                    summary: newest.explanationSummary ?? newest.summary ?? "",
+                    safetyLine: newest.safetyLine ?? TEXT.safetyLine,
+                    medicines: newest.medicines,
+                    notSurePrescription: newest.notSurePrescription,
+                    partial: false,
+                    turns: newest.turns,
+                  }
+                : null,
+          });
+        })
+        .catch(() => {
+          // Keep preview loaded from the list summary if offline.
+        });
+      return;
+    }
+    const opened = { id: item.id, secret: item.secret, conversationId: item.conversationId ?? null };
     const outdated = needsExplaining(item, savedLanguage());
     api.saveScan(opened);
     setScan(opened);
@@ -68,7 +116,7 @@ export function useSavedCopies(needs: Needs) {
     // It may be on screen, or be the one a reload would bring back.
     if (scan?.id === item.id) startOver();
     else if (api.savedScan()?.id === item.id) api.forgetScan();
-    await deleteFromServer(item);
+    if (item.secret) await deleteFromServer(item);
   }
 
   async function deleteAllSaved() {
@@ -80,7 +128,9 @@ export function useSavedCopies(needs: Needs) {
     void deletePhotos();
     setSavedItems([]);
     startOver();
-    for (const item of all.values()) await deleteFromServer(item);
+    for (const item of all.values()) {
+      if (item.secret) await deleteFromServer(item);
+    }
   }
 
   return { openSaved, renameSaved, deleteSaved, deleteAllSaved };

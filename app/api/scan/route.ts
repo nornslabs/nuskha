@@ -2,6 +2,7 @@ import { askedSample, isDemoMode, sampleResponse } from "@/lib/demo";
 import { scanUploadLimitBytes } from "@/lib/scan/document";
 import { createScan, inputErrorStatus } from "@/lib/scan/workflow";
 import { ScanInputError } from "@/lib/scan/document";
+import { attachSessionCookie, ensureSession } from "@/lib/session";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
 const MAX_MULTIPART_OVERHEAD = 64 * 1024;
@@ -36,6 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   const file = form.get("file");
   if (!(file instanceof File)) return Response.json({ error: "file_required" }, { status: 400 });
 
+  const { sessionId, setCookie } = await ensureSession(request);
   const rawConversationId = form.get("conversation_id") ?? form.get("conversationId");
   const conversationId = typeof rawConversationId === "string" ? rawConversationId.trim() || null : null;
   console.info(`scan: upload conversation_id=${conversationId ?? "missing"}`);
@@ -45,8 +47,12 @@ export async function POST(request: Request): Promise<Response> {
       language: typeof form.get("language") === "string" ? String(form.get("language")) : null,
       person: typeof form.get("person") === "string" ? String(form.get("person")) : null,
       conversationId,
+      sessionId,
     });
-    return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
+    return attachSessionCookie(
+      Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } }),
+      setCookie,
+    );
   } catch (error) {
     return errorResponse(error);
   }

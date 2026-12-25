@@ -1,18 +1,16 @@
 "use client";
 
 import { useLayoutEffect } from "react";
-import { setTextSize, TEXT_SIZES, type TextSize } from "@/lib/design/text-size";
-import { persisted } from "./persisted";
+import { setTextSize, type TextSize } from "@/lib/design/text-size";
+import { updatePrefs, usePrefsSnapshot } from "./prefs";
 
-const store = persisted("nuskha.text-size.v1", TEXT_SIZES);
-
-export const saveTextSize = store.save;
-export const useSavedTextSize = (): TextSize => store.useStored() ?? "medium";
+export const saveTextSize = (textSize: TextSize) => updatePrefs({ textSize });
+export const useSavedTextSize = (): TextSize => usePrefsSnapshot().prefs.textSize;
 
 /** Puts the saved size on the page, before it is painted. The app calls this once. */
 export function useApplyTextSize() {
-  const saved = store.useStored();
+  const { loaded, prefs } = usePrefsSnapshot();
   useLayoutEffect(() => {
-    if (saved !== undefined) setTextSize(saved ?? "medium");
-  }, [saved]);
+    if (loaded) setTextSize(prefs.textSize);
+  }, [loaded, prefs.textSize]);
 }

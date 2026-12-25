@@ -1,6 +1,8 @@
 import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { GET as listConversationsRoute } from "@/app/api/conversations/route";
 import { GET as getConversationRoute } from "@/app/api/conversations/[id]/route";
+import { GET as getPrefsRoute, PATCH as patchPrefsRoute } from "@/app/api/prefs/route";
 import { POST as scanRoute } from "@/app/api/scan/route";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
@@ -129,5 +131,86 @@ describe("Multi-scan conversations API", () => {
     expect(rx1?.conversationId).toBe(first.conversationId);
     expect(rxJoined?.conversationId).toBe(first.conversationId);
     expect(rx2?.conversationId).toBe(second.conversationId);
+  });
+
+  test("session cookie persists user prefs and scopes conversation list and reads without secret", async () => {
+    // First GET /api/prefs issues an httpOnly session cookie.
+    const prefsInit = await getPrefsRoute(new Request("http://localhost/api/prefs"));
+    expect(prefsInit.status).toBe(200);
+    const setCookie = prefsInit.headers.get("set-cookie");
+    expect(setCookie).toContain("nuskha_session=");
+    expect(setCookie).toContain("HttpOnly");
+    const cookieHeader = setCookie!.split(";")[0];
+
+    const initBody = await prefsInit.json();
+    expect(initBody.hasSavedPrefs).toBe(false);
+
+    // PATCH /api/prefs saves language and answer mode in DB for this session.
+    const prefsSave = await patchPrefsRoute(
+      new Request("http://localhost/api/prefs", {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie: cookieHeader },
+        body: JSON.stringify({ language: "hi-IN", answerMode: "text" }),
+      }),
+    );
+    expect(prefsSave.status).toBe(200);
+    const savedBody = await prefsSave.json();
+    expect(savedBody.hasSavedPrefs).toBe(true);
+    expect(savedBody.prefs.language).toBe("hi-IN");
+    expect(savedBody.prefs.answerMode).toBe("text");
+
+    // Upload from home with the session cookie creates a conversation scoped to that session.
+    const form = new FormData();
+    form.set("file", await photoFile("session-rx.jpg"));
+    form.set("language", "hi-IN");
+    const scanRes = await scanRoute(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "x-real-ip": "203.0.113.96", cookie: cookieHeader },
+        body: form,
+      }),
+    );
+    expect(scanRes.status).toBe(201);
+    const scanBody = await scanRes.json();
+
+    // GET /api/conversations returns only this session's conversations.
+    const listRes = await listConversationsRoute(
+      new Request("http://localhost/api/conversations", {
+        headers: { "x-real-ip": "203.0.113.97", cookie: cookieHeader },
+      }),
+    );
+    expect(listRes.status).toBe(200);
+    const listBody = await listRes.json();
+    expect(listBody.conversations).toHaveLength(1);
+    expect(listBody.conversations[0].id).toBe(scanBody.conversationId);
+
+    // GET /api/conversations/:id works with the session cookie alone and returns prefs.
+    const convRes = await getConversationRoute(
+      new Request(`http://localhost/api/conversations/${scanBody.conversationId}`, {
+        headers: { "x-real-ip": "203.0.113.98", cookie: cookieHeader },
+      }),
+      { params: Promise.resolve({ id: scanBody.conversationId }) },
+    );
+    expect(convRes.status).toBe(200);
+    const conv = await convRes.json();
+    expect(conv.id).toBe(scanBody.conversationId);
+    expect(conv.prefs.language).toBe("hi-IN");
+    expect(conv.prefs.answerMode).toBe("text");
+
+    // A different session cannot list or read the first session's conversation.
+    const otherListRes = await listConversationsRoute(
+      new Request("http://localhost/api/conversations", {
+        headers: { "x-real-ip": "203.0.113.99" },
+      }),
+    );
+    expect((await otherListRes.json()).conversations).toHaveLength(0);
+
+    const otherReadRes = await getConversationRoute(
+      new Request(`http://localhost/api/conversations/${scanBody.conversationId}`, {
+        headers: { "x-real-ip": "203.0.113.100" },
+      }),
+      { params: Promise.resolve({ id: scanBody.conversationId }) },
+    );
+    expect(otherReadRes.status).toBe(404);
   });
 });

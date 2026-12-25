@@ -122,7 +122,12 @@ export function goToReading() {
   const screen = stored()?.screen ?? "home";
   // Replaced, so Back from a finished reading does not return to the photo.
   if (screen === "check-photo") replaceScreen("reading");
-  else if (screen === "home" && window.location.pathname === "/app") navigate("reading");
+  else if (
+    screen === "home" &&
+    (window.location.pathname === "/app" || window.location.pathname.startsWith("/conversations/"))
+  ) {
+    navigate("reading");
+  }
 }
 
 /** The history entry on screen. `start` is the screen under all the others. */

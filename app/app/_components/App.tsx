@@ -35,9 +35,9 @@ const FLOW_EVENTS = { onStart: goToReading };
  * other side. The screen keeps its place in the tree at every
  * width, so it is never drawn afresh and resizing or rotating loses nothing (R8.10).
  */
-export function App({ start }: { start: ScreenId }) {
+export function App({ start, conversationId }: { start: ScreenId; conversationId?: string | null }) {
   const entry = useEntry(start);
-  const flow = useScanFlow(FLOW_EVENTS);
+  const flow = useScanFlow({ ...FLOW_EVENTS, conversationId });
   const language = useSavedLanguage();
   const wide = useMinWidth("tablet");
   const large = useMinWidth("large");

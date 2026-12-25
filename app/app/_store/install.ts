@@ -17,14 +17,13 @@ export type Install = {
   canPrompt: boolean;
 };
 
-const SNOOZE_KEY = "nuskha.install.snoozed.v1";
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const listeners = new Set<() => void>();
 let held: InstallPrompt | null = null;
 let justInstalled = false;
-/** Kept when the phone refuses storage, so "Not now" still lasts for this visit. */
-let unsaved: number | null = null;
+/** Kept in memory for the current visit (no browser storage). */
+let snoozedAt: number | null = null;
 
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -70,26 +69,13 @@ export function useInstall(): Install {
   };
 }
 
-/** Whether "Not now" was said in the last 30 days. */
+/** Whether "Not now" was said during this visit. */
 export function installSnoozed(): boolean {
-  let at = unsaved;
-  try {
-    at = Number(window.localStorage.getItem(SNOOZE_KEY)) || unsaved;
-  } catch (error) {
-    // Private browsing: `unsaved` holds it.
-    console.warn("Install snooze not read:", error);
-  }
-  return at !== null && Date.now() - at < SNOOZE_MS;
+  return snoozedAt !== null && Date.now() - snoozedAt < SNOOZE_MS;
 }
 
 export function snoozeInstall() {
-  unsaved = Date.now();
-  try {
-    window.localStorage.setItem(SNOOZE_KEY, String(unsaved));
-  } catch (error) {
-    // Private browsing: `unsaved` holds it.
-    console.warn("Install snooze not kept:", error);
-  }
+  snoozedAt = Date.now();
 }
 
 /** Opens the browser's own prompt. Saying no there counts as "Not now". */

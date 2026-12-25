@@ -1,6 +1,6 @@
 import type { Language, Medicine } from "@/lib/records";
 import type { PrescriptionComparison } from "@/lib/scan/compare";
-import type { ScanTurnRecord } from "@/lib/services/types";
+import type { ScanTurnRecord, UserPrefs } from "@/lib/services/types";
 
 export type Scan = { id: string; secret: string; conversationId?: string | null };
 
@@ -45,37 +45,32 @@ export type ConversationResponse = {
   createdAt: string;
   scans: ConversationScanEntry[];
   comparison: PrescriptionComparison | null;
+  prefs?: UserPrefs;
+  hasSavedPrefs?: boolean;
 };
 
-const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
-const CONVERSATION_KEY = "nuskha.conversation-id.v1";
+export type ConversationSummary = {
+  id: string;
+  createdAt: string;
+  scanCount: number;
+  latestScan: Omit<ConversationScanEntry, "turns"> | null;
+};
+
 const EXPLAIN_ATTEMPTS = 90;
 const RECORD_TIMEOUT_MS = 30_000;
 const SPEECH_ATTEMPTS = 90;
 
 export type SpeechClip = "summary" | "safety" | { kind: "medicine"; index: number };
 
+// Current open scan held strictly in memory for this tab (never in browser storage).
+let activeScan: Scan | null = null;
+
 export function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
 export function savedScan(): Scan | null {
-  try {
-    const value = window.localStorage.getItem(DEVICE_SCAN_KEY);
-    if (!value) return null;
-    const saved = JSON.parse(value) as Partial<Scan>;
-    if (typeof saved.id === "string" && typeof saved.secret === "string") {
-      return {
-        id: saved.id,
-        secret: saved.secret,
-        ...(typeof saved.conversationId === "string" ? { conversationId: saved.conversationId } : {}),
-      };
-    }
-  } catch {
-    // Unreadable, so it is removed below.
-  }
-  forgetScan();
-  return null;
+  return activeScan;
 }
 
 export function urlScanId(): string | null {
@@ -83,12 +78,29 @@ export function urlScanId(): string | null {
   return new URLSearchParams(window.location.search).get("scan");
 }
 
-function setScanUrlParam(id: string | null) {
+function updateBrowserUrl(scan: Scan | null) {
   if (typeof window === "undefined") return;
+  if (scan?.conversationId) {
+    const target = `/conversations/${encodeURIComponent(scan.conversationId)}`;
+    if (window.location.pathname !== target || window.location.search) {
+      window.history.replaceState(window.history.state, "", target);
+    }
+    return;
+  }
   const url = new URL(window.location.href);
-  if (id) url.searchParams.set("scan", id);
-  else url.searchParams.delete("scan");
-  window.history.replaceState(window.history.state, "", url.toString());
+  if (scan?.id) {
+    url.searchParams.set("scan", scan.id);
+    window.history.replaceState(window.history.state, "", url.toString());
+    return;
+  }
+  if (url.pathname.startsWith("/conversations/")) {
+    window.history.replaceState(window.history.state, "", "/app");
+    return;
+  }
+  if (url.searchParams.has("scan")) {
+    url.searchParams.delete("scan");
+    window.history.replaceState(window.history.state, "", url.toString());
+  }
 }
 
 export function urlConversationId(): string | null {
@@ -98,36 +110,14 @@ export function urlConversationId(): string | null {
   return new URLSearchParams(window.location.search).get("conversation");
 }
 
-export function savedConversationId(): string | null {
-  const fromUrl = urlConversationId();
-  if (fromUrl) return fromUrl;
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(CONVERSATION_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveConversationId(id: string | null | undefined) {
-  if (typeof window === "undefined" || !id) return;
-  window.localStorage.setItem(CONVERSATION_KEY, id);
-}
-
-export function forgetConversationId() {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(CONVERSATION_KEY);
-}
-
 export function saveScan(scan: Scan) {
-  window.localStorage.setItem(DEVICE_SCAN_KEY, JSON.stringify(scan));
-  if (scan.conversationId) saveConversationId(scan.conversationId);
-  setScanUrlParam(scan.id);
+  activeScan = scan;
+  updateBrowserUrl(scan);
 }
 
 export function forgetScan() {
-  window.localStorage.removeItem(DEVICE_SCAN_KEY);
-  setScanUrlParam(null);
+  activeScan = null;
+  updateBrowserUrl(null);
 }
 
 export async function uploadScan(
@@ -140,10 +130,13 @@ export async function uploadScan(
   form.set("language", language);
   const targetConvId = conversationId?.trim() || null;
   if (targetConvId) form.set("conversation_id", targetConvId);
-  const response = await fetch("/api/scan", { method: "POST", body: form });
+  const response = await fetch("/api/scan", {
+    method: "POST",
+    body: form,
+    credentials: "same-origin",
+  });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? "upload_failed");
-  if (typeof result.conversationId === "string") saveConversationId(result.conversationId);
   return {
     id: result.id as string,
     secret: result.secret as string,
@@ -151,10 +144,26 @@ export async function uploadScan(
   };
 }
 
-export async function fetchConversation(conversationId: string, secret: string): Promise<ConversationResponse> {
-  const response = await fetch(`/api/conversations/${conversationId}`, {
-    headers: { "x-prescription-secret": secret },
+export async function fetchConversations(): Promise<ConversationSummary[]> {
+  const response = await fetch("/api/conversations", {
     cache: "no-store",
+    credentials: "same-origin",
+  });
+  if (!response.ok) throw new Error("conversations_unavailable");
+  const data = (await response.json()) as { conversations?: ConversationSummary[] };
+  return data.conversations ?? [];
+}
+
+export async function fetchConversation(
+  conversationId: string,
+  secret?: string | null,
+): Promise<ConversationResponse> {
+  const headers: Record<string, string> = {};
+  if (secret) headers["x-prescription-secret"] = secret;
+  const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+    headers,
+    cache: "no-store",
+    credentials: "same-origin",
   });
   if (!response.ok) throw new Error("conversation_unavailable");
   return (await response.json()) as ConversationResponse;
@@ -166,6 +175,7 @@ export async function deleteScan(scan: Scan): Promise<boolean> {
     const response = await fetch(`/api/scan/${scan.id}`, {
       method: "DELETE",
       headers: { "x-prescription-secret": scan.secret },
+      credentials: "same-origin",
     });
     return response.ok || response.status === 404;
   } catch {
@@ -177,6 +187,7 @@ export async function fetchScan(scan: Scan): Promise<ScanResponse> {
   const response = await fetch(`/api/scan/${scan.id}`, {
     headers: { "x-prescription-secret": scan.secret },
     cache: "no-store",
+    credentials: "same-origin",
   });
   if (response.status === 404) throw new Error("scan_not_found");
   if (!response.ok) throw new Error("scan_unavailable");
@@ -193,6 +204,7 @@ export async function continueScan(scan: Scan, body: { retry: true } | { confirm
     method: "POST",
     headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
     body: JSON.stringify(body),
+    credentials: "same-origin",
   });
   if (!response.ok) throw new Error("scan_not_continued");
 }
@@ -204,6 +216,7 @@ export async function fetchExplanation(scan: Scan, language: Language, wanted: (
       method: "POST",
       headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
       body: JSON.stringify({ language }),
+      credentials: "same-origin",
     });
     if (response.status === 202) {
       await wait(1_000);
@@ -230,6 +243,7 @@ export async function fetchSpeech(
       method: "POST",
       headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
       body: JSON.stringify({ clip, pace }),
+      credentials: "same-origin",
       signal,
     });
     if (response.status === 202) {

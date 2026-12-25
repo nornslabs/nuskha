@@ -1,7 +1,7 @@
 import type { SarvamAIClient } from "sarvamai";
 
 import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
-import type { Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
+import type { Language, Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 
 export type Service = {
@@ -71,9 +71,23 @@ export type ScanTurnRecord = {
 
 export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 
+export type SessionRecord = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type UserPrefs = {
+  language: Language;
+  answerMode: "voice" | "text";
+  speed: "slow" | "normal" | "fast";
+  textSize: "small" | "medium" | "large";
+};
+
 export type ConversationRecord = {
   id: string;
   createdAt: string;
+  sessionId?: string | null;
 };
 
 export type DatabaseService = Service & {
@@ -129,8 +143,13 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
-  createConversation(id?: string): Promise<ConversationRecord>;
+  createSession(id?: string): Promise<SessionRecord>;
+  findSession(id: string): Promise<SessionRecord | null>;
+  getUserPrefs(sessionId: string): Promise<UserPrefs | null>;
+  saveUserPrefs(sessionId: string, patch: Partial<UserPrefs>): Promise<UserPrefs>;
+  createConversation(id?: string, sessionId?: string | null): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
+  listConversationsBySession(sessionId: string): Promise<ConversationRecord[]>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**

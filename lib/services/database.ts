@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord } from "./types";
+import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, SessionRecord, UserPrefs } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
@@ -396,11 +396,91 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data?.length ?? 0) > 0;
   },
 
-  async createConversation(id) {
-    const query = id && UUID.test(id)
-      ? createAdminClient().from("conversations").upsert({ id }, { onConflict: "id" })
-      : createAdminClient().from("conversations").insert({});
+  async createSession(id) {
+    const sessionId = id && UUID.test(id) ? id : undefined;
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const query = sessionId
+      ? createAdminClient().from("sessions").upsert({ id: sessionId, expires_at: expiresAt }, { onConflict: "id" })
+      : createAdminClient().from("sessions").insert({ expires_at: expiresAt });
     const result = await query.select("*").single();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) {
+      return {
+        id: sessionId ?? crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        expiresAt,
+      };
+    }
+    check("create session", result);
+    return camelKeys(result.data) as SessionRecord;
+  },
+
+  async findSession(id) {
+    if (!UUID.test(id)) return null;
+    const result = await createAdminClient()
+      .from("sessions")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("find session", result);
+    return result.data ? (camelKeys(result.data) as SessionRecord) : null;
+  },
+
+  async getUserPrefs(sessionId) {
+    if (!UUID.test(sessionId)) return null;
+    const result = await createAdminClient()
+      .from("user_prefs")
+      .select("language, answer_mode, speed, text_size")
+      .eq("session_id", sessionId)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("get user prefs", result);
+    return result.data ? (camelKeys(result.data) as UserPrefs) : null;
+  },
+
+  async saveUserPrefs(sessionId, patch) {
+    const existing = await this.getUserPrefs(sessionId);
+    const next: UserPrefs = {
+      language: patch.language ?? existing?.language ?? "en-IN",
+      answerMode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      speed: patch.speed ?? existing?.speed ?? "normal",
+      textSize: patch.textSize ?? existing?.textSize ?? "medium",
+    };
+    const result = await createAdminClient()
+      .from("user_prefs")
+      .upsert(
+        {
+          session_id: sessionId,
+          language: next.language,
+          answer_mode: next.answerMode,
+          speed: next.speed,
+          text_size: next.textSize,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "session_id" },
+      )
+      .select("language, answer_mode, speed, text_size")
+      .single();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return next;
+    check("save user prefs", result);
+    return result.data ? (camelKeys(result.data) as UserPrefs) : next;
+  },
+
+  async createConversation(id, sessionId) {
+    const validId = id && UUID.test(id) ? id : undefined;
+    const validSession = sessionId && UUID.test(sessionId) ? sessionId : undefined;
+    const runQuery = (convId: string | undefined, sessId: string | undefined) => {
+      const client = createAdminClient().from("conversations");
+      if (convId && sessId) return client.upsert({ id: convId, session_id: sessId }, { onConflict: "id" }).select("*").single();
+      if (convId) return client.upsert({ id: convId }, { onConflict: "id" }).select("*").single();
+      if (sessId) return client.insert({ session_id: sessId }).select("*").single();
+      return client.insert({}).select("*").single();
+    };
+    let result = await runQuery(validId, validSession);
+    // Fall back if the session_id column migration has not been applied yet.
+    if (validSession && result.error && isMissingSchemaError({ code: result.error.code || result.status })) {
+      result = await runQuery(validId, undefined);
+    }
     check("create conversation", result);
     return camelKeys(result.data) as ConversationRecord;
   },
@@ -415,6 +495,18 @@ export const supabaseDatabase: DatabaseService = {
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
     check("find conversation", result);
     return result.data ? (camelKeys(result.data) as ConversationRecord) : null;
+  },
+
+  async listConversationsBySession(sessionId) {
+    if (!UUID.test(sessionId)) return [];
+    const result = await createAdminClient()
+      .from("conversations")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: false });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list conversations by session", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ConversationRecord);
   },
 
   async listConversationScans(conversationId) {

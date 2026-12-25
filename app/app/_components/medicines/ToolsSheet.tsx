@@ -18,7 +18,7 @@ function wavBlob(base64: string): Blob {
   return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
 }
 
-/** Compact client-only thumbnail for localStorage so strip photos survive refresh and stay in conversations (P1: never sent to DB). */
+/** Compact client-only thumbnail kept in memory for strip photos (P1: never sent to DB). */
 function createThumbnailDataUrl(file: File): Promise<string | null> {
   return new Promise((resolve) => {
     const src = URL.createObjectURL(file);

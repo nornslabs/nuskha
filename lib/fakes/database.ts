@@ -293,12 +293,54 @@ export const fakeDatabase: DatabaseService = {
     return false;
   },
 
-  async createConversation(id) {
+  async createSession(id) {
+    await respond("database");
+    const sessionId = id ?? randomUUID();
+    const existing = state.sessions.get(sessionId);
+    if (existing) return structuredClone(existing);
+    const now = Date.now();
+    const record = {
+      id: sessionId,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    state.sessions.set(sessionId, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async findSession(id) {
+    await respond("database");
+    return structuredClone(state.sessions.get(id) ?? null);
+  },
+
+  async getUserPrefs(sessionId) {
+    await respond("database");
+    return structuredClone(state.userPrefs.get(sessionId) ?? null);
+  },
+
+  async saveUserPrefs(sessionId, patch) {
+    await respond("database");
+    const existing = state.userPrefs.get(sessionId);
+    const next = {
+      language: patch.language ?? existing?.language ?? "en-IN",
+      answerMode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      speed: patch.speed ?? existing?.speed ?? "normal",
+      textSize: patch.textSize ?? existing?.textSize ?? "medium",
+    };
+    state.userPrefs.set(sessionId, structuredClone(next));
+    return structuredClone(next);
+  },
+
+  async createConversation(id, sessionId) {
     await respond("database");
     const convId = id ?? randomUUID();
     const existing = state.conversations.get(convId);
     if (existing) return structuredClone(existing);
-    const record = { id: convId, createdAt: new Date().toISOString() };
+    const record = {
+      id: convId,
+      createdAt: new Date().toISOString(),
+      sessionId: sessionId ?? null,
+    };
     state.conversations.set(convId, structuredClone(record));
     return structuredClone(record);
   },
@@ -306,6 +348,15 @@ export const fakeDatabase: DatabaseService = {
   async findConversation(id) {
     await respond("database");
     return structuredClone(state.conversations.get(id) ?? null);
+  },
+
+  async listConversationsBySession(sessionId) {
+    await respond("database");
+    return structuredClone(
+      [...state.conversations.values()]
+        .filter((conv) => conv.sessionId === sessionId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
   },
 
   async listConversationScans(conversationId) {

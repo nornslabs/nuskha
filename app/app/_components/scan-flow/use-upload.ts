@@ -68,7 +68,6 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     generationRef.current += 1;
     const asked = generationRef.current;
     const joinConversationId = targetConversationId?.trim() || null;
-    if (!joinConversationId) api.forgetConversationId();
     setScan(null);
     show(BLANK_VIEW);
     setUploading(true);
