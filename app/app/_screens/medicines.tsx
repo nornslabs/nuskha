@@ -5,7 +5,7 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { MedicinesView } from "../_components/medicines/MedicinesView";
 import { PrescriptionScreen, type BodyProps } from "../_components/medicines/PrescriptionScreen";
-import { SendToFamilyPanel } from "../_components/SendToFamilyPanel";
+import { SendToFamily } from "../_components/share/SendToFamily";
 import { useFamilyShare } from "../_components/share/use-family-share";
 import { navigate, useSheet } from "../_nav/navigation";
 
@@ -13,7 +13,12 @@ function Body({ shown, chat, startOver }: BodyProps) {
   const { entry, flow } = useApp();
   const sheet = useSheet("share");
   // Held here, not in the sheet, so the audio is built before it is asked for (R7.9).
-  const share = useFamilyShare(shown.medicines.length ? shown.scan : null, flow.renameSaved);
+  const share = useFamilyShare(
+    shown.medicines.length ? shown.scan : null,
+    shown.person,
+    sheet.open,
+    flow.renameSaved,
+  );
 
   return (
     <>
@@ -22,11 +27,10 @@ function Body({ shown, chat, startOver }: BodyProps) {
         chat={chat}
         variant={entry.data.variant}
         onRetake={startOver}
-        // A sample has nothing to send; its sheet comes with #50.
-        onSend={() => shown.scan && sheet.show()}
+        onSend={() => sheet.show()}
       />
-      <Sheet open={sheet.open && shown.scan !== null} onClose={sheet.close} title={TEXT.share.title}>
-        <SendToFamilyPanel share={share} />
+      <Sheet open={sheet.open} onClose={sheet.close} title={TEXT.share.title}>
+        <SendToFamily share={share} medicines={shown.medicines} language={shown.language} />
       </Sheet>
     </>
   );

@@ -53,15 +53,7 @@ test("share sheet opens on first tap after background build and public share pag
   );
   await page.route(`**/api/scan/${SCAN.id}/share**`, async (route) => {
     if (route.request().method() === "GET") {
-      await route.fulfill({
-        json: {
-          mode: "combined",
-          filename: "nuskha-prescription.m4a",
-          audioPath: `prescriptions/${SCAN.id}/share-mom.m4a`,
-          person: "Mom",
-          bytes: 128,
-        },
-      });
+      await route.fulfill({ contentType: "audio/mp4", body: "m4a" });
       return;
     }
     await route.fulfill({
