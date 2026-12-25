@@ -35,6 +35,9 @@ const ENTRIES = [
   { entry: "Saved prescriptions", shows: "Your prescriptions" },
   { entry: "Saved prescriptions: none", shows: "No saved prescriptions yet" },
   { entry: "Saved prescriptions: confirm delete", shows: "Delete this prescription?" },
+  { entry: "Upload failed", shows: "Your photo was not sent" },
+  { entry: "Reading took too long", shows: "Reading is taking too long" },
+  { entry: "Something went wrong", shows: "Something went wrong" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {

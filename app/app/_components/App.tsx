@@ -2,8 +2,9 @@
 
 import { createElement, type ComponentType } from "react";
 import { Haze } from "@/components/design/Haze";
-import { goToReading, goToStart, useEntry } from "../_nav/navigation";
+import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
+import { useKeepErrorClips } from "../_audio/error-clips";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
@@ -15,7 +16,7 @@ const SCREENS = new Map(
   Object.entries(files).map(([path, file]) => [path.slice(path.lastIndexOf("/") + 1, -".tsx".length), file.default]),
 );
 
-const FLOW_EVENTS = { onStart: goToReading, onUploadFailed: goToStart };
+const FLOW_EVENTS = { onStart: goToReading };
 
 /** The whole phone app: one screen at a time, over one prescription flow. */
 export function App({ start }: { start: ScreenId }) {
@@ -23,6 +24,7 @@ export function App({ start }: { start: ScreenId }) {
   const flow = useScanFlow(FLOW_EVENTS);
   const language = useSavedLanguage();
   useApplyTextSize();
+  useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
   const firstVisit = language === null && entry.screen !== "test-menu" && !entry.data.test;
