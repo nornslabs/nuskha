@@ -155,9 +155,16 @@ async function includeSpeech(result: Omit<AskResult, "audio">): Promise<AskResul
   }
 }
 
-async function authorizedPrescription(id: string, secret: string | null): Promise<SavedPrescription | null> {
+async function authorizedPrescription(
+  id: string,
+  secret: string | null,
+  fallback?: { language: Language; medicines: Medicine[] },
+): Promise<Pick<SavedPrescription, "language" | "medicines"> | null> {
   const prescription = await getServices().database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!prescription) {
+    return fallback && secret ? fallback : null;
+  }
+  if (!secret || !secretMatches(secret, prescription.secretHash)) return null;
   if (prescription.status !== "ready") throw new AskWorkflowError("not_ready");
   return prescription;
 }
@@ -167,8 +174,9 @@ export async function transcribeQuestion(
   id: string,
   secret: string | null,
   file: UploadFile,
+  fallback?: { language: Language; medicines: Medicine[] },
 ): Promise<{ transcript: string; language: Language } | null> {
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, fallback);
   if (!prescription) return null;
   if (!file.contentType.startsWith("audio/")) throw new AskWorkflowError("invalid_audio");
   if (file.data.byteLength === 0) throw new AskWorkflowError("invalid_audio");
@@ -186,8 +194,9 @@ export async function answerQuestion(
   id: string,
   secret: string | null,
   question: string,
+  fallback?: { language: Language; medicines: Medicine[] },
 ): Promise<AskResult | null> {
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, fallback);
   if (!prescription) return null;
   const language = prescription.language;
   const text = question.trim();
