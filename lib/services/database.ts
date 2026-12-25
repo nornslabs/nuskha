@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
@@ -272,5 +273,85 @@ export const supabaseDatabase: DatabaseService = {
       deletedShareLinks: linkTokens.length,
       storagePaths: [...storagePaths],
     };
+  },
+
+  async saveCallConsent(consent) {
+    check(
+      "save call consent",
+      await createAdminClient().from("call_consents").upsert(toRow(consent)),
+    );
+  },
+
+  async findCallConsent(prescriptionId) {
+    const result = await createAdminClient()
+      .from("call_consents")
+      .select("*")
+      .eq("prescription_id", prescriptionId)
+      .maybeSingle();
+    check("find call consent", result);
+    return result.data ? (camelKeys(result.data) as CallConsentRecord) : null;
+  },
+
+  async listCallConsentsWithSchedules() {
+    const result = await createAdminClient()
+      .from("call_consents")
+      .select("*")
+      .eq("patient_consented", true);
+    check("list call consents", result);
+    return (result.data ?? [])
+      .map((row) => camelKeys(row) as CallConsentRecord)
+      .filter((consent) => consent.dailyTimes.length > 0);
+  },
+
+  async saveCallAttempt(attempt) {
+    check(
+      "save call attempt",
+      await createAdminClient().from("call_attempts").insert(toRow(attempt)),
+    );
+  },
+
+  async findCallAttempt(attemptId) {
+    const result = await createAdminClient()
+      .from("call_attempts")
+      .select("*")
+      .eq("attempt_id", attemptId)
+      .maybeSingle();
+    check("find call attempt", result);
+    return result.data ? (camelKeys(result.data) as CallAttemptRecord) : null;
+  },
+
+  async claimCallAttemptProcessing(attemptId, patch) {
+    const processedAt = patch.processedAt ?? new Date().toISOString();
+    const result = await createAdminClient()
+      .from("call_attempts")
+      .update({ ...toRow(patch), processed_at: processedAt })
+      .eq("attempt_id", attemptId)
+      .is("processed_at", null)
+      .select("attempt_id");
+    check("claim call attempt", result);
+    return (result.data?.length ?? 0) > 0;
+  },
+
+  async hasDailyFamilyAlert(prescriptionId, medicine, dayKey) {
+    const result = await createAdminClient()
+      .from("daily_family_alerts")
+      .select("prescription_id")
+      .eq("prescription_id", prescriptionId)
+      .eq("medicine", medicine.toLowerCase())
+      .eq("day_key", dayKey)
+      .maybeSingle();
+    check("check daily family alert", result);
+    return Boolean(result.data);
+  },
+
+  async recordDailyFamilyAlert(prescriptionId, medicine, dayKey) {
+    check(
+      "record daily family alert",
+      await createAdminClient().from("daily_family_alerts").upsert({
+        prescription_id: prescriptionId,
+        medicine: medicine.toLowerCase(),
+        day_key: dayKey,
+      }),
+    );
   },
 };

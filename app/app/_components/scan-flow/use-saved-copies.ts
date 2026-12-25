@@ -1,5 +1,6 @@
 // What is saved on this phone: opening, naming and deleting it.
 import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { deleteClips } from "@/lib/saved/clip-store";
 import {
   clearSavedPrescriptions,
   listSavedPrescriptions,
@@ -59,6 +60,7 @@ export function useSavedCopies(needs: Needs) {
 
   async function deleteSaved(item: DeviceSavedPrescription) {
     removeSavedPrescription(item.id);
+    void deleteClips(item.id);
     setSavedItems(listSavedPrescriptions());
     // It may be on screen, or be the one a reload would bring back.
     if (scan?.id === item.id) startOver();
@@ -71,6 +73,7 @@ export function useSavedCopies(needs: Needs) {
     const open = [scan, api.savedScan()].filter((found) => found !== null);
     const all = new Map([...open, ...listSavedPrescriptions()].map((item) => [item.id, item]));
     clearSavedPrescriptions();
+    void deleteClips();
     setSavedItems([]);
     startOver();
     for (const item of all.values()) await deleteFromServer(item);

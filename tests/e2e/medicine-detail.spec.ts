@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { explanation, openExplanation, sounding } from "./explained";
+import { audioOf, explanation, heard, keptClips, openExplanation, sounding } from "./explained";
 
 // Expected words come from the design (07-medicine-detail) and the product rules.
 
@@ -53,12 +53,13 @@ const [aspirin] = explanation.medicines;
 const two = [aspirin, { ...aspirin, name: { value: "Metformin", state: "ok" }, strength: { value: "500 mg", state: "ok" } }];
 
 test("Hear this medicine plays that medicine's clip, and Back stops it", async ({ page }) => {
-  const speech = await openExplanation(page, { medicines: two, clipMs: null });
+  await openExplanation(page, { medicines: two, clipMs: null });
+  await expect.poll(() => keptClips(page)).toHaveLength(4);
   await page.getByRole("button", { name: "Metformin 500 mg", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Hear this medicine" }).click();
 
   await expect.poll(() => sounding(page)).toBe(1);
-  expect(speech).toEqual([{ clip: { kind: "medicine", index: 1 }, pace: 1 }]);
+  expect(await heard(page)).toEqual([audioOf({ index: 1 })]);
   await expect(page.getByRole("dialog").getByRole("button", { name: "Stop" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -67,8 +68,7 @@ test("Hear this medicine plays that medicine's clip, and Back stops it", async (
 });
 
 test("says so in the sheet when the clip does not load, and offers a retry (R3.6)", async ({ page }) => {
-  await openExplanation(page);
-  await page.route("**/speech", (route) => route.fulfill({ status: 500, json: { error: "speech_unavailable" } }));
+  await openExplanation(page, { speechFails: (clip) => typeof clip !== "string" });
   await page.getByRole("button", { name: "Aspirin 75 mg", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "Hear this medicine" }).click();
