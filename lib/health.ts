@@ -1,4 +1,5 @@
 import "server-only";
+import { errorCode } from "@/lib/errors";
 import type { Service, ServiceName, Services } from "@/lib/services/types";
 
 export type ServiceStatus = "ok" | "unreachable";
@@ -15,13 +16,6 @@ function withTimeout(work: Promise<void>): Promise<void> {
     }, PING_TIMEOUT_MS);
     work.then(resolve, reject).finally(() => clearTimeout(timer));
   });
-}
-
-/** P4: an error's message can echo content or keys, so only codes are logged. */
-function errorCode(error: unknown): string {
-  if (!(error instanceof Error)) return "unknown";
-  const { statusCode, code } = error as { statusCode?: unknown; code?: unknown };
-  return String(statusCode ?? code ?? error.name);
 }
 
 async function checkService(name: ServiceName, service: Service): Promise<ServiceStatus> {
