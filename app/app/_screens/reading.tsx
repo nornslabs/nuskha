@@ -1,6 +1,7 @@
 "use client";
 
-// The reading steps and, once ready, the explanation.
+// The reading steps. Once the explanation is ready, Medicines takes their place.
+import { useEffect } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
 import type { SavedPrescription } from "@/lib/records";
@@ -8,12 +9,11 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { ScanScreen } from "../_components/ScanScreen";
 import type { ScanFlow } from "../_components/use-scan-flow";
-import { goToStart, useHoldBack } from "../_nav/navigation";
+import { goToStart, replaceScreen, useHoldBack } from "../_nav/navigation";
 import Home from "./home";
 
 /** A sample prescription, shown the way the real flow would show it. */
 function sampleFlow(flow: ScanFlow, sample: SavedPrescription): ScanFlow {
-  const ready = sample.status === "ready";
   return {
     ...flow,
     scan: { id: sample.id, secret: "" },
@@ -22,15 +22,7 @@ function sampleFlow(flow: ScanFlow, sample: SavedPrescription): ScanFlow {
     uploading: false,
     timedOut: false,
     error: null,
-    explanation: ready
-      ? {
-          summary: sample.explanationSummary ?? "",
-          safetyLine: sample.safetyLine ?? TEXT.safetyLine,
-          medicines: sample.medicines,
-          notSurePrescription: sample.notSurePrescription,
-          partial: false,
-        }
-      : null,
+    explanation: null,
   };
 }
 
@@ -44,6 +36,10 @@ export default function Reading() {
   const { entry, flow } = useApp();
   const sample = entry.data.prescription;
   useHoldBack(!sample && isBeingRead(flow));
+  const explained = !sample && flow.scan !== null && flow.explanation !== null;
+  useEffect(() => {
+    if (explained) replaceScreen("medicines");
+  }, [explained]);
 
   // Nothing is being read, for example after New prescription and then Forward.
   if (!sample && !flow.scan && !flow.uploading) return <Home />;
@@ -58,8 +54,7 @@ export default function Reading() {
       <Haze size="strip" />
       <AppHeader title={TEXT.appName} onNewPrescription={startOver} />
       <ScanScreen flow={{ ...(sample ? sampleFlow(flow, sample) : flow), startOver }} />
-      {/* Under a long explanation it stays at the bottom of the screen. */}
-      <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+      <footer className="px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <p className="px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
       </footer>
     </>

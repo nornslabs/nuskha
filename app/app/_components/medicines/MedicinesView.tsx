@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect } from "react";
+import { Button } from "@/components/design/Button";
+import { TEXT } from "@/lib/text";
+import { prescriptionClips } from "../../_audio/prescription-clips";
+import { silentClip } from "../../_audio/silent-clip";
+import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
+import { ChatTurns } from "./ChatTurns";
+import { MedicineList } from "./MedicineList";
+import { PaperSnippet } from "./PaperSnippet";
+import { PlayActions } from "./PlayActions";
+import type { Shown } from "./shown";
+
+const BANNER = "rounded-2xl border border-warning bg-card p-3 text-warning";
+
+/** The count, and who the prescription is for. */
+function Heading({ count, person }: { count: number; person: string | null }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h1 className="text-section">{count ? TEXT.medicines.count(count) : TEXT.scan.noMedicines}</h1>
+      {person && <p className="text-label">{TEXT.medicines.forPerson(person)}</p>}
+    </div>
+  );
+}
+
+function Banners({ shown }: { shown: Shown }) {
+  return (
+    <>
+      {shown.notSurePrescription && <p role="status" className={BANNER}>{TEXT.scan.notSureBanner}</p>}
+      {shown.partial && <p role="status" className={BANNER}>{TEXT.scan.partialRead}</p>}
+    </>
+  );
+}
+
+/** Nothing was read, so there is nothing to play or send (R3.5). */
+function NoMedicines({ onRetake }: { onRetake: () => void }) {
+  return (
+    <>
+      <p>{TEXT.medicines.noneHint}</p>
+      <Button onClick={onRetake}>{TEXT.app.anotherPhoto}</Button>
+    </>
+  );
+}
+
+type MedicinesViewProps = {
+  shown: Shown;
+  /** A test-menu state: "audio-loading" or "audio-failed". */
+  variant?: string;
+  onRetake: () => void;
+  onSend: () => void;
+};
+
+/** Audio that does not arrive, or fails once, for the test menu. */
+function testAudio(variant: string | undefined): Clip["load"] | null {
+  if (variant === "audio-loading") return () => new Promise(() => {});
+  if (variant !== "audio-failed") return null;
+  let failed = false;
+  return () => {
+    if (failed) return silentClip();
+    failed = true;
+    return Promise.reject(new Error("speech_unavailable"));
+  };
+}
+
+export function MedicinesView({ shown, variant, onRetake, onSend }: MedicinesViewProps) {
+  const player = useClipPlayer();
+  const { play } = player;
+  const lang = shown.language.slice(0, 2);
+  const clips = prescriptionClips(shown.scan, shown.medicines.length);
+  const heard = player.status === "playing" ? player.key : null;
+
+  useEffect(() => {
+    const load = testAudio(variant);
+    if (load) play([{ key: "summary", load }]);
+  }, [variant, play]);
+
+  return (
+    <main className="flex flex-1 flex-col gap-3 px-5 pt-2 pb-4">
+      <PaperSnippet medicines={shown.medicines} />
+      <Heading count={shown.medicines.length} person={shown.person} />
+      <Banners shown={shown} />
+      {shown.medicines.length === 0 ? (
+        <NoMedicines onRetake={onRetake} />
+      ) : (
+        <>
+          <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
+            {shown.summary}
+          </p>
+          <MedicineList medicines={shown.medicines} lang={lang} playingKey={heard} />
+          <PlayActions player={player} onPlayAll={() => play(clips.all)} onSend={onSend} />
+        </>
+      )}
+      <ChatTurns messages={shown.messages} />
+    </main>
+  );
+}

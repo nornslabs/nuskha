@@ -47,6 +47,14 @@ export function navigate(screen: ScreenId, data?: ScreenData, sheet: SheetId | n
   push({ screen, sheet }, data);
 }
 
+/** Shows another screen in place of this one, so Back skips the one replaced. */
+export function replaceScreen(screen: ScreenId) {
+  const from = current ?? stored() ?? rootEntry("home");
+  current = { ...from, screen, sheet: null };
+  window.history.replaceState({ ...window.history.state, nuskha: current }, "");
+  emit();
+}
+
 /** Back to the first screen: Home, or the test menu. */
 export function goToStart() {
   heldDepth = null;

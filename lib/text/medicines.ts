@@ -17,27 +17,22 @@ export const medicine = {
   whenNeeded: "Only when needed",
 } as const;
 
+// Hearing a prescription.
 export const explanation = {
-  notClear: "Not clear",
-  pleaseConfirm: "Please confirm",
   playAll: "Play all",
   stop: "Stop",
-  speakingSpeed: "Speaking speed",
-  slow: "Slow",
-  normal: "Normal",
-  fast: "Fast",
-  summary: "Summary",
-  safety: "Safety",
-  playSummary: "Play summary",
-  playing: "Playing",
-  retryAudio: "Retry audio",
+  loadingAudio: "Loading audio…",
   audioFailed: "Audio did not load. Try again.",
-  playSafety: "Play safety line",
-  prescriptionExplanation: "Prescription explanation",
-  playMedicine: (medicine: string | null, index: number) => `Play ${medicine ?? `medicine ${index + 1}`}`,
+  retryAudio: "Retry audio",
   notReady: "The explanation is not ready yet.",
-  speedLabel: "Speaking speed",
 } as const;
 
 // The Medicines screen.
-export const medicines = {} as const;
+export const medicines = {
+  count: (count: number) => (count === 1 ? "1 medicine" : `${count} medicines`),
+  forPerson: (person: string) => `For ${person}`,
+  paper: "From your paper",
+  unsureLine: ", please confirm",
+  noneHint: "Take another photo and check that every medicine line can be seen.",
+  sendToFamily: "Send to family",
+} as const;
