@@ -39,7 +39,42 @@ function explanationResult(
   };
 }
 
-export async function explainPrescription(id: string, secret: string | null): Promise<ExplanationResult | null> {
+/** A language change is still being written: none of the old words are given out (R3.17). */
+function pendingResult(
+  prescription: SavedPrescription,
+  workflow: ScanWorkflowRecord,
+  language: Language,
+): ExplanationResult {
+  const medicines = prescription.medicines.map((medicine) => ({ ...medicine, spokenSentence: null }));
+  return {
+    ...explanationResult({ ...prescription, language, medicines }, workflow, false),
+    status: "explaining",
+    summary: null,
+    safetyLine: null,
+  };
+}
+
+const isExplainedIn = (prescription: SavedPrescription, language: Language) =>
+  prescription.language === language &&
+  prescription.explanationSummary !== null &&
+  prescription.medicines.every((medicine) => medicine.spokenSentence !== null);
+
+/** A family link plays audio made from the old words, so it stops working. */
+async function stopShareLinks(id: string): Promise<void> {
+  const { database, storage } = getServices();
+  const paths = await database.deleteShareLinks(id);
+  await Promise.all(paths.map((path) => storage.delete(path).catch(() => {})));
+}
+
+/**
+ * Explains a read prescription from its saved medicines, never from the photo.
+ * `wanted` changes its language; left out, the language stays.
+ */
+export async function explainPrescription(
+  id: string,
+  secret: string | null,
+  wanted?: Language,
+): Promise<ExplanationResult | null> {
   const services = getServices();
   const prescription = await services.database.findPrescription(id);
   if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
@@ -48,37 +83,52 @@ export async function explainPrescription(id: string, secret: string | null): Pr
   }
 
   const workflow = await services.database.findScanWorkflow(id);
-  if (
-    prescription.explanationSummary !== null &&
-    prescription.medicines.every((medicine) => medicine.spokenSentence !== null)
-  ) return explanationResult(prescription, workflow, true);
+  const language = wanted ?? prescription.language;
+  // A named language has to wait for the lease: a request for another one may be under way.
+  if ((!wanted || !workflow) && isExplainedIn(prescription, language)) {
+    return explanationResult(prescription, workflow, true);
+  }
 
   if (!workflow) return null;
   const leaseToken = randomUUID();
   const claimed = await services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
-  if (!claimed) return explanationResult(prescription, workflow, false);
+  if (!claimed) return pendingResult(prescription, workflow, language);
 
+  let current = prescription;
+  const release = () => services.database.finishScanStep(id, leaseToken, workflow.state, current);
   try {
-    const language = prescription.language as Language;
-    const explanation = await explainMedicines(prescription.medicines, language);
+    // Read again now that nothing else can be writing it.
+    current = (await services.database.findPrescription(id)) ?? current;
+    if (isExplainedIn(current, language)) {
+      await release();
+      return explanationResult(current, workflow, true);
+    }
+    const explanation = await explainMedicines(current.medicines, language);
+    const changed = language !== current.language;
     const updated: SavedPrescription = {
-      ...prescription,
+      ...current,
+      language,
       status: "ready",
       explanationSummary: explanation.summary,
       safetyLine: SAFETY_LINE_BY_LANGUAGE[language],
-      medicines: prescription.medicines.map((medicine, index) => ({
+      medicines: current.medicines.map((medicine, index) => ({
         ...medicine,
+        clipPath: changed ? null : medicine.clipPath,
         spokenSentence: explanation.medicines[index]?.sentence ?? null,
       })),
     };
+    if (changed) await stopShareLinks(id);
     const saved = await services.database.finishScanStep(id, leaseToken, workflow.state, updated);
     if (!saved) {
       const latest = await services.database.findPrescription(id);
-      return latest ? explanationResult(latest, workflow, latest.explanationSummary !== null) : null;
+      if (!latest) return null;
+      return isExplainedIn(latest, language)
+        ? explanationResult(latest, workflow, true)
+        : pendingResult(latest, workflow, language);
     }
     return explanationResult(updated, workflow, false);
   } catch (error) {
-    await services.database.finishScanStep(id, leaseToken, workflow.state, prescription).catch(() => false);
+    await release().catch(() => false);
     throw error;
   }
 }

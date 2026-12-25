@@ -206,6 +206,16 @@ export const supabaseDatabase: DatabaseService = {
     return parse("find share link", shareLinkSchema, camelKeys(result.data));
   },
 
+  async deleteShareLinks(prescriptionId) {
+    const result = await createAdminClient()
+      .from("share_links")
+      .delete()
+      .eq("prescription_id", prescriptionId)
+      .select("audio_path");
+    check("delete share links", result);
+    return (result.data ?? []).map((row) => row.audio_path as string);
+  },
+
   async purgeExpired(now = new Date()) {
     const client = createAdminClient();
     const prescriptionCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();

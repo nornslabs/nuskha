@@ -48,7 +48,11 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
         title={shown.person ?? TEXT.appName}
         language={{
           value: sample?.language ?? flow.language,
-          onChange: flow.setLanguage,
+          onChange: (next) => {
+            // A real one gives way to Reading while explained again, so its sheet goes first.
+            if (!sample) sheet.close();
+            flow.setLanguage(next);
+          },
           open: sheet.open,
           onOpen: () => sheet.show(),
           onClose: sheet.close,

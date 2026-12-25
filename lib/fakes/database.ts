@@ -146,6 +146,13 @@ export const fakeDatabase: DatabaseService = {
     return structuredClone(state.shareLinks.get(token) ?? null);
   },
 
+  async deleteShareLinks(prescriptionId) {
+    await respond("database");
+    const links = [...state.shareLinks.values()].filter((link) => link.prescriptionId === prescriptionId);
+    links.forEach((link) => state.shareLinks.delete(link.token));
+    return links.map((link) => link.audioPath);
+  },
+
   async purgeExpired(now = new Date()) {
     await respond("database");
     const nowMs = now.getTime();

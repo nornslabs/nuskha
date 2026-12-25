@@ -8,6 +8,7 @@ import {
   getSavedPrescription,
   listPendingServerDeletes,
   listSavedPrescriptions,
+  markSavedOutdated,
   queuePendingServerDelete,
   removeSavedPrescription,
   savePrescriptionOnDevice,
@@ -15,9 +16,11 @@ import {
   type DeviceSavedPrescription,
 } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
-import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { forgetConversations } from "../_store/conversation";
+import { saveLanguage, savedLanguage, useSavedLanguage } from "../_store/language";
 import { PACES, savedSpeed } from "../_store/speed";
 import * as api from "./scan-api";
+import { forgetFamilyAudio } from "./share/use-family-share";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -49,6 +52,18 @@ function keepOnDevice({ id, secret }: api.Scan, result: api.Explanation): Device
     clips: {},
     messages: [],
   });
+}
+
+/** A saved copy, as the explanation it was saved from. */
+function fromDevice(item: DeviceSavedPrescription): api.Explanation {
+  return {
+    language: item.language,
+    summary: item.summary ?? "",
+    safetyLine: item.safetyLine,
+    medicines: item.medicines,
+    notSurePrescription: false,
+    partial: false,
+  };
 }
 
 /** Deletes the server's copy, or queues that for when the phone is back online (R7.22). */
@@ -87,7 +102,8 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   const [uploadFailed, setUploadFailed] = useState(false);
   // The chosen file. It is not sent until the patient says so.
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const language: Language = useSavedLanguage() ?? "en-IN";
+  const chosenLanguage = useSavedLanguage();
+  const language: Language = chosenLanguage ?? "en-IN";
   // What is saved on this phone, newest first.
   const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
   // A saved one is shown from the phone, without asking the server.
@@ -129,8 +145,16 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
     const asked = generation.current;
     const wanted = () => generation.current === asked;
     setError(null);
+    const language = savedLanguage();
+    const kept = getSavedPrescription(current.id);
+    if (kept && kept.language !== language) {
+      // Nothing made in the other language may be shown or played again (R3.17).
+      setSavedItems(markSavedOutdated(current.id));
+      forgetFamilyAudio(current.id);
+      forgetConversations(current.id);
+    }
     try {
-      const result = await api.fetchExplanation(current, wanted);
+      const result = await api.fetchExplanation(current, language, wanted);
       if (!result || !wanted()) return;
       setSavedItems(keepOnDevice(current, result));
       setRecording(true);
@@ -139,9 +163,29 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
       setExplanation(result);
       setRecording(false);
     } catch {
-      if (wanted()) setError(TEXT.app.retryExplanation);
+      if (!wanted()) return;
+      // The phone's own copy will do, if it is in the language asked for.
+      if (kept?.language === language) setExplanation(fromDevice(kept));
+      else setError(TEXT.app.retryExplanation);
     }
   }, []);
+
+  // A new language has the open prescription explained again, from what was read (R3.17).
+  const lastLanguage = useRef(chosenLanguage);
+  useEffect(() => {
+    const before = lastLanguage.current;
+    lastLanguage.current = chosenLanguage;
+    // Undefined while the phone is still being asked, which is not a change.
+    if (before === undefined || !chosenLanguage || chosenLanguage === before) return;
+    // Still being read: it will be explained in the new language when it gets there.
+    if (!scan || status !== "ready" || explanation?.language === chosenLanguage) return;
+    generation.current += 1;
+    startTransition(() => {
+      setExplanation(null);
+      setRecording(false);
+      void explain(scan);
+    });
+  }, [chosenLanguage, scan, status, explanation, explain]);
 
   useEffect(() => {
     if (!scan || offlineOpened) return;
@@ -250,7 +294,8 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   function openSaved(item: DeviceSavedPrescription) {
     generation.current += 1;
     setOfflineOpened(true);
-    setScan({ id: item.id, secret: item.secret });
+    const opened = { id: item.id, secret: item.secret };
+    setScan(opened);
     setUploading(false);
     setPhoto(null);
     setStatus("ready");
@@ -258,14 +303,9 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
     setRecording(false);
     setTimedOut(false);
     setError(null);
-    setExplanation({
-      language: item.language,
-      summary: item.summary ?? "",
-      safetyLine: item.safetyLine,
-      medicines: item.medicines,
-      notSurePrescription: false,
-      partial: false,
-    });
+    const outdated = item.outdated && item.language !== savedLanguage();
+    setExplanation(outdated ? null : fromDevice(item));
+    if (outdated) void explain(opened);
   }
 
   /** Who a saved prescription is for (R7.3). */
@@ -300,7 +340,9 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
     /** Picks up again after the server could not be reached or the explanation failed. */
     resume: () => {
       setError(null);
-      setRestartPolling((value) => value + 1);
+      // A saved one is not polled, so only its explanation is asked for again.
+      if (offlineOpened && scan) void explain(scan);
+      else setRestartPolling((value) => value + 1);
     },
   };
 }
