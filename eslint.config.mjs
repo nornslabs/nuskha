@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "test-results/**",
     "playwright-report/**",
+    // Local worktrees are checked from inside themselves.
+    ".claude/**",
   ]),
 ]);
 
