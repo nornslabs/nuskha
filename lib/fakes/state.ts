@@ -1,9 +1,16 @@
 import type { Message, Prescription, ShareLink } from "@/lib/records";
-import type { ServiceName } from "@/lib/services/types";
+import type { SarvamService, ServiceName } from "@/lib/services/types";
+
+export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
+export type SarvamCall = { operation: SarvamOperation; request: Record<string, unknown> };
 
 const createState = () => ({
   failures: new Map<ServiceName, Error>(),
   hanging: new Set<ServiceName>(),
+  sarvamCalls: [] as SarvamCall[],
+  sarvamFailures: new Map<SarvamOperation, Error[]>(),
+  // Rate limit key to the times its slots expire.
+  rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),
   messages: new Map<string, Message[]>(),
   shareLinks: new Map<string, ShareLink>(),
@@ -16,7 +23,10 @@ const globals = globalThis as { nuskhaFakes?: ReturnType<typeof createState> };
 export const state = (globals.nuskhaFakes ??= createState());
 
 export function resetState() {
-  Object.values(state).forEach((store) => store.clear());
+  Object.values(state).forEach((store) => {
+    if (Array.isArray(store)) store.length = 0;
+    else store.clear();
+  });
 }
 
 /** Behaves as the test asked this service to: answers, fails or hangs. */

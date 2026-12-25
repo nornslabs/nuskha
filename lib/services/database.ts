@@ -4,6 +4,7 @@ import type { Medicine, Message, SavedPrescription, ShareLink } from "@/lib/reco
 import type { DatabaseService } from "./types";
 
 const PING_TIMEOUT_MS = 5_000;
+const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,6 +47,16 @@ export const supabaseDatabase: DatabaseService = {
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
   },
+
+    async takeRateLimit({ key, limit, windowSeconds }) {
+      const { data, error, status } = await createAdminClient()
+        .rpc("take_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })
+        .abortSignal(AbortSignal.timeout(DATABASE_TIMEOUT_MS));
+      check("rate limit", { error, status });
+      // Milliseconds until a slot frees up; 0 means one was taken.
+      const waitMs = Number(data);
+      return waitMs === 0 ? { allowed: true } : { allowed: false, retryAfterMs: waitMs };
+    },
 
   async savePrescription(prescription) {
     const { medicines } = prescription;

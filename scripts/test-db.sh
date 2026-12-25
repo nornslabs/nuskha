@@ -72,12 +72,14 @@ SQL
   # Second line of defence: even if a browser role were granted a table by
   # mistake, row level security with no policies still shows and takes nothing.
   sql <<SQL
-grant all on public.prescriptions, public.medicines, public.messages, public.share_links to anon;
+grant all on public.prescriptions, public.medicines, public.messages, public.share_links,
+  public.rate_limit_slots to anon;
 set role anon;
 do \$\$
 begin
   if (select count(*) from public.prescriptions) + (select count(*) from public.medicines)
-     + (select count(*) from public.messages) + (select count(*) from public.share_links) <> 0 then
+     + (select count(*) from public.messages) + (select count(*) from public.share_links)
+     + (select count(*) from public.rate_limit_slots) <> 0 then
     raise exception 'row level security let the browser role read rows';
   end if;
   begin

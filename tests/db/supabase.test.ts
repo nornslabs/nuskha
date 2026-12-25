@@ -37,6 +37,13 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
     await expect(realServices.database.ping()).resolves.toBeUndefined();
   });
 
+  test("counts rate limit slots and refuses past the limit", async () => {
+    const limit = { key: `test:${randomUUID()}`, limit: 1, windowSeconds: 60 };
+
+    expect(await realServices.database.takeRateLimit(limit)).toEqual({ allowed: true });
+    expect(await realServices.database.takeRateLimit(limit)).toMatchObject({ allowed: false });
+  });
+
   describe.each(["anon", "authenticated"] as const)("a browser key (%s) is refused", (role) => {
     const browser = () =>
       createClient(URL_BASE, keyFor(role), { auth: { persistSession: false } });
@@ -56,6 +63,7 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
       ["medicines", "prescription_id"],
       ["messages", "prescription_id"],
       ["share_links", "prescription_id"],
+      ["rate_limit_slots", "key"],
     ])("to read, add, change or delete %s", async (table, key) => {
       const results = await Promise.all([
         browser().from(table).select("*"),
@@ -74,6 +82,7 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
       const results = await Promise.all([
         browser().rpc("ping"),
         browser().rpc("save_prescription", { p_prescription: {}, p_medicines: [] }),
+        browser().rpc("take_rate_limit", { p_key: "k", p_limit: 1, p_window_seconds: 1 }),
       ]);
 
       for (const { error } of results) expect(error?.code).toBe("42501");

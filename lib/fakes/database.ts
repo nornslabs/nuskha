@@ -22,6 +22,15 @@ function requirePrescription(id: string): Prescription {
 export const fakeDatabase: DatabaseService = {
   ping: () => respond("database"),
 
+  async takeRateLimit({ key, limit, windowSeconds }) {
+    await respond("database");
+    const now = Date.now();
+    const held = (state.rateLimits.get(key) ?? []).filter((expiresAt) => expiresAt > now);
+    const allowed = held.length < limit;
+    state.rateLimits.set(key, allowed ? [...held, now + windowSeconds * 1_000] : held);
+    return allowed ? { allowed } : { allowed, retryAfterMs: Math.min(...held) - now };
+  },
+
   async savePrescription(record) {
     await respond("database");
     // As in the real one, messages are saved only through addMessage.
