@@ -1,8 +1,99 @@
+import { z } from "zod";
+import { askCopy } from "@/lib/answer/copy";
+import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answer/workflow";
+import { errorCode } from "@/lib/errors";
+import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
+import type { UploadFile } from "@/lib/services/types";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
-// TODO: Parse and validate the question, call the answer workflow, and return JSON.
+const textRequestSchema = z.strictObject({
+  id: z.string().min(1).max(128),
+  question: z.string().trim().min(1).max(1_000),
+});
+
+function statusFor(error: unknown): number {
+  if (error instanceof AskWorkflowError) {
+    if (error.code === "not_ready") return 409;
+    if (error.code === "audio_too_large") return 413;
+    return 400;
+  }
+  if (error instanceof SarvamBusyError) return 429;
+  if (error instanceof SarvamError) return error.status === 429 ? 429 : 503;
+  return 503;
+}
+
+function errorResponse(error: unknown): Response {
+  const status = statusFor(error);
+  const code = error instanceof AskWorkflowError ? error.code : "unavailable";
+  if (status === 503) console.error(`ask: unavailable (${errorCode(error)})`);
+  return Response.json({ error: code }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+async function transcribe(request: Request): Promise<Response> {
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json({ error: "invalid_audio" }, { status: 400 });
+  }
+  const id = z.string().min(1).max(128).safeParse(form.get("id"));
+  const candidate = form.get("audio");
+  if (!id.success || !candidate || typeof candidate === "string" || typeof candidate.arrayBuffer !== "function") {
+    return Response.json({ error: "invalid_audio" }, { status: 400 });
+  }
+
+  if (candidate.size > 10 * 1024 * 1024) {
+    return Response.json({ error: "audio_too_large" }, { status: 413 });
+  }
+  if (!candidate.type.startsWith("audio/")) {
+    return Response.json({ error: "invalid_audio" }, { status: 400 });
+  }
+
+  try {
+    const file: UploadFile = {
+      data: new Uint8Array(await candidate.arrayBuffer()),
+      filename: "question-audio",
+      contentType: candidate.type || "application/octet-stream",
+    };
+    const result = await transcribeQuestion(id.data, request.headers.get("x-prescription-secret"), file);
+    if (!result) return Response.json({ error: "not_found" }, { status: 404 });
+    if (!result.transcript) {
+      return Response.json(
+        { error: "not_heard", message: askCopy(result.language).notHeard },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    // The recording is discarded after this response; the patient may correct the transcript before sending it.
+    return Response.json({ transcript: result.transcript }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const refusal = await refuseVisitor(request, "ask");
   if (refusal) return refusal;
-  return Response.json({ todo: true }, { status: 501 });
+  if (request.headers.get("content-type")?.includes("multipart/form-data")) return transcribe(request);
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_question" }, { status: 400 });
+  }
+  const parsed = textRequestSchema.safeParse(body);
+  if (!parsed.success) return Response.json({ error: "invalid_question" }, { status: 400 });
+
+  try {
+    const result = await answerQuestion(
+      parsed.data.id,
+      request.headers.get("x-prescription-secret"),
+      parsed.data.question,
+    );
+    return result
+      ? Response.json(result, { headers: { "Cache-Control": "no-store" } })
+      : Response.json({ error: "not_found" }, { status: 404 });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
