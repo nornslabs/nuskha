@@ -135,7 +135,7 @@ export function SendToFamilyPanel({
         {PERSON_PRESETS.map((preset) => (
           <Button
             key={preset}
-            variant={person === preset ? "primary" : "white"}
+            variant={person === preset ? "black" : "white"}
             onClick={() => selectPreset(preset)}
           >
             {preset}
