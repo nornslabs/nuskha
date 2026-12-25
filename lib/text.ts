@@ -39,6 +39,16 @@ export const TEXT = {
     timesPerDay: (count: number) => (count === 1 ? "Once a day" : `${count} times a day`),
     whenNeeded: "Only when needed",
   },
+  conversation: {
+    // Read out before a message, so the speaker is not shown by place and colour alone.
+    you: "You",
+    play: "Play",
+    stop: "Stop",
+    add: "Add",
+    speak: "Speak",
+    send: "Send",
+    placeholder: "Ask about your prescription",
+  },
   health: {
     title: "Service health",
     checking: "Checking services",
