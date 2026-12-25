@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // R1.2: temporary, because the landing page will take over "/".
+  async redirects() {
+    return [{ source: "/", destination: "/app", permanent: false }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
