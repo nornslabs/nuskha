@@ -1,7 +1,7 @@
 # 3. App screens with sample data
 
-**Issue:** [#4](https://github.com/nornslabs/nuskha/issues/4)  
-**Needs:** phases 2  
+**Issue:** [#4](https://github.com/nornslabs/nuskha/issues/4)\
+**Needs:** phases 2\
 **See:** `docs/design/phone`
 
 ## Problem Statement

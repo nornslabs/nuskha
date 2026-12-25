@@ -1,7 +1,7 @@
 # 7. Save, share and delete
 
-**Issue:** [#8](https://github.com/nornslabs/nuskha/issues/8)  
-**Needs:** phases 5  
+**Issue:** [#8](https://github.com/nornslabs/nuskha/issues/8)\
+**Needs:** phases 5\
 **See:** `docs/design/phone/10-send-to-family.jpg`, `11-saved-prescriptions.jpg`, `13-privacy.jpg`
 
 ## Problem Statement

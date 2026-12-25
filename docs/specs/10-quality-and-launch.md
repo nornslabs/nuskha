@@ -1,6 +1,6 @@
 # 10. Quality and launch
 
-**Issue:** [#11](https://github.com/nornslabs/nuskha/issues/11)  
+**Issue:** [#11](https://github.com/nornslabs/nuskha/issues/11)\
 **Needs:** phases 3, 4, 5, 6, 7
 
 ## Problem Statement

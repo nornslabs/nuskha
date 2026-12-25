@@ -1,7 +1,7 @@
 # 5. Explain and speak
 
-**Issue:** [#6](https://github.com/nornslabs/nuskha/issues/6)  
-**Needs:** phases 4  
+**Issue:** [#6](https://github.com/nornslabs/nuskha/issues/6)\
+**Needs:** phases 4\
 **See:** `docs/design/phone/06-medicines.jpg`, `07-medicine-detail.jpg`
 
 ## Problem Statement

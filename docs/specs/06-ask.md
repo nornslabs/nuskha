@@ -1,7 +1,7 @@
 # 6. Ask
 
-**Issue:** [#7](https://github.com/nornslabs/nuskha/issues/7)  
-**Needs:** phases 5  
+**Issue:** [#7](https://github.com/nornslabs/nuskha/issues/7)\
+**Needs:** phases 5\
 **See:** `docs/design/phone/08-voice.jpg`, `09-answers.jpg`, `14-mic-off.jpg`
 
 ## Problem Statement

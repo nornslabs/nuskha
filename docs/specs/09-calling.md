@@ -1,6 +1,6 @@
 # 9. Calling (stretch)
 
-**Issue:** [#10](https://github.com/nornslabs/nuskha/issues/10)  
+**Issue:** [#10](https://github.com/nornslabs/nuskha/issues/10)\
 **Needs:** phases 5, 7
 
 ## Problem Statement

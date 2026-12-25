@@ -1,6 +1,6 @@
 # 11. Landing page
 
-**Issue:** [#12](https://github.com/nornslabs/nuskha/issues/12)  
+**Issue:** [#12](https://github.com/nornslabs/nuskha/issues/12)\
 **Needs:** phases 2, 10
 
 ## Problem Statement

@@ -1,7 +1,7 @@
 # 8. All screens and install
 
-**Issue:** [#9](https://github.com/nornslabs/nuskha/issues/9)  
-**Needs:** phases 3, 7  
+**Issue:** [#9](https://github.com/nornslabs/nuskha/issues/9)\
+**Needs:** phases 3, 7\
 **See:** `docs/design/tablet`, `docs/design/large-screen`
 
 ## Problem Statement

@@ -1,7 +1,7 @@
 # 2. Design system (Coral haze)
 
-**Issue:** [#3](https://github.com/nornslabs/nuskha/issues/3)  
-**Needs:** phases 1  
+**Issue:** [#3](https://github.com/nornslabs/nuskha/issues/3)\
+**Needs:** phases 1\
 **See:** `docs/design/phone/02-home.jpg`, `06-medicines.jpg`, `08-voice.jpg`
 
 ## Problem Statement

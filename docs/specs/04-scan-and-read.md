@@ -1,7 +1,7 @@
 # 4. Scan and read
 
-**Issue:** [#5](https://github.com/nornslabs/nuskha/issues/5)  
-**Needs:** phases 1  
+**Issue:** [#5](https://github.com/nornslabs/nuskha/issues/5)\
+**Needs:** phases 1\
 **See:** `docs/design/phone/03`, `04`, `05`, `06`
 
 ## Problem Statement
