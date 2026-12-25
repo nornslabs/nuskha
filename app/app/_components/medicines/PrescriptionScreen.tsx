@@ -60,13 +60,19 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
         onNewPrescription={startOver}
         onMenu={() => navigate("saved")}
       />
-      <Body shown={shown} chat={chat} startOver={startOver} />
-      {/* Under a long list it stays at the bottom of the screen. */}
+      {/* The chat column, at most 680 wide (R8.5). A phone has no box of its own for it. */}
+      <div className="contents tablet:mx-auto tablet:flex tablet:w-full tablet:max-w-[680px] tablet:flex-1 tablet:flex-col">
+        <Body shown={shown} chat={chat} startOver={startOver} />
+      </div>
+      {/* Under a long list it stays at the bottom of the screen. Its band is full width. */}
       <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-        <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
-          {shown.safetyLine || TEXT.safetyLine}
-        </p>
-        <Composer chat={asking} />
+        {/* The column's 680, less the footer's padding. */}
+        <div className="mx-auto max-w-[656px]">
+          <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
+            {shown.safetyLine || TEXT.safetyLine}
+          </p>
+          <Composer chat={asking} />
+        </div>
       </footer>
     </>
   );

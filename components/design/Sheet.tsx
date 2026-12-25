@@ -43,7 +43,7 @@ export function Sheet({ open, onClose, title, subtitle, children }: SheetProps) 
       className={styles.sheet}
     >
       {open && (
-        <div className="flex flex-col gap-4 p-5">
+        <div className="flex flex-col gap-4 p-5 tablet:p-6">
           <div className={classNames("flex justify-between gap-3", subtitle ? "items-start" : "items-center")}>
             <div className="min-w-0 wrap-anywhere">
               <h2 id={titleId} className={subtitle ? "text-screen" : "text-section"}>
