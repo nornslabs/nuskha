@@ -72,8 +72,9 @@ test("saves explained prescription on device, opens offline, and deletes after c
   await (await chooser).setFiles(PICTURE);
 
   await expect(page.getByRole("heading", { name: "Send to family" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Download audio" })).toBeVisible();
   await expect(page.getByText("Only the audio is sent.")).toBeVisible();
+  await page.getByRole("button", { name: "Send on WhatsApp" }).click();
+  await expect(page.getByRole("link", { name: "Download audio" })).toBeVisible();
 
   // Return to home and verify saved prescription appears in device list
   await page.getByRole("button", { name: "New prescription" }).click();

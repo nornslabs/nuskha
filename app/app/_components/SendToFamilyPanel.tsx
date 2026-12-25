@@ -41,7 +41,12 @@ function loadPrebuiltFamilyAudio(id: string, secret: string, person: string): Pr
       headers: { "x-prescription-secret": secret },
     });
     if (!response.ok) return null;
-    const data = (await response.json()) as { mode: "combined" | "separate"; filename: string; clips?: SeparateClip[] };
+    const data = (await response.json()) as {
+      mode: "combined" | "separate";
+      filename: string;
+      contentType?: string;
+      clips?: SeparateClip[];
+    };
     let file: File | null = null;
     if (data.mode === "combined") {
       const audioRes = await fetch(`/api/scan/${id}/share?${params.toString()}&download=1`, {
@@ -49,7 +54,8 @@ function loadPrebuiltFamilyAudio(id: string, secret: string, person: string): Pr
       });
       if (audioRes.ok) {
         const blob = await audioRes.blob();
-        file = new File([blob], data.filename || "nuskha-prescription.m4a", { type: "audio/mp4" });
+        const type = data.contentType || audioRes.headers.get("Content-Type") || "audio/mp4";
+        file = new File([blob], data.filename || "nuskha-prescription.m4a", { type });
       }
     }
     return { mode: data.mode, clips: data.clips ?? [], file };
@@ -78,7 +84,7 @@ export function SendToFamilyPanel({
   const [preparing, setPreparing] = useState(false);
   const [readyMode, setReadyMode] = useState<"combined" | "separate" | null>(null);
   const [separateClips, setSeparateClips] = useState<SeparateClip[]>([]);
-  const [shareResult, setShareResult] = useState<ShareResponse | null>(null);
+  const [downloadFilename, setDownloadFilename] = useState("nuskha-prescription.m4a");
   const [error, setError] = useState<string | null>(null);
   const readyFileRef = useRef<File | null>(null);
 
@@ -86,17 +92,14 @@ export function SendToFamilyPanel({
 
   useEffect(() => {
     let active = true;
-    setPreparing(true);
     setError(null);
     readyFileRef.current = null;
     void loadPrebuiltFamilyAudio(id, secret, effectivePerson).then((result) => {
-      if (!active) return;
-      if (result) {
-        setReadyMode(result.mode);
-        setSeparateClips(result.clips);
-        readyFileRef.current = result.file;
-      }
-      setPreparing(false);
+      if (!active || !result) return;
+      setReadyMode(result.mode);
+      setSeparateClips(result.clips);
+      readyFileRef.current = result.file;
+      if (result.file) setDownloadFilename(result.file.name);
     });
     return () => {
       active = false;
@@ -107,18 +110,14 @@ export function SendToFamilyPanel({
     setPerson(next);
     const label = next === "Other" ? customPerson.trim() || "Other" : next;
     setSavedPerson(id, label);
-    setShareResult(null);
+    readyFileRef.current = null;
+    setReadyMode(null);
   }
 
   async function handleShare() {
     setError(null);
-    const file = readyFileRef.current;
-    if (
-      file &&
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }))
-    ) {
+    let file = readyFileRef.current;
+    if (file && typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
           files: [file],
@@ -132,32 +131,33 @@ export function SendToFamilyPanel({
 
     setPreparing(true);
     try {
-      const response = await fetch(`/api/scan/${id}/share`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-prescription-secret": secret,
-        },
-        body: JSON.stringify({ person: effectivePerson }),
-      });
-      if (!response.ok) throw new Error("share_failed");
-      const created = (await response.json()) as ShareResponse;
-      setShareResult(created);
-      setReadyMode(created.mode);
-      if (created.clips) setSeparateClips(created.clips);
+      if (!file) {
+        const prebuilt = await loadPrebuiltFamilyAudio(id, secret, effectivePerson);
+        if (prebuilt) {
+          setReadyMode(prebuilt.mode);
+          setSeparateClips(prebuilt.clips);
+          file = prebuilt.file;
+          readyFileRef.current = file;
+          if (file) setDownloadFilename(file.name);
+        }
+      }
 
-      const fullUrl = `${window.location.origin}${created.url}`;
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      if (file && typeof navigator !== "undefined" && typeof navigator.share === "function") {
         try {
           await navigator.share({
+            files: [file],
             title: "Nuskha prescription audio",
-            text: "Listen to the prescription explanation",
-            url: fullUrl,
           });
           return;
-        } catch {
-          // User cancelled or share sheet rejected; fall back to inline link/download options.
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") return;
         }
+      }
+
+      if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+        setError("Direct sharing requires HTTPS (or localhost). You can download the audio below.");
+      } else {
+        setError("Your browser could not share the audio file directly. You can download it below.");
       }
     } catch {
       setError("Could not prepare family audio right now. Please try again.");
@@ -172,13 +172,6 @@ export function SendToFamilyPanel({
     : canUseShareSheet
       ? "Send"
       : "Send on WhatsApp";
-
-  const fullShareUrl = shareResult && typeof window !== "undefined"
-    ? `${window.location.origin}${shareResult.url}`
-    : "";
-  const whatsappUrl = fullShareUrl
-    ? `https://wa.me/?text=${encodeURIComponent(`Listen to the prescription explanation: ${fullShareUrl}`)}`
-    : "";
 
   return (
     <section aria-label="Send to family" className="mt-4 flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4">
@@ -203,7 +196,8 @@ export function SendToFamilyPanel({
           onChange={(event) => {
             setCustomPerson(event.target.value);
             setSavedPerson(id, event.target.value.trim() || "Other");
-            setShareResult(null);
+            readyFileRef.current = null;
+            setReadyMode(null);
           }}
           className="rounded-xl border border-hairline bg-page px-3 py-2 text-body"
         />
@@ -215,30 +209,13 @@ export function SendToFamilyPanel({
         {readyMode === "combined" && (
           <a
             href={`/api/scan/${id}/share?person=${encodeURIComponent(effectivePerson)}&download=1`}
-            download="nuskha-prescription.m4a"
+            download={downloadFilename}
             className="inline-flex items-center rounded-xl border border-hairline bg-page px-4 py-2 text-label font-medium"
           >
             Download audio
           </a>
         )}
       </div>
-      {shareResult && (
-        <div className="rounded-xl bg-page p-3 text-label">
-          <p>
-            Link ready (expires in 48 hours):{" "}
-            <a href={shareResult.url} target="_blank" rel="noreferrer" className="underline">
-              {fullShareUrl}
-            </a>
-          </p>
-          {whatsappUrl && (
-            <p className="mt-2">
-              <a href={whatsappUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
-                Open WhatsApp message
-              </a>
-            </p>
-          )}
-        </div>
-      )}
       {readyMode === "separate" && separateClips.length > 0 && (
         <div className="flex flex-col gap-2 rounded-xl bg-page p-3 text-label">
           <p>Combined audio is unavailable; play or share separate clips:</p>
