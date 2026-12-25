@@ -239,6 +239,7 @@ pnpm start        # serve the build
 pnpm lint
 pnpm typecheck
 pnpm test         # Vitest, on fakes
+pnpm test:coverage   # the same, with a coverage report
 pnpm test:db      # the migrations on a throwaway Postgres (needs Docker)
 pnpm exec playwright install chromium   # once, before the browser tests
 pnpm test:e2e     # Playwright, on fakes; builds and starts the app on port 3100
