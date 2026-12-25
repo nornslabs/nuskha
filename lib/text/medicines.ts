@@ -66,4 +66,14 @@ export const medicines = {
     placed: "Call placed. Answer your phone.",
     failed: "Could not place call just now.",
   },
+  stripCheck: {
+    button: "Check medicine strip",
+    checking: "Checking strip…",
+    question: "Check this medicine strip",
+    photoAlt: "Uploaded medicine strip",
+    failed: "Could not check this strip just now.",
+    matched: (name: string) => `Matched: ${name}`,
+    notOnPrescription: (name: string) => `Not on prescription: ${name}`,
+    unclear: "Could not read strip clearly",
+  },
 } as const;

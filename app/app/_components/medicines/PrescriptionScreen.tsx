@@ -47,6 +47,7 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         open={tools.open}
         onClose={tools.close}
         scan={shown.scan}
+        conversationKey={shown.conversation}
         medicines={shown.medicines}
         person={shown.person}
         safetyLine={shown.safetyLine || TEXT.safetyLine}
