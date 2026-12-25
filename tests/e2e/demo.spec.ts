@@ -36,6 +36,9 @@ test("the good prescription opens from Home, marked Demo", async ({ page }) => {
   await expect(playAll(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send to family" })).toHaveCount(0);
   await expect(messageBox(page)).toHaveCount(0);
+  // Its dose times are shown, but a made-up medicine goes in nobody's calendar.
+  await expect(page.getByRole("region", { name: "Dose timeline" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Google Calendar/ })).toHaveCount(0);
   onlyDemoRequests(asked);
 
   await page.goBack();

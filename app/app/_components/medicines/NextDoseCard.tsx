@@ -6,7 +6,14 @@ import type { Medicine } from "@/lib/records";
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import type { Scan } from "../scan-api";
 
-export function NextDoseCard({ medicines, scan }: { medicines: readonly Medicine[]; scan?: Scan | null }) {
+type NextDoseCardProps = {
+  medicines: readonly Medicine[];
+  scan?: Scan | null;
+  /** A ready-made result: its medicines go in nobody's calendar. */
+  demo?: boolean;
+};
+
+export function NextDoseCard({ medicines, scan, demo = false }: NextDoseCardProps) {
   const timeline = buildDoseTimeline(medicines);
   const [calendarState, setCalendarState] = useState<{ oauthConfigured: boolean; connected: boolean }>({
     oauthConfigured: false,
@@ -75,15 +82,17 @@ export function NextDoseCard({ medicines, scan }: { medicines: readonly Medicine
           {timeline.slots.map((slot) => (
             <li key={slot.time24} className="text-label flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1">
               <span>{slot.timeLabel}: {slot.items.map((item) => item.medicineName).join(", ")}</span>
-              <a
-                href={buildGoogleCalendarTemplateUrl(slot)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-                title={`Add ${slot.timeLabel} dose to Google Calendar`}
-              >
-                Add to Google Calendar
-              </a>
+              {!demo && (
+                <a
+                  href={buildGoogleCalendarTemplateUrl(slot)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                  title={`Add ${slot.timeLabel} dose to Google Calendar`}
+                >
+                  Add to Google Calendar
+                </a>
+              )}
             </li>
           ))}
         </ul>

@@ -99,7 +99,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
-          <NextDoseCard medicines={shown.medicines} scan={shown.scan} />
+          <NextDoseCard medicines={shown.medicines} scan={shown.scan} demo={shown.demo} />
           <MedicineList
             medicines={shown.medicines}
             lang={lang}
