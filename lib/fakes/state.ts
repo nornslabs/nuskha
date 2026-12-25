@@ -1,0 +1,27 @@
+import type { Message, Prescription, ShareLink } from "@/lib/records";
+import type { ServiceName } from "@/lib/services/types";
+
+const createState = () => ({
+  failures: new Map<ServiceName, Error>(),
+  hanging: new Set<ServiceName>(),
+  prescriptions: new Map<string, Prescription>(),
+  messages: new Map<string, Message[]>(),
+  shareLinks: new Map<string, ShareLink>(),
+  files: new Map<string, { data: Uint8Array<ArrayBuffer>; contentType: string }>(),
+});
+
+// Held on globalThis because a production Next server may load this module once
+// per route bundle, and every route has to see the same fake.
+const globals = globalThis as { nuskhaFakes?: ReturnType<typeof createState> };
+export const state = (globals.nuskhaFakes ??= createState());
+
+export function resetState() {
+  Object.values(state).forEach((store) => store.clear());
+}
+
+/** Behaves as the test asked this service to: answers, fails or hangs. */
+export async function respond(name: ServiceName): Promise<void> {
+  if (state.hanging.has(name)) await new Promise<never>(() => {});
+  const failure = state.failures.get(name);
+  if (failure) throw failure;
+}

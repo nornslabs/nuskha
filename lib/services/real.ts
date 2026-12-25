@@ -1,11 +1,9 @@
 import "server-only";
-import { BlobNotFoundError, head } from "@vercel/blob";
-import { createAdminClient } from "@/lib/db";
 import { createSarvamClient } from "@/lib/sarvam/client";
+import { supabaseDatabase } from "./database";
+import { blobStorage } from "./storage";
 import type { Services } from "./types";
 
-// Never written: asking for it costs one cheap read and proves the token works.
-const PING_PATH = "health/ping";
 const PING_TIMEOUT_MS = 5_000;
 
 export const realServices: Services = {
@@ -17,21 +15,6 @@ export const realServices: Services = {
       });
     },
   },
-  database: {
-    async ping() {
-      const { error, status } = await createAdminClient()
-        .rpc("ping")
-        .abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS));
-      if (error) throw Object.assign(new Error("database ping failed"), { code: error.code || status });
-    },
-  },
-  storage: {
-    async ping() {
-      try {
-        await head(PING_PATH, { abortSignal: AbortSignal.timeout(PING_TIMEOUT_MS) });
-      } catch (error) {
-        if (!(error instanceof BlobNotFoundError)) throw error;
-      }
-    },
-  },
+  database: supabaseDatabase,
+  storage: blobStorage,
 };
