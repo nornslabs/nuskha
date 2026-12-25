@@ -229,7 +229,7 @@ All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `
 - `/app` (`/` redirects there): the empty app shell.
 - `/health` and `GET /api/health`: whether Sarvam, the database and file storage are reachable. The database check needs the migrations.
 
-Each visitor is limited to 10 scans a minute, 10 questions a minute, 60 file downloads a minute and 10 health checks an hour (`lib/visitor-limit.ts`), counted in the database. A visitor is an IPv4 address or an IPv6 /64, stored only as an HMAC keyed by the service-role key. If the limit cannot be checked, scans, questions and file downloads are refused; the health check still runs.
+Each visitor is limited to 10 scans a minute, 10 questions a minute, 60 file downloads a minute and 30 health checks an hour (`lib/visitor-limit.ts`), counted in the database. A visitor is an IPv4 address or an IPv6 /64, stored only as an HMAC keyed by the service-role key. If the limit cannot be checked, scans, questions and file downloads are refused; the health check still runs, limited by each server instance on its own.
 
 ### Commands
 
