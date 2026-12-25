@@ -20,6 +20,9 @@ const ENTRIES = [
   { entry: "Medicines: not sure", shows: "We are not fully sure this is a prescription. Please check the result." },
   { entry: "Settings", shows: "Speaking speed" },
   { entry: "Privacy and safety", shows: "What happens to your prescription" },
+  { entry: "Saved prescriptions", shows: "Your prescriptions" },
+  { entry: "Saved prescriptions: none", shows: "No saved prescriptions yet" },
+  { entry: "Saved prescriptions: confirm delete", shows: "Delete this prescription?" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {

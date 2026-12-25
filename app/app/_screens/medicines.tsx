@@ -8,7 +8,7 @@ import { Composer } from "../_components/medicines/Composer";
 import { MedicinesView } from "../_components/medicines/MedicinesView";
 import { fromSample, type Shown } from "../_components/medicines/shown";
 import { useConversation } from "../_components/medicines/use-conversation";
-import { goToStart, useSheet } from "../_nav/navigation";
+import { goToStart, navigate, useSheet } from "../_nav/navigation";
 import Home from "./home";
 import Reading from "./reading";
 
@@ -39,6 +39,7 @@ function Screen({ shown }: { shown: Shown }) {
           onClose: sheet.close,
         }}
         onNewPrescription={startOver}
+        onMenu={() => navigate("saved")}
       />
       <MedicinesView shown={shown} chat={chat} variant={entry.data.variant} onRetake={startOver} onSend={notYet} />
       {/* Under a long list it stays at the bottom of the screen. */}

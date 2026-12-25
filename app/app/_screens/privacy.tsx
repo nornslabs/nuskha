@@ -6,6 +6,7 @@ import { Icon } from "@/components/design/Icon";
 import { CROSS, LOCK, SEND_PLANE, TICK } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
+import { useDeleteEverything } from "../_components/use-delete-everything";
 
 const words = TEXT.privacy;
 
@@ -17,6 +18,8 @@ const PROMISES = [
 ];
 
 export default function Privacy() {
+  const deleteEverything = useDeleteEverything();
+
   return (
     <>
       <Haze size="strip" />
@@ -36,9 +39,9 @@ export default function Privacy() {
         </ul>
         <div className="flex-1" />
         <p className="rounded-3xl border border-hairline bg-card p-4 text-body">{TEXT.safetyLine}</p>
-        {/* Deleting comes with #51. */}
-        <Button variant="tint">{words.deleteAll}</Button>
+        <Button variant="tint" onClick={deleteEverything.ask}>{words.deleteAll}</Button>
       </main>
+      {deleteEverything.confirm}
     </>
   );
 }

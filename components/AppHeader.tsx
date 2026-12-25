@@ -11,15 +11,17 @@ type AppHeaderProps = {
   /** The explanation language. Left out once a prescription is being read, as it can no longer change. */
   language?: LanguageControlProps;
   onNewPrescription: () => void;
+  /** Opens the saved prescriptions. */
+  onMenu?: () => void;
 };
 
 /** Menu, the screen's title, the language and a new prescription. Sits on the haze, so ink only. */
-export function AppHeader({ title, language, onNewPrescription }: AppHeaderProps) {
+export function AppHeader({ title, language, onNewPrescription, onMenu }: AppHeaderProps) {
   const words = TEXT.header;
 
   return (
     <header className="flex items-center px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
-      <IconButton variant="text" label={words.menu}>
+      <IconButton variant="text" label={words.menu} onClick={onMenu}>
         <Icon d={MENU} />
       </IconButton>
       <span className="min-w-0 flex-1 truncate text-medicine">{title}</span>

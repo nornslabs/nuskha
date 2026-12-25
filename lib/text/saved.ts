@@ -1,1 +1,23 @@
-export const saved = {} as const;
+// Saved prescriptions (#51).
+export const saved = {
+  title: "Your prescriptions",
+  today: "Today",
+  earlier: "Earlier",
+  yesterday: "Yesterday",
+  unnamed: "Prescription",
+  toConfirm: (count: number) => `${count} to confirm`,
+  none: "No saved prescriptions yet",
+  noneHint: "Prescriptions you add are kept here.",
+  settings: "Settings",
+  privacy: "Privacy",
+  // Deleting, which is always asked about first (R3.9).
+  delete: "Delete",
+  deleteOne: (name: string, when: string) => `Delete ${name}, ${when}`,
+  deleteOneTitle: "Delete this prescription?",
+  deleteOneHint: (name: string, summary: string) => `${name}, ${summary}. This cannot be undone.`,
+  keepOne: "Keep it",
+  deleteAllTitle: "Delete all your prescriptions?",
+  deleteAllHint:
+    "Every saved prescription, and the one you have open, is removed from this phone. This cannot be undone.",
+  keepAll: "Keep them",
+} as const;

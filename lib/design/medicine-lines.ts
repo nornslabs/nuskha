@@ -60,6 +60,18 @@ export function medicineLines(medicine: Medicine) {
   };
 }
 
+/**
+ * How many of a medicine's details the patient is asked to check. What is simply
+ * not on the paper is not one of them: there is nothing to confirm.
+ */
+export function detailsToConfirm(medicine: Medicine): number {
+  const lines = medicineLines(medicine);
+  return (Object.keys(lines) as (keyof typeof lines)[]).filter((key) => {
+    const found = lines[key];
+    return found?.warning && found.text !== WORDS.notWritten(WORDS.fields[key]);
+  }).length;
+}
+
 /** The word for one dose. Only a form clearly read from the paper is named. */
 export function doseUnit({ form }: Medicine): DoseUnit {
   const written = form.state === "ok" ? form.value?.toLowerCase().replace(/\.$/, "") : undefined;
