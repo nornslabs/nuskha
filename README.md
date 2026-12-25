@@ -258,6 +258,8 @@ pnpm test         # server API tests (Vitest)
 pnpm test:db      # database tests on a local Postgres (needs Docker)
 pnpm test:e2e     # browser tests (Playwright); builds and starts the app
 pnpm tsx eval/run-eval.ts   # the accuracy tables
+pnpm trials       # the Sarvam checks in docs/trials.md (spends credits)
+pnpm trials:join  # the audio-join check on Vercel (no Sarvam calls)
 ```
 
 **6. Deploy**

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/join.js": {
+      "includeFiles": "{node_modules/ffmpeg-static/ffmpeg,clips/*}",
+      "maxDuration": 60
+    }
+  }
+}
