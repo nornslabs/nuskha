@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { checkHealth } from "@/lib/health";
 import { getServices } from "@/lib/services";
 import type { ServiceName } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
+import { refuseHealthCheck } from "@/lib/visitor-limit";
 
 export const metadata: Metadata = { title: TEXT.health.title };
 
 async function ServiceList() {
   // Without this the check would run once at build time and be cached.
   await connection();
+  // The page runs the same check as /api/health, so it shares that limit.
+  if (await refuseHealthCheck(await headers())) {
+    return <p className="mt-6">{TEXT.errors.tooManyRequests}</p>;
+  }
   const report = await checkHealth(getServices());
 
   return (

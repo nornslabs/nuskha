@@ -5,6 +5,11 @@ export const TEXT = {
   // S6: fixed wording from the product rules.
   safetyLine:
     "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
+  // R1.13: marks every ready-made result.
+  demoLabel: "Demo",
+  errors: {
+    tooManyRequests: "You have made too many requests. Please wait a little and try again.",
+  },
   health: {
     title: "Service health",
     checking: "Checking services",

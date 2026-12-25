@@ -237,11 +237,13 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side database access |
 | `BLOB_READ_WRITE_TOKEN` | audio clips and the share file |
 | `NEXT_PUBLIC_APP_URL` | building share links |
-| `DEMO_MODE` | `1` serves pre-computed fixtures instead of calling Sarvam |
+| `DEMO_MODE` | `1` lets `POST /api/scan` with `{"sample": true}` return the ready-made sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
 
 Only `NEXT_PUBLIC_APP_URL` is public. Everything else stays on the server.
 
 To run without any accounts, set `NUSKHA_FAKES=1`: Sarvam, the database and file storage are replaced by in-memory fakes. It is refused on the production deployment.
+
+Each visitor is limited to 10 scans a minute, 10 questions a minute and 10 health checks an hour (`lib/visitor-limit.ts`), counted in the database.
 
 `/health` shows whether the three services are reachable. The app also needs the migrations from step 2 (the health check's ping, the shared rate limiter and the tables).
 
