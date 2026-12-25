@@ -9,6 +9,7 @@ import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
+import { useBlockFileDrops } from "./use-file-drop";
 import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
 import { PrescriptionPanel } from "./medicines/PrescriptionPanel";
@@ -41,6 +42,7 @@ export function App({ start }: { start: ScreenId }) {
   const wide = useMinWidth("tablet");
   const large = useMinWidth("large");
   useApplyTextSize();
+  useBlockFileDrops();
   useOfflineScreen();
   useServiceWorker();
   useRemoveDuePhotos();

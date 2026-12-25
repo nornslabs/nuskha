@@ -12,4 +12,5 @@ export const home = {
   sentence: "Add a photo. Read it, hear it and ask about it in your own language.",
   takePhoto: "Take photo",
   upload: "Upload",
+  drop: "or drop a photo or PDF here",
 } as const;
