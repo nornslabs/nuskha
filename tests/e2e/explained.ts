@@ -81,6 +81,8 @@ export async function openExplanation(page: Page, { clipMs = 0 as number | null,
 
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
+  // The reading ends by having the summary recorded. Tests look at what Play asks for.
+  speechRequests.length = 0;
   return speechRequests;
 }
 

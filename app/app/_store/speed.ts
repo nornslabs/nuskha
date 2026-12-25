@@ -13,7 +13,12 @@ const store = persisted("nuskha.speech.pace", SPEEDS.map((speed) => String(PACES
 
 export const saveSpeed = (speed: Speed) => store.save(String(PACES[speed]));
 
+const speedOf = (stored: string | null | undefined): Speed =>
+  SPEEDS.find((speed) => String(PACES[speed]) === stored) ?? "normal";
+
+/** The speed now, for work outside rendering. */
+export const savedSpeed = () => speedOf(store.read());
+
 export function useSpeed(): Speed {
-  const stored = store.useStored();
-  return SPEEDS.find((speed) => String(PACES[speed]) === stored) ?? "normal";
+  return speedOf(store.useStored());
 }
