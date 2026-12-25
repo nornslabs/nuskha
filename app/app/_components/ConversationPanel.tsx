@@ -243,13 +243,10 @@ export function ConversationPanel({
   }, []);
 
   return (
-    <section
-      aria-label="Prescription questions"
-      className="sticky bottom-12 z-10 mt-5 flex max-h-[55dvh] flex-col gap-3 overflow-y-auto rounded-2xl border border-hairline bg-card/95 p-4 shadow-sm backdrop-blur-sm"
-    >
-      <h2 className="text-medicine">Ask about this prescription</h2>
+    <section aria-label="Prescription questions" className="mt-5 flex flex-col gap-3">
+      <h2 className="sr-only">Ask about this prescription</h2>
       {messages.length > 0 && (
-        <div className="flex flex-col gap-3" aria-live="polite">
+        <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4" aria-live="polite">
           {messages.map((item) => (
             <div key={item.id} className="flex flex-col gap-1.5">
               <Message from={item.from} text={item.text} lang={item.language} />
@@ -266,7 +263,7 @@ export function ConversationPanel({
           ))}
         </div>
       )}
-      <div className="sticky bottom-14 z-10 -mx-4 flex flex-col gap-2 rounded-b-2xl border-t border-hairline bg-card/95 px-4 pt-3 pb-1 backdrop-blur-sm">
+      <div className="sticky bottom-[4.5rem] z-10 flex flex-col gap-2">
         {recording && (
           <div className="rounded-xl bg-page p-3" aria-live="polite">
             <p className="text-label">Recording. Tap the mic to send, or cancel. It stops and sends at 28 seconds.</p>
