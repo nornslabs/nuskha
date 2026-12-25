@@ -257,6 +257,8 @@ test("an open language sheet survives narrowing to a phone, and closes cleanly",
   await expect(sheet).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 800 });
+  // Only once the phone's layout is drawn does the sheet's staying mean anything.
+  await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
 
   await expect(sheet).toBeVisible();
   await page.goBack();
