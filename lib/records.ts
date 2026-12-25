@@ -12,6 +12,8 @@ const confidenceState = z.enum(["ok", "check", "missing"] satisfies ConfidenceSt
 const field = <T extends z.ZodType>(value: T) =>
   z.object({ value: value.nullable(), state: confidenceState });
 
+export type Field<T> = { value: T | null; state: ConfidenceState };
+
 const isoTime = z.iso.datetime({ offset: true }).transform((time) => new Date(time).toISOString());
 
 export const medicineSchema = z.object({

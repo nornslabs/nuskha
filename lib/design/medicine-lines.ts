@@ -1,4 +1,5 @@
-import type { Medicine } from "@/lib/records";
+import type { Timing } from "@/lib/normalise";
+import type { Field, Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 
 // What a medicine card says, worked out from a saved record (S1: never guess).
@@ -13,8 +14,6 @@ export type DoseUnit = keyof typeof TEXT.medicine.units;
 /** One line of the card. `warning` marks a value that is not certain. */
 export type CardLine = { text: string; warning: boolean };
 
-type Field<T> = { value: T | null; state: "ok" | "check" | "missing" };
-
 function line<T>(name: string, { value, state }: Field<T>, format: (value: T) => string): CardLine {
   // Only an empty value marked missing was not on the paper. Any other state
   // means something was written there, even if it could not be read.
@@ -25,7 +24,9 @@ function line<T>(name: string, { value, state }: Field<T>, format: (value: T) =>
 }
 
 const asWritten = (value: string) => value;
-const foodWords = (value: string) => (value === "Before" || value === "After" ? WORDS.food[value] : value);
+// Records keep food timing as free text; only the two known timings are reworded.
+const FOOD_WORDS = new Map<string, string>(Object.entries(WORDS.food satisfies Record<Timing, string>));
+const foodWords = (value: string) => FOOD_WORDS.get(value) ?? value;
 
 /** The morning, noon and night amounts, or null when boxes must not be drawn. */
 export function shownBoxes({ boxes, whenNeeded }: Medicine) {
