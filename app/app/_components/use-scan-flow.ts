@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { getSavedLanguage, saveLanguage } from "@/lib/language-store";
 import type { Language } from "@/lib/records";
 import {
   clearPendingServerDelete,
@@ -59,8 +60,10 @@ export function useScanFlow() {
 
   useEffect(() => {
     const restored = api.savedScan();
+    const storedLanguage = getSavedLanguage();
     startTransition(() => {
       if (restored) setScan(restored);
+      setLanguage(storedLanguage);
       setSavedItems(listSavedPrescriptions());
     });
     void flushDeletes();
@@ -236,9 +239,14 @@ export function useScanFlow() {
     }
   }
 
+  function updateLanguage(next: Language) {
+    saveLanguage(next);
+    setLanguage(next);
+  }
+
   return {
     scan, status, summary, explanation, timedOut, error, language, savedItems,
-    setLanguage, upload, retry, readAnyway, startOver, openSaved, deleteSaved, deleteAllSaved,
+    setLanguage: updateLanguage, upload, retry, readAnyway, startOver, openSaved, deleteSaved, deleteAllSaved,
     retryExplanation: () => { if (scan) void explain(scan); },
   };
 }
