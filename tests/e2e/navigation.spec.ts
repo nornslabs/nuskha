@@ -64,21 +64,12 @@ test("Back never leaves the app while the file is still being sent", async ({ pa
   await expect(reading(page)).toBeVisible();
 });
 
-test("a failed upload returns to Home with the reason", async ({ page }) => {
-  await page.route("**/api/scan", (route) => route.fulfill({ status: 500, json: { error: "nope" } }));
-  await page.goto("/app");
-  await sendPhoto(page);
-
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("We could not upload this file. Please try again.");
-  await expect(title(page)).toHaveText(HOME);
-});
-
 test("once reading has stopped, Back goes back one screen to Home", async ({ page }) => {
   await fakeScan(page);
   await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "failed" } }));
   await page.goto("/app");
   await sendPhoto(page);
-  await expect(page.getByRole("button", { name: "Choose another photo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
 
   await page.goBack();
 

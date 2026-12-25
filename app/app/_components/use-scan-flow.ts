@@ -67,14 +67,12 @@ async function deleteFromServer({ id, secret }: api.Scan): Promise<void> {
 export type ScanFlowEvents = {
   /** A prescription is on its way: a file was accepted, or a saved one was found. */
   onStart: () => void;
-  /** The file did not get there. */
-  onUploadFailed: () => void;
 };
 
 export type ScanFlow = ReturnType<typeof useScanFlow>;
 
 /** One prescription, from the chosen file to its explanation. */
-export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
+export function useScanFlow({ onStart }: ScanFlowEvents) {
   const [scan, setScan] = useState<api.Scan | null>(null);
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [summary, setSummary] = useState<string | null>(null);
@@ -85,6 +83,8 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   const [error, setError] = useState<string | null>(null);
   const [restartPolling, setRestartPolling] = useState(0);
   const [uploading, setUploading] = useState(false);
+  // The file did not get there.
+  const [uploadFailed, setUploadFailed] = useState(false);
   // The chosen file. It is not sent until the patient says so.
   const [photo, setPhoto] = useState<Photo | null>(null);
   const language: Language = useSavedLanguage() ?? "en-IN";
@@ -181,6 +181,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     setRecording(false);
     setTimedOut(false);
     setError(null);
+    setUploadFailed(false);
   }
 
   /** Keeps a chosen file to be checked. False when it cannot be read. */
@@ -208,8 +209,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
       setStatus("uploaded");
     } catch {
       if (generation.current !== asked) return;
-      setError(TEXT.app.uploadFailed);
-      onUploadFailed();
+      setUploadFailed(true);
     }
     setUploading(false);
   }
@@ -294,9 +294,13 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   }
 
   return {
-    scan, status, summary, explanation, recording, timedOut, error, language, uploading, photo, savedItems,
+    scan, status, summary, explanation, recording, timedOut, error, language, uploading, uploadFailed, photo, savedItems,
     setLanguage: saveLanguage, choose, upload, retry, readAnyway, startOver,
     openSaved, renameSaved, deleteSaved, deleteAllSaved,
-    retryExplanation: () => { if (scan) void explain(scan); },
+    /** Picks up again after the server could not be reached or the explanation failed. */
+    resume: () => {
+      setError(null);
+      setRestartPolling((value) => value + 1);
+    },
   };
 }
