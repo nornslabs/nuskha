@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
+import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { DatabaseService } from "./types";
 
@@ -95,6 +96,60 @@ export const supabaseDatabase: DatabaseService = {
       .maybeSingle();
     check("find prescription", result);
     return result.data ? toSavedPrescription(result.data) : null;
+  },
+
+  async deletePrescription(id) {
+    check("delete prescription", await createAdminClient().from("prescriptions").delete().eq("id", id));
+  },
+
+  async createScanWorkflow(workflow: ScanWorkflowRecord) {
+    check(
+      "create scan workflow",
+      await createAdminClient().from("scan_workflows").insert({
+        prescription_id: workflow.prescriptionId,
+        state: workflow.state,
+      }),
+    );
+  },
+
+  async findScanWorkflow(id) {
+    const result = await createAdminClient()
+      .from("scan_workflows")
+      .select("state")
+      .eq("prescription_id", id)
+      .maybeSingle();
+    check("find scan workflow", result);
+    if (!result.data) return null;
+    const state = scanWorkflowStateSchema.safeParse(result.data.state);
+    if (!state.success) throw Object.assign(new Error("database find scan workflow failed"), { code: "unexpected_shape" });
+    return { prescriptionId: id, state: state.data };
+  },
+
+  async claimScanStep(id, leaseToken, leaseSeconds) {
+    const result = await createAdminClient().rpc("claim_scan_step", {
+      p_prescription_id: id,
+      p_lease_token: leaseToken,
+      p_lease_seconds: leaseSeconds,
+    });
+    check("claim scan step", result);
+    return parse("claim scan step", z.boolean(), result.data);
+  },
+
+  async finishScanStep(id, leaseToken, state, prescription) {
+    const medicines = prescription.medicines.map((medicine, position) => ({
+      ...toRow(medicine),
+      prescription_id: prescription.id,
+      position,
+    }));
+    const result = await createAdminClient().rpc("finish_scan_step", {
+      p_prescription_id: id,
+      p_lease_token: leaseToken,
+      p_state: state,
+      p_prescription: omit(toRow(prescription), "medicines", "messages"),
+      p_medicines: medicines,
+    });
+    check("finish scan step", result);
+    return parse("finish scan step", z.boolean(), result.data);
   },
 
   async addMessage(prescriptionId, message) {

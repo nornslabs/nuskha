@@ -33,22 +33,22 @@ const sarvam = (): SarvamService => getServices().sarvam;
 const options = { timeoutInSeconds: TIMEOUT_SECONDS };
 
 /** One key for a job and its retries, so a retry cannot create a second job. */
-const withIdempotencyKey = <T extends object>(request: T) => ({
+const withIdempotencyKey = <T extends object>(request: T, key?: string) => ({
   ...request,
-  "Idempotency-Key": crypto.randomUUID(),
+  "Idempotency-Key": key ?? crypto.randomUUID(),
 });
 
 /**
  * The gate. R1.9 asks for `sarvam-vision-v1`, but classify has no model
  * parameter in Sarvam's API or SDK (1.1.25), so none is sent.
  */
-export function startGate(request: ClassifyRequest) {
-  const job = withIdempotencyKey(request);
+export function startGate(request: ClassifyRequest, idempotencyKey?: string) {
+  const job = withIdempotencyKey(request, idempotencyKey);
   return attempt("gate", () => sarvam().classify(job, options), LIMITS.gate);
 }
 
-export function startRead(request: Omit<ExtractRequest, "model">) {
-  const job = withIdempotencyKey({ ...request, model: MODELS.read });
+export function startRead(request: Omit<ExtractRequest, "model">, idempotencyKey?: string) {
+  const job = withIdempotencyKey({ ...request, model: MODELS.read }, idempotencyKey);
   return attempt("read", () => sarvam().extract(job, options), LIMITS.read);
 }
 

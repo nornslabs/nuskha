@@ -20,12 +20,20 @@ export const fakeSarvam: SarvamService = {
   },
   async jobStatus(jobId) {
     record("jobStatus", { jobId });
-    return { job_id: jobId, status: "completed", usage: {}, created_at: "", updated_at: "" };
+    return {
+      job_id: jobId,
+      status: state.sarvamJobStatuses.get(jobId) ?? "completed",
+      usage: {},
+      created_at: "",
+      updated_at: "",
+    };
   },
   async jobResults(jobId) {
     record("jobResults", { jobId });
-    // No results yet: the ticket that reads them decides what they hold.
-    return { job_id: jobId } as Awaited<ReturnType<SarvamService["jobResults"]>>;
+    const fallback = jobId === "fake-gate-job"
+      ? { job_id: jobId, result: { type: "prescription", classification_status: "matched", confidence: 0.9 } }
+      : { job_id: jobId, result: { medicines: [] }, annotations: { medicines: [] } };
+    return (state.sarvamJobResults.get(jobId) ?? fallback) as Awaited<ReturnType<SarvamService["jobResults"]>>;
   },
   async chat(request) {
     record("chat", request);

@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobNotFoundError, get, head, put } from "@vercel/blob";
+import { BlobNotFoundError, del, get, head, put } from "@vercel/blob";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { StorageService } from "./types";
 
@@ -19,12 +19,13 @@ export const blobStorage: StorageService = {
 
   // No ttlDays: it deletes at a UTC midnight, up to 48 hours out, so it cannot
   // keep the 24-hour promise for photos (P1).
-  async save(path, data, contentType) {
+  async save(path, data, contentType, options) {
     await put(path, Buffer.from(data), {
       access: "private",
       contentType,
       addRandomSuffix: false,
       allowOverwrite: true,
+      ...(options?.ttlDays === undefined ? {} : { ttlDays: options.ttlDays }),
       abortSignal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
     });
   },
@@ -38,5 +39,9 @@ export const blobStorage: StorageService = {
     });
     if (file?.statusCode !== 200) return null;
     return { body: file.stream, contentType: file.blob.contentType };
+  },
+
+  async delete(path) {
+    await del(path, { abortSignal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
   },
 };

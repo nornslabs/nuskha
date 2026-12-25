@@ -1,14 +1,48 @@
 import { asksForSample, isDemoMode, sampleResponse } from "@/lib/demo";
+import { scanUploadLimitBytes } from "@/lib/scan/document";
+import { createScan, inputErrorStatus } from "@/lib/scan/workflow";
+import { ScanInputError } from "@/lib/scan/document";
 import { refuseVisitor } from "@/lib/visitor-limit";
+
+const MAX_MULTIPART_OVERHEAD = 64 * 1024;
+
+function errorResponse(error: unknown): Response {
+  if (error instanceof ScanInputError) {
+    return Response.json({ error: error.code }, { status: inputErrorStatus(error) });
+  }
+  return Response.json({ error: "unavailable" }, { status: inputErrorStatus(error) });
+}
 
 export async function POST(request: Request): Promise<Response> {
   const refusal = await refuseVisitor(request, "scan");
   if (refusal) return refusal;
 
   if (await asksForSample(request)) {
-    // R1.14: the sample exists only in demo mode.
     return isDemoMode() ? sampleResponse() : Response.json({ error: "not_found" }, { status: 404 });
   }
-  // TODO: Parse and validate the upload, call the scan workflow, and return JSON.
-  return Response.json({ todo: true }, { status: 501 });
+
+  const length = Number(request.headers.get("content-length"));
+  if (Number.isFinite(length) && length > scanUploadLimitBytes + MAX_MULTIPART_OVERHEAD) {
+    return Response.json({ error: "file_too_large" }, { status: 413 });
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json({ error: "invalid_upload" }, { status: 400 });
+  }
+  const file = form.get("file");
+  if (!(file instanceof File)) return Response.json({ error: "file_required" }, { status: 400 });
+
+  try {
+    const result = await createScan({
+      file,
+      language: typeof form.get("language") === "string" ? String(form.get("language")) : null,
+      person: typeof form.get("person") === "string" ? String(form.get("person")) : null,
+    });
+    return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }

@@ -1,11 +1,47 @@
-type RouteContext = { params: Promise<{ id: string }> };
+import { z } from "zod";
+import { confirmReadAnyway, inputErrorStatus, pollScan, ScanRequestError } from "@/lib/scan/workflow";
+import { refuseVisitor } from "@/lib/visitor-limit";
 
-// TODO: Return scan status JSON.
-export async function GET(_request: Request, _context: RouteContext): Promise<Response> {
-  return Response.json({ todo: true }, { status: 501 });
+type RouteContext = { params: Promise<{ id: string }> };
+const confirmationSchema = z.strictObject({ confirmed: z.literal(true) });
+
+function response(result: Awaited<ReturnType<typeof pollScan>>): Response {
+  if (!result) return Response.json({ error: "not_found" }, { status: 404 });
+  const terminal = result.status === "ready" || result.status === "rejected" || result.status === "failed";
+  return Response.json(result, {
+    status: terminal ? 200 : 202,
+    headers: { "Cache-Control": "no-store" },
+  });
 }
 
-// TODO: Delete the scan and return JSON.
-export async function DELETE(_request: Request, _context: RouteContext): Promise<Response> {
-  return Response.json({ todo: true }, { status: 501 });
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+  const { id } = await context.params;
+  return response(await pollScan(id, request.headers.get("x-prescription-secret")));
+}
+
+export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+  const { id } = await context.params;
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_confirmation" }, { status: 400 });
+  }
+  if (!confirmationSchema.safeParse(body).success) {
+    return Response.json({ error: "invalid_confirmation" }, { status: 400 });
+  }
+  try {
+    const result = await confirmReadAnyway(id, request.headers.get("x-prescription-secret"), true);
+    if (!result) return Response.json({ error: "not_found" }, { status: 404 });
+    return response(result);
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof ScanRequestError ? error.code : "unavailable" },
+      { status: inputErrorStatus(error) },
+    );
+  }
 }

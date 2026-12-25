@@ -1,3 +1,26 @@
 {
-  "TODO": "Insert section 6.1 schema verbatim from the product spec."
+  "type": "object",
+  "properties": {
+    "medicines": {
+      "type": "array",
+      "description": "One object for each medicine line that is visibly written on the prescription. Return an empty array when no medicine lines are present. Do not infer or correct any value.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Medicine name exactly as written. Never autocorrect it." },
+          "generic_name": { "type": "string", "description": "Generic name only when it is explicitly written; otherwise leave empty." },
+          "strength": { "type": "string", "description": "Strength exactly as written." },
+          "form": { "type": "string", "description": "Dosage form only when written, such as tablet or syrup." },
+          "dose": { "type": "string", "description": "Dose amount exactly as written. If unreadable, leave empty." },
+          "frequency": { "type": "string", "description": "Frequency exactly as written, preserving shorthand such as 1-0-1, BD, TDS, HS or SOS." },
+          "food_timing": { "type": "string", "description": "Food timing only when written, such as BF or PC; otherwise leave empty." },
+          "days": { "type": "string", "description": "Duration exactly as written, such as 30 days or 5/7; otherwise leave empty." },
+          "other_instructions": { "type": "string", "description": "Other instruction written on this medicine line; do not add advice." },
+          "original_line": { "type": "string", "description": "The full medicine line exactly as it appears on the paper." }
+        },
+        "required": ["name", "generic_name", "strength", "form", "dose", "frequency", "food_timing", "days", "other_instructions", "original_line"]
+      }
+    }
+  },
+  "required": ["medicines"]
 }

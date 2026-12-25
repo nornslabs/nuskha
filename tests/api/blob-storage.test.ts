@@ -33,11 +33,14 @@ beforeEach(() => {
 
 storageContract(() => realServices.storage);
 
-test("stores and fetches privately, with no expiry standing in for deletion", async () => {
+test("stores privately and passes an optional expiry hint", async () => {
   await realServices.storage.save("prescriptions/a/photo.jpg", new Uint8Array([1]), "image/jpeg");
   await realServices.storage.read("prescriptions/a/photo.jpg");
 
   expect(vi.mocked(put).mock.calls[0][2]).toMatchObject({ access: "private" });
   expect(vi.mocked(put).mock.calls[0][2]).not.toHaveProperty("ttlDays");
   expect(vi.mocked(get).mock.calls[0][1]).toMatchObject({ access: "private" });
+
+  await realServices.storage.save("prescriptions/b/photo.jpg", new Uint8Array([2]), "image/jpeg", { ttlDays: 1 });
+  expect(vi.mocked(put).mock.calls[1][2]).toMatchObject({ access: "private", ttlDays: 1 });
 });

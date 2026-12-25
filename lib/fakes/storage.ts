@@ -15,4 +15,9 @@ export const fakeStorage: StorageService = {
     if (!file) return null;
     return { body: new Blob([file.data.slice()]).stream(), contentType: file.contentType };
   },
+
+  async delete(path) {
+    await respond("storage");
+    state.files.delete(path);
+  },
 };

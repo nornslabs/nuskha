@@ -23,6 +23,12 @@ export const fakes = {
   sarvamFail(operation: SarvamOperation, ...errors: Error[]) {
     state.sarvamFailures.set(operation, errors);
   },
+  sarvamJobStatus(jobId: string, status: string) {
+    state.sarvamJobStatuses.set(jobId, status);
+  },
+  sarvamJobResult(jobId: string, result: unknown) {
+    state.sarvamJobResults.set(jobId, result);
+  },
   /** The service accepts the call and never answers. */
   hang(name: ServiceName) {
     state.hanging.add(name);
