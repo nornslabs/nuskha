@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { TEXT } from "../../lib/text";
 import { expectReadableOverHaze } from "./contrast";
-import { openExplanation } from "./explained";
+import { explanation, id, openExplanation } from "./explained";
 import { fakeMicrophone } from "./microphone";
 
 // The sizes of the tablet and large-screen pictures.
@@ -204,6 +204,11 @@ test("changing the language while asking by voice leaves no sheet over the readi
   await fakeMicrophone(page);
   await page.setViewportSize(TABLET);
   await openExplanation(page);
+  // As slow as a real one, so Reading shows while it is written.
+  await page.route(`**/api/scan/${id}/explain`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.fulfill({ json: { ...explanation, language: "hi-IN" } });
+  });
   await page.getByRole("button", { name: TEXT.conversation.speak }).click();
   await expect(page.getByRole("timer")).toBeVisible();
 
@@ -211,7 +216,7 @@ test("changing the language while asking by voice leaves no sheet over the readi
   await page.getByRole("dialog").getByRole("radio", { name: TEXT.app.languages["hi-IN"] }).click();
 
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
+  await expect(heading(page, "Listening in Hindi")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
