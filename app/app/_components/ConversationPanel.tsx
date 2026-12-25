@@ -243,7 +243,10 @@ export function ConversationPanel({
   }, []);
 
   return (
-    <section aria-label="Prescription questions" className="mt-5 flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4">
+    <section
+      aria-label="Prescription questions"
+      className="sticky bottom-12 z-10 mt-5 flex max-h-[55dvh] flex-col gap-3 overflow-y-auto rounded-2xl border border-hairline bg-card/95 p-4 shadow-sm backdrop-blur-sm"
+    >
       <h2 className="text-medicine">Ask about this prescription</h2>
       {messages.length > 0 && (
         <div className="flex flex-col gap-3" aria-live="polite">
