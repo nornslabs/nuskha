@@ -58,6 +58,9 @@ export const fakeDatabase: DatabaseService = {
     state.messages.delete(id);
     state.scanWorkflows.delete(id);
     state.scanLeases.delete(id);
+    for (const [token, link] of state.shareLinks) {
+      if (link.prescriptionId === id) state.shareLinks.delete(token);
+    }
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
