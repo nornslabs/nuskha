@@ -11,6 +11,7 @@ import { ChatTurns } from "./ChatTurns";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { PaperSnippet } from "./PaperSnippet";
+import { PharmacistPrintout } from "./PharmacistPrintout";
 import { PlayActions } from "./PlayActions";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
@@ -103,6 +104,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             onOpen={(medicine) => sheet.show({ medicine })}
           />
           <PlayActions player={own} scan={shown.scan} onPlayAll={() => play(clips.all)} onSend={onSend} />
+          <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
         </>
       )}
       <ChatTurns chat={chat} />
