@@ -1,6 +1,6 @@
 export type CallTakenStatus = "yes" | "not_yet" | "stopped" | "unknown";
 
-export type CallAttemptStatus = "pending" | "connected" | "no_answer" | "busy" | "failed";
+export type CallAttemptStatus = "placed" | "pending" | "connected" | "no_answer" | "busy" | "failed";
 
 export type CallConsentRecord = {
   prescriptionId: string;
@@ -22,6 +22,9 @@ export type CallAttemptRecord = {
   webhookSecret: string;
   retryCount: number;
   status: CallAttemptStatus;
+  duration?: number | null;
+  transcript?: unknown;
+  variables?: Record<string, unknown> | null;
   taken: CallTakenStatus | null;
   medicine: string | null;
   sideEffect: boolean;

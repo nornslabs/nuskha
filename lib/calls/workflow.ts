@@ -1,8 +1,8 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import type { Language, SavedPrescription } from "@/lib/records";
-import { placeSarvamOutboundCall } from "@/lib/sarvam/voice-agents";
+import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAgent";
 import { getServices } from "@/lib/services";
 import { createShareLink } from "@/lib/share/workflow";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
@@ -40,7 +40,7 @@ export class CallWorkflowError extends Error {
 }
 
 export function isCallingEnabled(): boolean {
-  return process.env.CALLING_ENABLED !== "0";
+  return process.env.CALLING_ENABLED !== "0" && isVoiceAgentConfigured();
 }
 
 function localDate(now: Date, offsetMinutes: number): Date {
@@ -179,60 +179,43 @@ function buildFactualFamilyMessage(person: string | null, medicine: string, take
 
 async function placeOutbound(input: {
   prescription: SavedPrescription;
-  phoneEncrypted: string;
+  phone: string;
   kind: "patient" | "family";
   retryCount: number;
   agentVariables: Record<string, string>;
-  now: Date;
-}): Promise<string> {
-  const webhookSecret = randomBytes(18).toString("base64url");
-  const webhookUrl = `${webhookBaseUrl()}/api/calls/webhook?secret=${encodeURIComponent(webhookSecret)}`;
-  const { attempt_id } = await placeSarvamOutboundCall({
-    userPhoneNumber: decryptPhone(input.phoneEncrypted),
-    languageName: LANGUAGE_NAME[input.prescription.language],
-    agentVariables: input.agentVariables,
-    webhookUrl,
-    metadata: {
-      prescriptionId: input.prescription.id,
-      kind: input.kind,
-    },
-  });
-
-  await getServices().database.saveCallAttempt({
-    attemptId: attempt_id,
-    prescriptionId: input.prescription.id,
+}): Promise<{ disabled: true } | { disabled: false; attemptId: string }> {
+  return placeOutboundCall({
+    to: input.phone,
     kind: input.kind,
-    webhookSecret,
+    scanId: input.prescription.id,
+    variables: input.agentVariables,
+    languageName: LANGUAGE_NAME[input.prescription.language],
     retryCount: input.retryCount,
-    status: "pending",
-    taken: null,
-    medicine: null,
-    sideEffect: false,
-    wantsCallback: false,
-    scheduledFor: null,
-    createdAt: input.now.toISOString(),
-    processedAt: null,
   });
-
-  return attempt_id;
 }
 
 export async function placePatientCall(
   id: string,
   secret: string | null,
   options: { now?: Date; retryCount?: number } = {},
-): Promise<{ attemptId: string } | null> {
-  if (!isCallingEnabled()) throw new CallWorkflowError("calling_disabled");
+): Promise<{ attemptId: string; disabled?: false } | { disabled: true } | null> {
+  if (!isVoiceAgentConfigured()) return { disabled: true };
+  if (process.env.CALLING_ENABLED === "0") throw new CallWorkflowError("calling_disabled");
   const prescription = await authorizedPrescription(id, secret);
   if (!prescription) return null;
 
   const consent = await getServices().database.findCallConsent(id);
-  if (!consent?.patientConsented || !consent.patientPhoneEncrypted) {
+  const demoPhone = process.env.DEMO_PHONE?.trim() || null;
+  const targetPhone = consent?.patientConsented && consent.patientPhoneEncrypted
+    ? decryptPhone(consent.patientPhoneEncrypted)
+    : demoPhone;
+  if (!targetPhone) {
     throw new CallWorkflowError("no_consent");
   }
 
   const now = options.now ?? new Date();
-  if (!isWithinCallingHours(now, consent.timezoneOffsetMinutes)) {
+  const offset = consent?.timezoneOffsetMinutes ?? 330;
+  if (!isWithinCallingHours(now, offset)) {
     throw new CallWorkflowError("outside_hours");
   }
 
@@ -240,36 +223,60 @@ export async function placePatientCall(
     .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
     .join(" ");
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
+  const familyArmed = Boolean(
+    (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
+  );
 
-  const attemptId = await placeOutbound({
+  const result = await placeOutbound({
     prescription,
-    phoneEncrypted: consent.patientPhoneEncrypted,
+    phone: targetPhone,
     kind: "patient",
     retryCount: options.retryCount ?? 0,
     agentVariables: {
+      patient_name: prescription.person ?? "Patient",
       person: prescription.person ?? "Patient",
       medicines: medicineSentences,
+      family_relation: prescription.person ?? "Patient",
+      escalation_armed: familyArmed ? "true" : "false",
       safety_line: safetyLine,
     },
-    now,
   });
 
-  return { attemptId };
+  if (result.disabled) return { disabled: true };
+  return { attemptId: result.attemptId };
 }
 
 export type WebhookPayload = {
   attempt_id: string;
-  status: Exclude<CallAttemptStatus, "pending">;
+  status: Exclude<CallAttemptStatus, "placed" | "pending">;
+  duration?: number | null;
   failure_reason?: string | null;
+  output_agent_variables?: {
+    took_medicine?: string;
+    mentions_side_effect?: boolean | string;
+    missed_medicines?: string;
+    family_name?: string;
+    family_relation?: string;
+    medicine?: string;
+  };
   final_agent_variables?: {
     taken?: CallTakenStatus;
     medicine?: string;
     side_effect?: boolean | string;
     wants_callback?: boolean | string;
   };
-  /** Ignored and never stored (R9.12). */
   interaction_transcript?: unknown;
 };
+
+export function verifyWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
+  const signingSecret = process.env.SARVAM_WEBHOOK_SECRET ?? process.env.CALLING_WEBHOOK_SECRET;
+  if (!signingSecret) return true;
+  if (!signatureHeader) return false;
+  const expectedHex = createHmac("sha256", signingSecret).update(rawBody, "utf8").digest("hex");
+  const expectedB64 = createHmac("sha256", signingSecret).update(rawBody, "utf8").digest("base64");
+  const actual = signatureHeader.replace(/^sha256=/i, "").trim();
+  return secretEquals(actual, expectedHex) || secretEquals(actual, expectedB64);
+}
 
 export type WebhookOutcome =
   | { outcome: "unauthorized" }
@@ -302,22 +309,45 @@ export async function processCallWebhook(
   secretParam: string | null,
   payload: WebhookPayload,
   now = new Date(),
+  options: { signatureVerified?: boolean } = {},
 ): Promise<WebhookOutcome> {
   const { database } = getServices();
   const attempt = await database.findCallAttempt(payload.attempt_id);
   if (!attempt) return { outcome: "not_found" };
-  if (!secretParam || !secretEquals(secretParam, attempt.webhookSecret)) {
+  const hasSigningSecret = Boolean(process.env.SARVAM_WEBHOOK_SECRET ?? process.env.CALLING_WEBHOOK_SECRET);
+  if (!hasSigningSecret && (!secretParam || !secretEquals(secretParam, attempt.webhookSecret))) {
+    return { outcome: "unauthorized" };
+  }
+  if (hasSigningSecret && options.signatureVerified === false) {
     return { outcome: "unauthorized" };
   }
 
-  const vars = payload.final_agent_variables ?? {};
-  const taken: CallTakenStatus | null = vars.taken ?? null;
-  const sideEffect = asBool(vars.side_effect);
-  const wantsCallback = asBool(vars.wants_callback);
-  const medicine = vars.medicine?.trim() || null;
+  const terminalStatuses = new Set<CallAttemptStatus>(["connected", "no_answer", "busy", "failed"]);
+  if (terminalStatuses.has(attempt.status) || attempt.processedAt !== null) {
+    return { outcome: "duplicate" };
+  }
+
+  const outVars = payload.output_agent_variables ?? {};
+  const finalVars = payload.final_agent_variables ?? {};
+  const rawTook = outVars.took_medicine;
+  const taken: CallTakenStatus | null =
+    rawTook === "no_not_yet"
+      ? "not_yet"
+      : rawTook === "no_stopped"
+        ? "stopped"
+        : rawTook === "yes" || rawTook === "unknown"
+          ? rawTook
+          : (finalVars.taken ?? null);
+
+  const sideEffect = asBool(outVars.mentions_side_effect) || asBool(finalVars.side_effect);
+  const wantsCallback = asBool(finalVars.wants_callback);
+  const medicine = (outVars.missed_medicines ?? outVars.medicine ?? finalVars.medicine)?.trim() || null;
 
   const claimed = await database.claimCallAttemptProcessing(attempt.attemptId, {
     status: payload.status,
+    duration: payload.duration ?? null,
+    transcript: payload.interaction_transcript ?? null,
+    variables: (payload.output_agent_variables ?? payload.final_agent_variables ?? null) as Record<string, unknown> | null,
     taken,
     medicine,
     sideEffect,
@@ -332,62 +362,71 @@ export async function processCallWebhook(
 
   const prescription = await database.findPrescription(attempt.prescriptionId);
   const consent = await database.findCallConsent(attempt.prescriptionId);
-  if (!prescription || !consent) return { outcome: "recorded" };
+  if (!prescription) return { outcome: "recorded" };
+
+  const patientPhone = consent?.patientConsented && consent.patientPhoneEncrypted
+    ? decryptPhone(consent.patientPhoneEncrypted)
+    : process.env.DEMO_PHONE?.trim() || null;
+  const familyPhone = consent?.familyConsented && consent.familyPhoneEncrypted
+    ? decryptPhone(consent.familyPhoneEncrypted)
+    : process.env.FAMILY_PHONE?.trim() || null;
+  const tzOffset = consent?.timezoneOffsetMinutes ?? 330;
 
   if (payload.status === "no_answer" || payload.status === "busy") {
-    if (attempt.retryCount === 0 && isCallingEnabled() && consent.patientConsented && consent.patientPhoneEncrypted) {
-      const retryId = await placeOutbound({
+    if (attempt.retryCount === 0 && isCallingEnabled() && patientPhone) {
+      const retry = await placeOutbound({
         prescription,
-        phoneEncrypted: consent.patientPhoneEncrypted,
+        phone: patientPhone,
         kind: "patient",
         retryCount: 1,
         agentVariables: {
+          patient_name: prescription.person ?? "Patient",
           person: prescription.person ?? "Patient",
           medicines: prescription.medicines.map((m) => m.spokenSentence ?? "").join(" "),
           safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
         },
-        now,
       });
-      return { outcome: "retry_scheduled", followUpAttemptId: retryId };
+      if (!retry.disabled) return { outcome: "retry_scheduled", followUpAttemptId: retry.attemptId };
     }
-    if (consent.familyConsented) {
-      // R9.3: unanswered after retry -> generate family audio link.
+    if (familyPhone) {
       const share = await createShareLink(prescription.id, null).catch(() => null);
       return { outcome: "family_audio_sent", ...(share ? { shareUrl: share.url } : {}) };
     }
     return { outcome: "recorded" };
   }
 
-  // Connected call outcomes
+  // Never escalate on unknown
   if (taken === "unknown") {
-    if (attempt.retryCount === 0 && isCallingEnabled() && consent.patientConsented && consent.patientPhoneEncrypted) {
-      const retryId = await placeOutbound({
+    if (attempt.retryCount === 0 && isCallingEnabled() && patientPhone) {
+      const retry = await placeOutbound({
         prescription,
-        phoneEncrypted: consent.patientPhoneEncrypted,
+        phone: patientPhone,
         kind: "patient",
         retryCount: 1,
         agentVariables: {
+          patient_name: prescription.person ?? "Patient",
           person: prescription.person ?? "Patient",
           medicines: prescription.medicines.map((m) => m.spokenSentence ?? "").join(" "),
           safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
         },
-        now,
       });
-      return { outcome: "retry_scheduled", followUpAttemptId: retryId };
+      if (!retry.disabled) return { outcome: "retry_scheduled", followUpAttemptId: retry.attemptId };
     }
     return { outcome: "recorded" };
   }
 
-  if (taken === "not_yet" && attempt.retryCount === 0 && !sideEffect) {
-    return { outcome: "check_back_scheduled" };
+  const shouldEscalate =
+    rawTook === "no_not_yet" ||
+    rawTook === "no_stopped" ||
+    taken === "stopped" ||
+    sideEffect ||
+    (taken === "not_yet" && attempt.retryCount > 0);
+
+  if (!shouldEscalate) {
+    return taken === "not_yet" ? { outcome: "check_back_scheduled" } : { outcome: "recorded" };
   }
 
-  const shouldAlertFamily = taken === "stopped" || sideEffect || (taken === "not_yet" && attempt.retryCount > 0);
-  if (!shouldAlertFamily) {
-    return { outcome: "recorded" };
-  }
-
-  if (!consent.familyConsented || !consent.familyPhoneEncrypted || !isCallingEnabled()) {
+  if (!familyPhone || !isCallingEnabled()) {
     return { outcome: "recorded" };
   }
 
@@ -397,25 +436,41 @@ export async function processCallWebhook(
     prescription.medicines[0]?.name.value ??
     "medicine";
 
-  const dayKey = localDayKey(now, consent.timezoneOffsetMinutes);
-  if (await database.hasDailyFamilyAlert(prescription.id, exactMedicine, dayKey)) {
+  const dayKey = localDayKey(now, tzOffset);
+  if (
+    (await database.hasDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey)) ||
+    (await database.hasDailyFamilyAlert(prescription.id, exactMedicine, dayKey))
+  ) {
     return { outcome: "daily_limit_skipped" };
   }
 
+  await database.recordDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey);
   await database.recordDailyFamilyAlert(prescription.id, exactMedicine, dayKey);
-  const familyAttemptId = await placeOutbound({
+  const share = await createShareLink(prescription.id, null).catch(() => null);
+  const escalationReason = sideEffect
+    ? "side_effect"
+    : rawTook === "no_not_yet" || taken === "not_yet"
+      ? "no_not_yet"
+      : "no_stopped";
+
+  const familyResult = await placeOutbound({
     prescription,
-    phoneEncrypted: consent.familyPhoneEncrypted,
+    phone: familyPhone,
     kind: "family",
     retryCount: 0,
     agentVariables: {
+      escalation_reason: escalationReason,
+      missed_medicines: exactMedicine,
+      family_name: outVars.family_name ?? "Family",
+      family_relation: outVars.family_relation ?? prescription.person ?? "Patient",
+      audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
       report: buildFactualFamilyMessage(prescription.person, exactMedicine, taken, sideEffect),
       safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
     },
-    now,
   });
 
-  return { outcome: "family_called", followUpAttemptId: familyAttemptId };
+  if (familyResult.disabled) return { outcome: "recorded" };
+  return { outcome: "family_called", followUpAttemptId: familyResult.attemptId };
 }
 
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
@@ -434,19 +489,19 @@ export async function runScheduledCalls(now = new Date()): Promise<{ triggered: 
     const prescription = await database.findPrescription(consent.prescriptionId);
     if (!prescription || prescription.status !== "ready") continue;
 
-    await placeOutbound({
+    const res = await placeOutbound({
       prescription,
-      phoneEncrypted: consent.patientPhoneEncrypted,
+      phone: decryptPhone(consent.patientPhoneEncrypted),
       kind: "patient",
       retryCount: 0,
       agentVariables: {
+        patient_name: prescription.person ?? "Patient",
         person: prescription.person ?? "Patient",
         medicines: prescription.medicines.map((m) => m.spokenSentence ?? "").join(" "),
         safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
       },
-      now,
     });
-    triggered += 1;
+    if (!res.disabled) triggered += 1;
   }
 
   return { triggered };
