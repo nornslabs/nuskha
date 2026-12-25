@@ -13,8 +13,8 @@ export type Shown = Explanation & {
   messages: readonly Message[];
 };
 
-export function fromReal(scan: Scan, explanation: Explanation): Shown {
-  return { ...explanation, scan, conversation: scan.id, person: null, messages: [] };
+export function fromReal(scan: Scan, explanation: Explanation, person: string | null = null): Shown {
+  return { ...explanation, scan, conversation: scan.id, person, messages: [] };
 }
 
 export function fromSample(sample: SavedPrescription): Shown {

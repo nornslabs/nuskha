@@ -60,6 +60,15 @@ export function medicineLines(medicine: Medicine) {
   };
 }
 
+/** What only the sheet about one medicine shows. A form that was not written is left out. */
+export function detailLines({ form, originalLine }: Medicine) {
+  const { fields } = TEXT.detail;
+  return {
+    form: form.value === null && form.state === "missing" ? null : line(fields.form, form, asWritten),
+    originalLine: line(fields.originalLine, originalLine, asWritten),
+  };
+}
+
 /**
  * How many of a medicine's details the patient is asked to check. What is simply
  * not on the paper is not one of them: there is nothing to confirm.

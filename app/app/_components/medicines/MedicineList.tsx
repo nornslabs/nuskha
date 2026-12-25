@@ -9,10 +9,11 @@ type MedicineListProps = {
   lang: string;
   /** The clip being heard, whose card is picked out. */
   playingKey: string | null;
+  onOpen: (index: number) => void;
 };
 
 /** One card per medicine, each with its explanation (R3.12). */
-export function MedicineList({ medicines, lang, playingKey }: MedicineListProps) {
+export function MedicineList({ medicines, lang, playingKey, onOpen }: MedicineListProps) {
   return (
     <ul className="flex flex-col gap-2">
       {medicines.map((medicine, index) => (
@@ -21,6 +22,7 @@ export function MedicineList({ medicines, lang, playingKey }: MedicineListProps)
           <MedicineCard
             medicine={medicine}
             index={index}
+            onOpen={() => onOpen(index)}
             playing={playingKey === clipKey({ kind: "medicine", index })}
           >
             <p lang={medicine.spokenSentence ? lang : undefined} className="text-body">

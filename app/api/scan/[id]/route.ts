@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { confirmReadAnyway, inputErrorStatus, pollScan, retryTimedOutScan, ScanRequestError } from "@/lib/scan/workflow";
+import { deletePrescriptionData } from "@/lib/share/workflow";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -51,4 +52,13 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
       { status: inputErrorStatus(error) },
     );
   }
+}
+
+export async function DELETE(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+  const { id } = await context.params;
+  const deleted = await deletePrescriptionData(id, request.headers.get("x-prescription-secret"));
+  if (!deleted) return Response.json({ error: "not_found" }, { status: 404 });
+  return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
 }

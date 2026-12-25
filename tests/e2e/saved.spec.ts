@@ -1,9 +1,37 @@
 import { expect, test, type Page } from "@playwright/test";
+import { savedSample } from "../../app/app/_sample/prescriptions";
 import { expectReadableOverHaze } from "./contrast";
 
 // 9:12 pm on 25 December in India, as in the phone picture.
 test.use({ timezoneId: "Asia/Kolkata" });
-test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-25T21:12:00+05:30")));
+const NOW = new Date("2026-12-25T21:12:00+05:30");
+
+// What the phone holds: the pictured list, in the shape phase 7 saves it.
+const ON_PHONE = savedSample(NOW).map(({ id, createdAt, person, language, medicines, safetyLine }) => ({
+  id, createdAt, person, language, medicines, safetyLine,
+  secret: `secret-${id}`, summary: "Your prescription.", clips: {}, messages: [],
+}));
+
+let deletedOnServer: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  deletedOnServer = [];
+  await page.route("**/api/scan/*", (route) => {
+    const request = route.request();
+    if (request.method() !== "DELETE") return route.fallback();
+    deletedOnServer.push(`${new URL(request.url()).pathname} ${request.headers()["x-prescription-secret"]}`);
+    return route.fulfill({ json: { deleted: true } });
+  });
+  await page.addInitScript((saved) => {
+    // Once only, so that a reload shows what deleting left behind.
+    if (window.sessionStorage.getItem("saved-seeded")) return;
+    window.sessionStorage.setItem("saved-seeded", "yes");
+    window.localStorage.setItem("nuskha:saved-prescriptions:v1", JSON.stringify(saved));
+  }, ON_PHONE);
+});
+
+const erased = (id: string) => `/api/scan/${id} secret-${id}`;
 
 async function openFromHome(page: Page) {
   await page.goto("/app");
@@ -77,6 +105,7 @@ test("a prescription is deleted only after confirming, and stays deleted", async
   await remove.click();
   await confirm(page).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(items(page)).toHaveText([/^MMom/, /^MeMe/]);
+  await expect.poll(() => deletedOnServer).toEqual([erased("sample-one")]);
 
   await page.reload();
   await expect(items(page)).toHaveText([/^MMom/, /^MeMe/]);
@@ -106,7 +135,9 @@ for (const [entry, button] of [
       window.localStorage.setItem("nuskha.active-scan.v1", JSON.stringify({ id: "rx", secret: "device-secret" }));
     });
     await page.route("**/api/scan/rx", (route) =>
-      route.fulfill({ json: { status: "checking", summary: null, timedOut: false } }),
+      route.request().method() === "GET"
+        ? route.fulfill({ json: { status: "checking", summary: null, timedOut: false } })
+        : route.fallback(),
     );
     const activeScan = () => page.evaluate(() => window.localStorage.getItem("nuskha.active-scan.v1"));
     await openFromMenu(page, entry);
@@ -123,6 +154,10 @@ for (const [entry, button] of [
     await expect(noneSaved(page)).toBeVisible();
     await expect(confirm(page)).toBeHidden();
     expect(await activeScan()).toBeNull();
+    // Every saved one, and the one being read.
+    await expect.poll(() => [...deletedOnServer].sort()).toEqual(
+      ["/api/scan/rx device-secret", ...ON_PHONE.map(({ id }) => erased(id))].sort(),
+    );
 
     await page.goBack();
     await expect(page.getByRole("button", { name: button })).toBeVisible();
@@ -175,4 +210,43 @@ test("deleting everything forgets the questions asked too", async ({ page }) => 
   await page.goBack();
   await expect(page.getByText("Can I take two tablets?")).toBeVisible();
   await expect(page.getByText("Is this my own question?")).toBeHidden();
+});
+
+test("a deletion made offline is done on the server once back online", async ({ page }) => {
+  await openFromHome(page);
+  let online = false;
+  await page.route("**/api/scan/sample-one", (route) => (online ? route.fallback() : route.abort()));
+
+  await page.getByRole("button", { name: "Delete Dad, Yesterday" }).click();
+  await confirm(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(items(page)).toHaveCount(2);
+  expect(deletedOnServer).toEqual([]);
+
+  online = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => deletedOnServer).toEqual([erased("sample-one")]);
+});
+
+test("a test-menu state shows sample data, and touches nothing saved", async ({ page }) => {
+  await openFromMenu(page, "Saved prescriptions");
+  await page.getByRole("button", { name: /^Delete Dad/ }).click();
+  await confirm(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(items(page)).toHaveCount(2);
+
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(items(page)).toHaveCount(3);
+  expect(deletedOnServer).toEqual([]);
+});
+
+test("a name chosen when sharing is the one the list shows", async ({ page }) => {
+  await page.route("**/api/scan/sample-three/share**", (route) => route.fulfill({ status: 503, json: {} }));
+  await openFromHome(page);
+  await items(page).filter({ hasText: "Mom" }).click();
+  await page.getByRole("button", { name: "Send to family" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Dad", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(items(page).filter({ hasText: "Dad" })).toHaveCount(2);
 });

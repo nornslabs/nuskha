@@ -41,9 +41,11 @@ export default function Reading() {
   const shown = sample ? sampleFlow(flow, sample) : flow;
   useHoldBack(!sample && isBeingRead(flow));
   const explained = !sample && flow.scan !== null && flow.explanation !== null;
+  const refused = !sample && flow.scan !== null && flow.status === "rejected";
   useEffect(() => {
     if (explained) replaceScreen("medicines");
-  }, [explained]);
+    else if (refused) replaceScreen("not-prescription");
+  }, [explained, refused]);
 
   // Nothing is being read, for example after New prescription and then Forward.
   if (!sample && !flow.scan && !flow.uploading) return <Home />;
@@ -52,6 +54,9 @@ export default function Reading() {
     flow.startOver();
     goToStart();
   }
+
+  // Only the background for the moment before Not a prescription takes over.
+  if (refused) return <Haze />;
 
   // A sample stays on the steps: it has no explanation to move on with.
   // `explained` holds the steps for the moment before Medicines takes over.

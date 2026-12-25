@@ -11,7 +11,7 @@ function wav(base64: string): Blob {
 
 export async function answerFor(shown: Shown, question: string): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { text, language, sources, audio } = await askQuestion(shown.scan, question);
+  const { text, language, sources, audio } = await askQuestion(shown.scan, question, shown);
   return { text, language, sources, load: audio ? () => Promise.resolve(wav(audio)) : null };
 }
 

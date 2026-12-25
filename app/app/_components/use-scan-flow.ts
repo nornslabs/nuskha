@@ -2,6 +2,18 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/records";
+import {
+  clearPendingServerDelete,
+  clearSavedPrescriptions,
+  getSavedPrescription,
+  listPendingServerDeletes,
+  listSavedPrescriptions,
+  queuePendingServerDelete,
+  removeSavedPrescription,
+  savePrescriptionOnDevice,
+  setSavedPerson,
+  type DeviceSavedPrescription,
+} from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
 import { PACES, savedSpeed } from "../_store/speed";
@@ -20,6 +32,36 @@ function refusal(file: File): string | null {
   if (file.size > MAX_FILE_SIZE) return TEXT.app.tooLarge;
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) && file.type !== "application/pdf") return TEXT.app.unsupportedFile;
   return null;
+}
+
+/** Keeps an explained prescription on the phone. Reading it again keeps its name and date. */
+function keepOnDevice({ id, secret }: api.Scan, result: api.Explanation): DeviceSavedPrescription[] {
+  const known = getSavedPrescription(id);
+  return savePrescriptionOnDevice({
+    id,
+    secret,
+    createdAt: known?.createdAt ?? new Date().toISOString(),
+    person: known?.person ?? null,
+    language: result.language,
+    summary: result.summary,
+    safetyLine: result.safetyLine,
+    medicines: result.medicines,
+    clips: {},
+    messages: [],
+  });
+}
+
+/** Deletes the server's copy, or queues that for when the phone is back online (R7.22). */
+async function deleteFromServer({ id, secret }: api.Scan): Promise<void> {
+  try {
+    const response = await fetch(`/api/scan/${id}`, {
+      method: "DELETE",
+      headers: { "x-prescription-secret": secret },
+    });
+    if (!response.ok && response.status !== 404) queuePendingServerDelete(id, secret);
+  } catch {
+    queuePendingServerDelete(id, secret);
+  }
 }
 
 export type ScanFlowEvents = {
@@ -46,15 +88,42 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   // The chosen file. It is not sent until the patient says so.
   const [photo, setPhoto] = useState<Photo | null>(null);
   const language: Language = useSavedLanguage() ?? "en-IN";
+  // What is saved on this phone, newest first.
+  const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
+  // A saved one is shown from the phone, without asking the server.
+  const [offlineOpened, setOfflineOpened] = useState(false);
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generation = useRef(0);
 
+  const flushDeletes = useCallback(async () => {
+    const pending = listPendingServerDeletes();
+    for (const entry of pending) {
+      try {
+        const res = await fetch(`/api/scan/${entry.id}`, {
+          method: "DELETE",
+          headers: { "x-prescription-secret": entry.secret },
+        });
+        if (res.ok || res.status === 404) {
+          clearPendingServerDelete(entry.id);
+        }
+      } catch {
+        // Still offline; try again on next reconnect.
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const restored = api.savedScan();
-    if (!restored) return;
-    startTransition(() => setScan(restored));
-    onStart();
-  }, [onStart]);
+    startTransition(() => {
+      if (restored) setScan(restored);
+      setSavedItems(listSavedPrescriptions());
+    });
+    if (restored) onStart();
+    void flushDeletes();
+    const onOnline = () => void flushDeletes();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [onStart, flushDeletes]);
 
   const explain = useCallback(async (current: api.Scan) => {
     const asked = generation.current;
@@ -63,6 +132,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     try {
       const result = await api.fetchExplanation(current, wanted);
       if (!result || !wanted()) return;
+      setSavedItems(keepOnDevice(current, result));
       setRecording(true);
       await api.recordSummary(current, PACES[savedSpeed()], wanted);
       if (!wanted()) return;
@@ -74,7 +144,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   }, []);
 
   useEffect(() => {
-    if (!scan) return;
+    if (!scan || offlineOpened) return;
     const current = scan;
     let active = true;
 
@@ -101,9 +171,10 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     return () => {
       active = false;
     };
-  }, [scan, restartPolling, explain]);
+  }, [scan, offlineOpened, restartPolling, explain]);
 
   function clear() {
+    setOfflineOpened(false);
     setStatus("idle");
     setSummary(null);
     setExplanation(null);
@@ -157,6 +228,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
 
   async function readAnyway() {
     if (!scan) return;
+    setError(null);
     try {
       await api.continueScan(scan, { confirmed: true });
       setStatus("reading");
@@ -175,9 +247,56 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     clear();
   }
 
+  function openSaved(item: DeviceSavedPrescription) {
+    generation.current += 1;
+    setOfflineOpened(true);
+    setScan({ id: item.id, secret: item.secret });
+    setUploading(false);
+    setPhoto(null);
+    setStatus("ready");
+    setSummary(item.summary);
+    setRecording(false);
+    setTimedOut(false);
+    setError(null);
+    setExplanation({
+      language: item.language,
+      summary: item.summary ?? "",
+      safetyLine: item.safetyLine,
+      medicines: item.medicines,
+      notSurePrescription: false,
+      partial: false,
+    });
+  }
+
+  /** Who a saved prescription is for (R7.3). */
+  function renameSaved(id: string, person: string) {
+    setSavedPerson(id, person);
+    setSavedItems(listSavedPrescriptions());
+  }
+
+  async function deleteSaved(item: DeviceSavedPrescription) {
+    removeSavedPrescription(item.id);
+    setSavedItems(listSavedPrescriptions());
+    // It may be on screen, or be the one a reload would bring back.
+    if (scan?.id === item.id) startOver();
+    else if (api.savedScan()?.id === item.id) api.forgetScan();
+    await deleteFromServer(item);
+  }
+
+  async function deleteAllSaved() {
+    // The one being read is not on the list yet, but the server has it.
+    const open = [scan, api.savedScan()].filter((found) => found !== null);
+    const all = new Map([...open, ...listSavedPrescriptions()].map((item) => [item.id, item]));
+    clearSavedPrescriptions();
+    setSavedItems([]);
+    startOver();
+    for (const item of all.values()) await deleteFromServer(item);
+  }
+
   return {
-    scan, status, summary, explanation, recording, timedOut, error, language, uploading, photo,
+    scan, status, summary, explanation, recording, timedOut, error, language, uploading, photo, savedItems,
     setLanguage: saveLanguage, choose, upload, retry, readAnyway, startOver,
+    openSaved, renameSaved, deleteSaved, deleteAllSaved,
     retryExplanation: () => { if (scan) void explain(scan); },
   };
 }

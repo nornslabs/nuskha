@@ -3,6 +3,18 @@ export const share = {
   whose: "Whose prescription is this?",
   people: { mom: "Mom", dad: "Dad", me: "Me", other: "Other" },
   send: "Send on WhatsApp",
+  // Where the phone offers only its general share sheet (R7.12).
+  sendAny: "Send",
+  updating: "Updating audio…",
+  customName: "Custom person name",
+  namePlaceholder: "Enter name",
+  sheetTitle: "Nuskha prescription audio",
+  message: "Listen to the prescription explanation",
+  linkReady: "Link ready (expires in 48 hours):",
+  openWhatsApp: "Open WhatsApp message",
+  separate: "Combined audio is unavailable; play or share separate clips:",
+  note: "Only the audio is sent. The link closes after 48 hours and never shows your photo, text, or names.",
+  failed: "Could not prepare family audio right now. Please try again.",
   download: "Download audio",
   privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
 } as const;

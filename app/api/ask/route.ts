@@ -2,6 +2,7 @@ import { z } from "zod";
 import { askCopy } from "@/lib/answer/copy";
 import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answer/workflow";
 import { errorCode } from "@/lib/errors";
+import { languageSchema, medicineSchema } from "@/lib/records";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import type { UploadFile } from "@/lib/services/types";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -9,7 +10,12 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 const textRequestSchema = z.strictObject({
   id: z.string().min(1).max(128),
   question: z.string().trim().min(1).max(1_000),
-});
+  language: languageSchema.optional(),
+  medicines: z.array(medicineSchema).max(25).optional(),
+}).refine(
+  (data) => (data.language === undefined) === (data.medicines === undefined),
+  { message: "language and medicines must both be supplied together" },
+);
 
 function statusFor(error: unknown): number {
   if (error instanceof AskWorkflowError) {
@@ -85,10 +91,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "invalid_question" }, { status: 400 });
 
   try {
+    const fallback = parsed.data.language && parsed.data.medicines
+      ? { language: parsed.data.language, medicines: parsed.data.medicines }
+      : undefined;
     const result = await answerQuestion(
       parsed.data.id,
       request.headers.get("x-prescription-secret"),
       parsed.data.question,
+      fallback,
     );
     return result
       ? Response.json(result, { headers: { "Cache-Control": "no-store" } })

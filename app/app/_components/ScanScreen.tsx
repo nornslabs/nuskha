@@ -18,7 +18,6 @@ export function ScanScreen({ flow }: { flow: ScanFlow }) {
         explanationFailed={status === "ready" && error !== null}
         onRetryExplanation={flow.retryExplanation}
         onRetry={() => void flow.retry()}
-        onReadAnyway={() => void flow.readAnyway()}
         onStartOver={flow.startOver}
       />
     </main>
