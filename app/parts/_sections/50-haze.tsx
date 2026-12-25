@@ -3,6 +3,16 @@ import { Haze, type HazeSize } from "@/components/design/Haze";
 import { Section } from "../_components/Section";
 
 const SEPARATOR = ", ";
+const SAMPLE = {
+  appName: "Nuskha",
+  headline: "Your prescription, ",
+  faded: "explained",
+  settings: "Settings",
+  answers: "Answers",
+  listening: "Listening",
+  language: "English",
+  question: "Can I take two tablets?",
+};
 
 // Each haze on a phone-shaped screen, with text where the designs put it.
 const EXAMPLES: { size: HazeSize; use: string; text: ReactNode }[] = [
@@ -11,9 +21,10 @@ const EXAMPLES: { size: HazeSize; use: string; text: ReactNode }[] = [
     use: "home and status screens",
     text: (
       <>
-        <p className="text-medicine">Nuskha</p>
+        <p className="text-medicine">{SAMPLE.appName}</p>
         <p className="text-home mt-auto mb-[35%]">
-          Your prescription, <span className="text-ink-faded">explained</span>
+          {SAMPLE.headline}
+          <span className="text-ink-faded">{SAMPLE.faded}</span>
         </p>
       </>
     ),
@@ -23,8 +34,8 @@ const EXAMPLES: { size: HazeSize; use: string; text: ReactNode }[] = [
     use: "chat and settings",
     text: (
       <>
-        <p className="text-medicine">Settings</p>
-        <p className="text-label mt-8 text-ink-secondary">Answers</p>
+        <p className="text-medicine">{SAMPLE.settings}</p>
+        <p className="text-label mt-8 text-ink-secondary">{SAMPLE.answers}</p>
       </>
     ),
   },
@@ -34,11 +45,11 @@ const EXAMPLES: { size: HazeSize; use: string; text: ReactNode }[] = [
     text: (
       <>
         <p className="text-screen">
-          Listening
+          {SAMPLE.listening}
           <br />
-          English
+          {SAMPLE.language}
         </p>
-        <p className="text-body mt-auto">Can I take two tablets?</p>
+        <p className="text-body mt-auto">{SAMPLE.question}</p>
       </>
     ),
   },
