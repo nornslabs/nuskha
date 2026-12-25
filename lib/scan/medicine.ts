@@ -1,4 +1,4 @@
-import { confidenceState } from "@/lib/confidence";
+import { confidenceState, type ConfidenceState } from "@/lib/confidence";
 import type { Field, Medicine } from "@/lib/records";
 import { canonicalInstruction, normalise } from "@/lib/normalise";
 
@@ -19,6 +19,11 @@ function confidence(annotations: RecordValue, key: string): number | undefined {
 
 function field<T>(value: T | null, score: number | undefined): Field<T> {
   return { value, state: value === null ? "missing" : confidenceState(score) };
+}
+
+/** To be confirmed, unless it was read so poorly that it is not clear at all. */
+function doubted(score: number | undefined): ConfidenceState {
+  return confidenceState(score) === "missing" ? "missing" : "check";
 }
 
 function fieldFromText(value: unknown, score: number | undefined): Field<string> {
@@ -110,7 +115,7 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
 
   const frequencyScore = confidence(annotations, "frequency") ?? confidence(annotations, "original_line");
   const frequencyValue = writtenFrequency ?? frequencyFromLine(originalLine);
-  const frequencyState = instruction.check && frequencyValue ? "check" : field(frequencyValue, frequencyScore).state;
+  const frequencyState = instruction.check && frequencyValue ? doubted(frequencyScore) : field(frequencyValue, frequencyScore).state;
   const derivedScore = frequencyScore;
 
   const extractedDays = parsedDays(writtenDays);
@@ -136,15 +141,15 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
     },
     timesPerDay: {
       value: instruction.timesPerDay,
-      state: instruction.check && frequencyValue ? "check" : field(instruction.timesPerDay, derivedScore).state,
+      state: instruction.check && frequencyValue ? doubted(derivedScore) : field(instruction.timesPerDay, derivedScore).state,
     },
     boxes: {
       value: instruction.boxes,
-      state: instruction.check && frequencyValue ? "check" : field(instruction.boxes, derivedScore).state,
+      state: instruction.check && frequencyValue ? doubted(derivedScore) : field(instruction.boxes, derivedScore).state,
     },
     whenNeeded: {
       value: instruction.whenNeeded || instruction.timesPerDay !== null ? instruction.whenNeeded : null,
-      state: instruction.check && frequencyValue ? "check" : field(
+      state: instruction.check && frequencyValue ? doubted(derivedScore) : field(
         instruction.whenNeeded || instruction.timesPerDay !== null ? instruction.whenNeeded : null,
         derivedScore,
       ).state,
@@ -152,7 +157,7 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
     foodTiming: field(food, foodScore),
     days: {
       value: daysValue,
-      state: rawDaysUnparsed ? "check" : field(daysValue, daysScore).state,
+      state: rawDaysUnparsed ? doubted(daysScore) : field(daysValue, daysScore).state,
     },
     otherInstructions: fieldFromText(result.other_instructions, confidence(annotations, "other_instructions")),
     originalLine: fieldFromText(originalLine, confidence(annotations, "original_line")),

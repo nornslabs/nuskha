@@ -3,7 +3,7 @@ import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { aMedicine } from "../contract/records";
 
 describe("buildDoseTimeline (#111)", () => {
-  it("schedules 1-0-1, OD, BD, TDS, HS and computes next dose", () => {
+  it("schedules written boxes and bedtime, and computes next dose", () => {
     const telma = {
       ...aMedicine("Telma 40"),
       frequency: { value: "0-0-1", state: "ok" as const },
@@ -12,8 +12,8 @@ describe("buildDoseTimeline (#111)", () => {
     };
     const pan = {
       ...aMedicine("Pan 40"),
-      boxes: { value: null, state: "missing" as const },
-      frequency: { value: "OD", state: "ok" as const },
+      boxes: { value: [1, 0, 0] as [number, number, number], state: "ok" as const },
+      frequency: { value: "1-0-0", state: "ok" as const },
       foodTiming: { value: "Before food", state: "ok" as const },
     };
     const amox = {
@@ -31,7 +31,9 @@ describe("buildDoseTimeline (#111)", () => {
     const morningNow = new Date("2026-12-25T14:00:00");
     const timeline = buildDoseTimeline([telma, pan, amox, zolfresh], morningNow);
 
-    expect(timeline.dailyTimes).toEqual(["07:30", "08:30", "13:30", "20:30", "21:30"]);
+    expect(timeline.dailyTimes).toEqual(["07:30", "20:30", "21:30"]);
+    // TDS says how often and not when, so no times are made up for it (R3.4).
+    expect(timeline.confirmFirst).toEqual(["Amox 500"]);
     expect(timeline.nextDose?.time24).toBe("20:30");
     expect(timeline.nextDose?.summary).toContain("Next dose: 8:30 pm, after food, Telma 40");
   });

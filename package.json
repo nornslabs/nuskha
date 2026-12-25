@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "safety": "vitest run tests/safety --reporter=verbose && playwright test tests/e2e/safety.spec.ts --reporter=list",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:db": "sh scripts/test-db.sh",
