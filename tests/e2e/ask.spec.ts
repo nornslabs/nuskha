@@ -12,7 +12,7 @@ const answer = {
 const field = (page: Page) => page.getByRole("textbox", { name: "Ask about your prescription" });
 const turns = (page: Page) => page.getByRole("region", { name: "Prescription questions" });
 
-test("a typed question is answered from the Medicines screen, with its paper line and speech", async ({ page }) => {
+test("a typed question opens Answers, with the reply, Play and its paper line together", async ({ page }) => {
   await openExplanation(page, { clipMs: null });
   const asked: unknown[] = [];
   await page.route("**/api/ask", async (route) => {
@@ -28,13 +28,20 @@ test("a typed question is answered from the Medicines screen, with its paper lin
   await expect(turns(page)).toContainText(answer.sources[0].originalLine);
   expect(asked).toEqual([[secret, { id, question: "How many days?" }]]);
   await expect.poll(() => sounding(page)).toBe(1);
-  await page.getByRole("button", { name: "Play answer" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect.poll(() => sounding(page)).toBe(0);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect.poll(() => sounding(page)).toBe(1);
+
+  // Back returns to the medicines, silent, with the conversation still under them.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
+  await expect.poll(() => sounding(page)).toBe(0);
+  await expect(turns(page)).toContainText(answer.text);
   // The answer's audio is not the prescription's: Play all takes over from it.
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Play all" }).click();
   await expect.poll(() => sounding(page)).toBe(1);
-  await page.goBack();
-  await expect.poll(() => sounding(page)).toBe(0);
 });
 
 test("says so when a question cannot be answered just now", async ({ page }) => {

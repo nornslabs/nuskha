@@ -156,3 +156,23 @@ for (const [size, width] of [["medium", 390], ["large", 360]] as const) {
     await expectReadableOverHaze(page.locator("[data-haze]").locator(".."), "Saved prescriptions");
   });
 }
+
+test("deleting everything forgets the questions asked too", async ({ page }) => {
+  await openFromMenu(page, "Medicines");
+  await page.getByRole("textbox").fill("Is this my own question?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Is this my own question?")).toBeVisible();
+
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await confirm(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(noneSaved(page)).toBeVisible();
+
+  // Back to the answers, without reloading the app.
+  await page.goBack();
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByText("Can I take two tablets?")).toBeVisible();
+  await expect(page.getByText("Is this my own question?")).toBeHidden();
+});

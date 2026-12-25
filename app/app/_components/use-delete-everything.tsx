@@ -1,5 +1,6 @@
 import { TEXT } from "@/lib/text";
 import { replaceScreen, useSheet } from "../_nav/navigation";
+import { forgetConversations } from "../_store/conversation";
 import { deleteAllSaved } from "../_store/deleted";
 import { useApp } from "./app-context";
 import { DeleteConfirm } from "./DeleteConfirm";
@@ -17,6 +18,7 @@ export function useDeleteEverything() {
   function deleteEverything() {
     flow.startOver();
     deleteAllSaved();
+    forgetConversations();
     // In place of the sheet, so Back returns to where the patient asked.
     replaceScreen("saved");
   }

@@ -37,7 +37,7 @@ export default function Home() {
       <HomeScreen error={flow.error} pickers={pickers} />
       <footer className="px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <p className="mb-3 px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
-        <HomeMessageBox />
+        <HomeMessageBox onAdd={pickers.upload} />
       </footer>
     </>
   );

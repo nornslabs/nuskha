@@ -15,6 +15,7 @@ import { groupSaved } from "../_components/saved/group";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
 import { savedSample } from "../_sample/prescriptions";
+import { forgetConversations } from "../_store/conversation";
 import { deleteSaved, useNotDeleted } from "../_store/deleted";
 
 const words = TEXT.saved;
@@ -88,7 +89,10 @@ export default function Saved() {
   const deleting = list.find(({ id }) => id === entry.data.deleting);
 
   function confirmDelete() {
-    if (deleting) deleteSaved(deleting.id);
+    if (deleting) {
+      deleteSaved(deleting.id);
+      forgetConversations(deleting.id);
+    }
     sheet.close();
   }
 

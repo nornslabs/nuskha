@@ -1,0 +1,83 @@
+"use client";
+
+// What the screens about one prescription share: its header, the safety line and
+// the message box, and which prescription they show.
+import type { ComponentType } from "react";
+import { AppHeader } from "@/components/AppHeader";
+import { Haze } from "@/components/design/Haze";
+import { TEXT } from "@/lib/text";
+import { goToStart, navigate, useSheet } from "../../_nav/navigation";
+import Home from "../../_screens/home";
+import Reading from "../../_screens/reading";
+import { useApp } from "../app-context";
+import { Composer } from "./Composer";
+import { fromReal, fromSample, type Shown } from "./shown";
+import { useConversation, type Conversation } from "./use-conversation";
+
+export type BodyProps = { shown: Shown; chat: Conversation; startOver: () => void };
+
+type FrameProps = {
+  shown: Shown;
+  Body: ComponentType<BodyProps>;
+  /** Called as a question goes, such as to move to the answers. */
+  onAsk?: () => void;
+};
+
+function Frame({ shown, Body, onAsk }: FrameProps) {
+  const { entry, flow } = useApp();
+  const sheet = useSheet("language");
+  const sample = entry.data.prescription;
+  const chat = useConversation(shown);
+  const asking: Conversation = {
+    ...chat,
+    send: (text) => {
+      chat.send(text);
+      onAsk?.();
+    },
+  };
+
+  function startOver() {
+    flow.startOver();
+    goToStart();
+  }
+
+  return (
+    <>
+      <Haze size="strip" />
+      <AppHeader
+        title={shown.person ?? TEXT.appName}
+        language={{
+          value: sample?.language ?? flow.language,
+          onChange: flow.setLanguage,
+          open: sheet.open,
+          onOpen: () => sheet.show(),
+          onClose: sheet.close,
+        }}
+        onNewPrescription={startOver}
+        onMenu={() => navigate("saved")}
+      />
+      <Body shown={shown} chat={chat} startOver={startOver} />
+      {/* Under a long list it stays at the bottom of the screen. */}
+      <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+        <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
+          {shown.safetyLine || TEXT.safetyLine}
+        </p>
+        <Composer chat={asking} />
+      </footer>
+    </>
+  );
+}
+
+/** The sample in the history entry, else the real prescription, else wherever that one has got to. */
+export function PrescriptionScreen(props: Omit<FrameProps, "shown">) {
+  const { entry, flow } = useApp();
+  const sample = entry.data.prescription;
+  if (sample) return <Frame key={sample.id} shown={fromSample(sample)} {...props} />;
+
+  const { scan, explanation } = flow;
+  if (scan && explanation) {
+    return <Frame key={scan.id} shown={fromReal(scan, explanation)} {...props} />;
+  }
+  // Still being read, for example after a reload, or nothing at all.
+  return scan || flow.uploading ? <Reading /> : <Home />;
+}
