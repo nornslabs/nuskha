@@ -5,10 +5,8 @@ import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { useAnswerMode } from "../../_store/answer-mode";
 import { answerHeard, clearError, sendQuestion, useStoredConversation, type Turn } from "../../_store/conversation";
 import { PACES, useSpeed } from "../../_store/speed";
-import { transcribeRecording } from "../ask-api";
 import { answerFor, sampleTurns } from "./reply";
 import type { Shown } from "./shown";
-import { useRecorder } from "./use-recorder";
 
 const ANSWER_KEY = "answer-";
 
@@ -43,68 +41,32 @@ function useAnswerAudio(key: string, turns: readonly Turn[], unheard: number | n
   };
 }
 
-/** A sample has no server: it answers with made-up replies and cannot record. */
+/** A sample has no server: it answers with made-up replies. */
 export function useConversation(shown: Shown) {
   const { scan, conversation: key, language } = shown;
   const seed = scan ? [] : sampleTurns(shown);
   const stored = useStoredConversation(key, seed);
-  const [draft, setDraft] = useState({ text: "", version: 0 });
-  const [transcribing, setTranscribing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [microphoneOff, setMicrophoneOff] = useState(false);
   const audio = useAnswerAudio(key, stored.turns, stored.unheard);
-  const pending = stored.pending || transcribing;
-
-  function reset() {
-    setProblem(null);
-    clearError(key);
-  }
-
-  async function transcribe(recording: Blob) {
-    if (!scan) return;
-    if (!recording.size) return setProblem(TEXT.voice.notHeard);
-    setTranscribing(true);
-    reset();
-    const heard = await transcribeRecording(scan, recording);
-    // Put in the box, so it can be corrected before it is sent.
-    if ("transcript" in heard) setDraft((old) => ({ text: heard.transcript, version: old.version + 1 }));
-    else setProblem(heard.problem);
-    setTranscribing(false);
-  }
-
-  const recorder = useRecorder({
-    onRecorded: (recording) => void transcribe(recording),
-    onUnavailable: () => setMicrophoneOff(true),
-  });
+  const pending = stored.pending;
 
   function send(text: string) {
     if (!text.trim() || pending) return;
     setProblem(null);
-    setDraft((old) => ({ ...old, text: "" }));
+    clearError(key);
     void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text.trim()) });
   }
 
   return {
     turns: stored.turns,
-    draft,
     pending,
-    microphoneOff,
     send,
     error: problem ?? stored.error ?? (audio.blocked ? TEXT.chat.tapToHear : null),
     isPlaying: audio.isPlaying,
     toggle: audio.toggle,
-    recording: recorder.recording,
-    level: recorder.level,
-    stopRecording: recorder.stop,
-    speak: () => {
-      if (!scan) return;
-      reset();
-      void recorder.toggle();
-    },
     add: () => {
       if (scan) setProblem(TEXT.chat.addUnsupported);
     },
-    closeMicrophoneOff: () => setMicrophoneOff(false),
   };
 }
 

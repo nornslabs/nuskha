@@ -36,6 +36,8 @@ export type ScreenData = {
   medicine?: number;
   /** A screen's extra state, such as "audio-loading". */
   variant?: string;
+  /** The screen Ask by voice was opened from. None from the test menu. */
+  askedFrom?: ScreenId;
 };
 
 export type Entry = {

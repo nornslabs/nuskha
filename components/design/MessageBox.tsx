@@ -6,7 +6,7 @@ import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
-import { ADD, MIC } from "./icons";
+import { ADD, ARROW_UP, MIC } from "./icons";
 
 export type MessageBoxProps = {
   /** Called with the typed message, trimmed and never empty. */
@@ -17,8 +17,6 @@ export type MessageBoxProps = {
   initialText?: string;
   disabled?: boolean;
 };
-
-const SEND = "M12 19V5M6 11l6-6 6 6";
 
 // Enter sends and Shift+Enter starts a new line. While an Indian-language
 // keyboard is still composing a word, Enter only confirms it (keyCode 229).
@@ -43,7 +41,7 @@ function MicOrSend({ typed, onMic, disabled }: { typed: boolean; onMic: () => vo
         disabled={disabled}
         onClick={typed ? undefined : onMic}
       >
-        <Icon d={typed ? SEND : MIC} />
+        <Icon d={typed ? ARROW_UP : MIC} />
       </IconButton>
       {!typed && <span aria-hidden data-ring className={styles.ring} />}
     </span>

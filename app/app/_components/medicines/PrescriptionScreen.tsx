@@ -67,16 +67,23 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
   );
 }
 
-/** The sample in the history entry, else the real prescription, else wherever that one has got to. */
-export function PrescriptionScreen(props: Omit<FrameProps, "shown">) {
+/** The sample in the history entry, else the real prescription once explained. */
+export function useShown(): Shown | null {
   const { entry, flow } = useApp();
   const sample = entry.data.prescription;
-  if (sample) return <Frame key={sample.id} shown={fromSample(sample)} {...props} />;
+  if (sample) return fromSample(sample);
 
   const { scan, explanation } = flow;
-  if (scan && explanation) {
-    return <Frame key={scan.id} shown={fromReal(scan, explanation)} {...props} />;
-  }
-  // Still being read, for example after a reload, or nothing at all.
-  return scan || flow.uploading ? <Reading /> : <Home />;
+  return scan && explanation ? fromReal(scan, explanation) : null;
+}
+
+/** Where to be with nothing to show: still being read, for example after a reload, or nothing at all. */
+export function NothingShown() {
+  const { flow } = useApp();
+  return flow.scan || flow.uploading ? <Reading /> : <Home />;
+}
+
+export function PrescriptionScreen(props: Omit<FrameProps, "shown">) {
+  const shown = useShown();
+  return shown ? <Frame key={shown.conversation} shown={shown} {...props} /> : <NothingShown />;
 }

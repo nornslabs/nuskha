@@ -9,3 +9,5 @@ export const LOCK = "M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
 export const SEND_PLANE = "M21 3 3 10.5l7 3.5 3.5 7ZM10 14 21 3";
 export const TICK = "M5 12.5l4.5 4.5L19 7.5";
 export const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
+export const ARROW_UP = "M12 19V5M6 11l6-6 6 6";
+export const MIC_OFF = `${MIC}M4 4l16 16`;

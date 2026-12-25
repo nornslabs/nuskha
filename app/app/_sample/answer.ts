@@ -2,6 +2,9 @@
 import { askCopy } from "@/lib/answer/copy";
 import type { Language, Medicine } from "@/lib/records";
 
+/** What a sample "hears" when asked by voice. */
+export const SAMPLE_QUESTION = "Can I take two tablets?";
+
 const ON_PAPER = /food|how many days|how long|how often/i;
 
 /** A medicine's own sentence when the question names it, otherwise the refusal (S7). */
