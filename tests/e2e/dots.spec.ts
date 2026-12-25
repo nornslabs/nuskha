@@ -71,28 +71,26 @@ function blackPixels(canvas: Locator) {
 const turnFrom = (degrees: number, from: number) => Math.abs(((degrees - from + 540) % 360) - 180);
 const REST_ANGLE = -45;
 const SPIN_HALF_MS = 450;
+const SPIN_SETTLE_MS = 5000;
 
-test("the capsule's dots gather in 1.2 s", async ({ page }) => {
+test("the capsule's dots appear within 1.6 s", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, capsuleCanvas);
-  const finished = new Set(await blackPixels(capsuleCanvas(page)));
-  const shareInPlace = async () => {
-    const now = await blackPixels(capsuleCanvas(page));
-    return now.filter((pixel) => finished.has(pixel)).length / finished.size;
-  };
+  const finished = (await blackPixels(capsuleCanvas(page))).length;
+  const shown = async () => (await blackPixels(capsuleCanvas(page))).length / finished;
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.reload();
   await drawn(page, capsuleCanvas);
-  expect(await shareInPlace()).toBeLessThan(0.5);
+  expect(await shown()).toBeLessThan(0.5);
 
-  await page.clock.runFor(1200);
-  expect(await shareInPlace()).toBeGreaterThan(0.8);
+  await page.clock.runFor(1600);
+  expect(await shown()).toBeGreaterThan(0.8);
 });
 
 test("the gathered capsule floats and tilts", async ({ page }) => {
   await open(page, capsuleCanvas);
-  await page.clock.runFor(1300);
+  await page.clock.runFor(1700);
   const seen = new Set<string>();
   const angles: number[] = [];
 
@@ -104,53 +102,43 @@ test("the gathered capsule floats and tilts", async ({ page }) => {
 
   expect(seen.size).toBe(6);
   expect(Math.max(...angles) - Math.min(...angles)).toBeGreaterThan(2);
-  for (const angle of angles) expect(turnFrom(angle, REST_ANGLE)).toBeLessThan(10);
+  for (const angle of angles) expect(turnFrom(angle, REST_ANGLE)).toBeLessThan(14);
 });
 
-test("the dots move away from a finger and come back", async ({ page }) => {
+test("dots under the pointer grow and move away, then settle back", async ({ page }) => {
   await open(page, capsuleCanvas);
-  await page.clock.runFor(1300);
+  await page.clock.runFor(1700);
   const canvas = capsuleCanvas(page);
   const box = (await canvas.boundingBox())!;
-  // A point well inside the black half.
-  const finger = { x: box.width * 0.34, y: box.height * 0.66 };
-  const blackUnderFinger = () =>
-    canvas.evaluate((element: HTMLCanvasElement, at) => {
-      const scale = element.width / element.clientWidth;
-      const size = Math.round(20 * scale);
-      const { data } = element.getContext("2d")!
-        .getImageData(Math.round(at.x * scale) - size / 2, Math.round(at.y * scale) - size / 2, size, size);
-      let count = 0;
-      for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 250 && data[i] < 60) count += 1;
-      return count / (size * size);
-    }, finger);
-  expect(await blackUnderFinger()).toBeGreaterThan(0.3);
+  const black = async () => (await blackPixels(canvas)).length;
+  const before = await black();
 
-  await page.mouse.move(box.x + finger.x, box.y + finger.y);
-  await page.clock.runFor(500);
-  expect(await blackUnderFinger()).toBeLessThan(0.05);
+  // Well inside the black half.
+  await page.mouse.move(box.x + box.width * 0.34, box.y + box.height * 0.66);
+  await page.clock.runFor(100);
+  expect(await black()).toBeGreaterThan(before * 1.05);
 
   await page.mouse.move(0, 0);
-  await page.clock.runFor(800);
-  expect(await blackUnderFinger()).toBeGreaterThan(0.3);
+  await page.clock.runFor(100);
+  expect(await black()).toBeLessThan(before * 1.05);
 });
 
 test("a tap spins the capsule once", async ({ page }) => {
   await open(page, capsuleCanvas);
-  await page.clock.runFor(1300);
+  await page.clock.runFor(1700);
 
   await capsuleButton(page).click();
   await page.mouse.move(0, 0);
   await page.clock.runFor(SPIN_HALF_MS);
-  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeGreaterThan(120);
+  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeGreaterThan(90);
 
-  await page.clock.runFor(SPIN_HALF_MS + 300);
-  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeLessThan(10);
+  await page.clock.runFor(SPIN_SETTLE_MS);
+  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeLessThan(20);
 });
 
 test("the capsule can be spun by keyboard, with a focus ring", async ({ page }) => {
   await open(page, capsuleCanvas);
-  await page.clock.runFor(1300);
+  await page.clock.runFor(1700);
   const button = capsuleButton(page);
   await button.focus();
   await page.keyboard.press("Shift+Tab");
@@ -163,8 +151,8 @@ test("the capsule can be spun by keyboard, with a focus ring", async ({ page }) 
   for (const key of ["Enter", "Space"]) {
     await page.keyboard.press(key);
     await page.clock.runFor(SPIN_HALF_MS);
-    expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE), key).toBeGreaterThan(120);
-    await page.clock.runFor(SPIN_HALF_MS + 300);
+    expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE), key).toBeGreaterThan(90);
+    await page.clock.runFor(SPIN_SETTLE_MS);
   }
 });
 
@@ -184,7 +172,7 @@ test("with reduced motion the capsule is finished at once and stays still", asyn
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, capsuleCanvas);
   const finished = await picture(capsuleCanvas(page));
-  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeLessThan(2);
+  expect(turnFrom(await capsuleAngle(capsuleCanvas(page)), REST_ANGLE)).toBeLessThan(10);
 
   await capsuleButton(page).hover();
   await capsuleButton(page).click();

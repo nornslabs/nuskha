@@ -11,3 +11,14 @@ test("a visitor opening / lands on the app home", async ({ page }) => {
     "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
   );
 });
+
+test("on iOS the installed app draws behind the status bar", async ({ page }) => {
+  await page.goto("/app");
+  const meta = (name: string) => page.locator(`meta[name="${name}"]`);
+
+  await expect(meta("viewport")).toHaveAttribute("content", /viewport-fit=cover/);
+  await expect(meta("apple-mobile-web-app-capable")).toHaveAttribute("content", "yes");
+  await expect(meta("apple-mobile-web-app-status-bar-style")).toHaveAttribute("content", "black-translucent");
+  // The haze starts at the very top of the screen.
+  expect((await page.locator("[data-haze]").boundingBox())!.y).toBe(0);
+});

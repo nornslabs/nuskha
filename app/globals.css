@@ -22,12 +22,23 @@
    * Headlines and buttons rise in turn: give each a later animation-delay.
    * A control can be tapped while it is still rising (R2.3).
    */
-  --animate-rise: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-rise: rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  /* A press springs back past its size. */
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  /* The dot of the step being worked on. */
+  --animate-beat: beat 0.7s ease-in-out infinite;
+
+  @keyframes beat {
+    50% {
+      scale: 1.18;
+    }
+  }
 
   @keyframes rise {
     from {
       opacity: 0;
-      translate: 0 16px;
+      translate: 0 22px;
     }
   }
 }
@@ -123,7 +134,6 @@ html {
 }
 
 /* A state can be forced with data-state, so the parts page can show it. */
-@custom-variant hovered (&:where(:enabled:hover, [data-state="hover"]));
 @custom-variant pressed (&:where(:enabled:active, [data-state="pressed"]));
 
 @layer base {
@@ -133,6 +143,7 @@ html {
     font-family: var(--font-sans);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
   /* R2.6: one focus ring for every control. */

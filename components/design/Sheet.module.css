@@ -35,13 +35,14 @@
 @media (max-width: 39.99rem) and (prefers-reduced-motion: no-preference) {
   .sheet[open] {
     animation-name: slide;
-    animation-duration: 0.3s;
-    animation-timing-function: ease-out;
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.2, 1.1, 0.4, 1);
   }
 }
 
 @keyframes slide {
   from {
-    translate: 0 100%;
+    translate: 0 60px;
+    opacity: 0;
   }
 }

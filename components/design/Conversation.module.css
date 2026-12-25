@@ -4,19 +4,19 @@
  */
 .word {
   animation-name: appear;
-  animation-duration: 0.3s;
-  animation-delay: calc(var(--word) * 0.07s);
+  animation-duration: 0.35s;
+  animation-timing-function: ease-out;
+  animation-delay: calc(0.1s + var(--word) * 0.07s);
   animation-fill-mode: backwards;
 }
 
 .playing .bar {
   animation-name: wave;
-  animation-duration: 0.6s;
-  /* Each bar starts part way through, so the wave looks like it travels. */
-  animation-delay: calc(var(--bar) * -0.17s);
+  animation-duration: 0.7s;
+  /* Bars start part way through, so the wave looks like it travels. */
+  animation-delay: calc(var(--bar) * -0.25s);
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
-  animation-direction: alternate;
 }
 
 /* The mic's ring. Unanimated, it is a still, faint circle. */
@@ -33,6 +33,21 @@
   animation-iteration-count: infinite;
 }
 
+/* A new message: yours pops from its corner, Nuskha's rises. */
+.mine {
+  transform-origin: 100% 100%;
+  animation-name: bubble;
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.3, 1.5, 0.5, 1);
+  animation-fill-mode: backwards;
+}
+.theirs {
+  animation-name: arrive;
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation-fill-mode: backwards;
+}
+
 /* R2.4: nothing is drawn while the page is hidden. */
 [data-paused] .word,
 [data-paused] .bar,
@@ -46,17 +61,30 @@
   }
 }
 @keyframes wave {
-  to {
-    scale: 1 0.35;
+  50% {
+    scale: 1 2.1;
   }
 }
 @keyframes ring {
   from {
-    opacity: 0.6;
+    opacity: 0.45;
   }
-  70%,
+  60%,
   to {
-    scale: 1.35;
+    scale: 1.65;
     opacity: 0;
+  }
+}
+@keyframes bubble {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.86;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 22px;
   }
 }

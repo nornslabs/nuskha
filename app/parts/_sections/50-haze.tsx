@@ -35,7 +35,7 @@ const EXAMPLES: { size: HazeSize; use: string; text: ReactNode }[] = [
     text: (
       <>
         <p className="text-medicine">{SAMPLE.settings}</p>
-        <p className="text-label mt-8 text-ink-secondary">{SAMPLE.answers}</p>
+        <p className="text-label mt-24 text-ink-secondary">{SAMPLE.answers}</p>
       </>
     ),
   },

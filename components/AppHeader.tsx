@@ -19,7 +19,7 @@ export function AppHeader({ title, language, onNewPrescription }: AppHeaderProps
   const words = TEXT.header;
 
   return (
-    <header className="flex items-center px-2 py-1">
+    <header className="flex items-center px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
       <IconButton variant="text" label={words.menu}>
         <Icon d={MENU} />
       </IconButton>

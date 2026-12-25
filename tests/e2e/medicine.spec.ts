@@ -42,11 +42,11 @@ const timing = (element: Locator) =>
   });
 
 test("cards rise 0.13 s apart, then their dots pop", async ({ page }) => {
-  expect(await timing(card(page, "boxes"))).toEqual(["0.6s", "0s"]);
-  expect(await timing(card(page, "unclear"))).toEqual(["0.6s", "0.13s"]);
-  expect(await timing(card(page, "sentence"))).toEqual(["0.6s", "0.26s"]);
+  expect(await timing(card(page, "boxes"))).toEqual(["0.6s", "0.1s"]);
+  expect(await timing(card(page, "unclear"))).toEqual(["0.6s", "0.23s"]);
+  expect(await timing(card(page, "sentence"))).toEqual(["0.6s", "0.36s"]);
   const pop = card(page, "unclear").getByRole("img").first().locator(":scope > span").first();
-  expect(await timing(pop)).toEqual(["0.5s", "0.73s"]);
+  expect(await timing(pop)).toEqual(["0.5s", "0.56s"]);
 
   // Each really runs, moving only position, size and opacity (R2.1).
   const properties = await card(page, "unclear").evaluate((element) =>

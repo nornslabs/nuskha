@@ -49,8 +49,11 @@ test("an answer appears word by word, 0.07 s apart", async ({ page }) => {
   await page.getByRole("button", { name: "Show the answer again" }).click();
 
   const words = await animations(page.getByTestId("message-appear"));
-  expect(words.map((w) => Math.round(w.delay))).toEqual([0, 70, 140, 210, 280, 350, 420]);
-  for (const word of words) expect(new Set(word.properties)).toEqual(new Set(["opacity"]));
+  // The bubble itself rises first, with no delay; then its words.
+  const [bubble, ...appearing] = words;
+  expect(bubble.delay).toBe(0);
+  expect(appearing.map((w) => Math.round(w.delay))).toEqual([100, 170, 240, 310, 380, 450, 520]);
+  for (const word of appearing) expect(new Set(word.properties)).toEqual(new Set(["opacity"]));
 });
 
 test("a screen reader gets the whole answer once", async ({ page }) => {

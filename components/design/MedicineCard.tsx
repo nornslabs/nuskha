@@ -22,6 +22,7 @@ export function MedicineCard({ medicine, index = 0, playing = false }: MedicineC
 
   return (
     <article
+      data-playing={playing || undefined}
       className={classNames(
         "flex flex-wrap items-center gap-3 rounded-3xl border border-hairline bg-card p-4 wrap-anywhere",
         styles.card,
@@ -41,7 +42,7 @@ export function MedicineCard({ medicine, index = 0, playing = false }: MedicineC
       {boxes && (
         <div className="flex items-start gap-1">
           {DOSE_TIMES.map((time, i) => (
-            <TabletDot key={time} time={time} amount={boxes[i]} unit={unit} pulsing={playing} />
+            <TabletDot key={time} index={i} time={time} amount={boxes[i]} unit={unit} pulsing={playing} />
           ))}
         </div>
       )}
