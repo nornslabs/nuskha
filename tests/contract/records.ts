@@ -31,6 +31,7 @@ export function aPrescription(changes: Partial<Prescription> = {}): Prescription
     status: "ready",
     medicines: [],
     summary: "Two medicines.",
+    explanationSummary: null,
     safetyLine: "This explains what your prescription says.",
     notSurePrescription: false,
     photoPath: null,

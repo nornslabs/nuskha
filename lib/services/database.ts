@@ -125,6 +125,36 @@ export const supabaseDatabase: DatabaseService = {
     return { prescriptionId: id, state: state.data };
   },
 
+  async claimSpeechCache({ key, path, leaseToken, leaseSeconds }) {
+    const result = await createAdminClient().rpc("claim_speech_cache", {
+      p_cache_key: key,
+      p_storage_path: path,
+      p_lease_token: leaseToken,
+      p_lease_seconds: leaseSeconds,
+    });
+    check("claim speech cache", result);
+    return parse("claim speech cache", z.enum(["claimed", "pending", "ready"]), result.data);
+  },
+
+  async completeSpeechCache(key, leaseToken) {
+    const result = await createAdminClient().rpc("complete_speech_cache", {
+      p_cache_key: key,
+      p_lease_token: leaseToken,
+    });
+    check("complete speech cache", result);
+    return parse("complete speech cache", z.boolean(), result.data);
+  },
+
+  async releaseSpeechCache(key, leaseToken) {
+    check(
+      "release speech cache",
+      await createAdminClient().rpc("release_speech_cache", {
+        p_cache_key: key,
+        p_lease_token: leaseToken,
+      }),
+    );
+  },
+
   async claimScanStep(id, leaseToken, leaseSeconds) {
     const result = await createAdminClient().rpc("claim_scan_step", {
       p_prescription_id: id,

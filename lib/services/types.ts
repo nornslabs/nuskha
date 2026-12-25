@@ -48,6 +48,7 @@ export type SarvamService = Service & {
 export type RateLimit = { key: string; limit: number; windowSeconds: number };
 /** `retryAfterMs` is how long until a slot frees up. */
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMs: number };
+export type SpeechCacheClaim = "claimed" | "pending" | "ready";
 
 export type DatabaseService = Service & {
   /**
@@ -59,6 +60,14 @@ export type DatabaseService = Service & {
   deletePrescription(id: string): Promise<void>;
   createScanWorkflow(workflow: ScanWorkflowRecord): Promise<void>;
   findScanWorkflow(id: string): Promise<ScanWorkflowRecord | null>;
+  claimSpeechCache(input: {
+    key: string;
+    path: string;
+    leaseToken: string;
+    leaseSeconds: number;
+  }): Promise<SpeechCacheClaim>;
+  completeSpeechCache(key: string, leaseToken: string): Promise<boolean>;
+  releaseSpeechCache(key: string, leaseToken: string): Promise<void>;
   claimScanStep(id: string, leaseToken: string, leaseSeconds: number): Promise<boolean>;
   finishScanStep(
     id: string,

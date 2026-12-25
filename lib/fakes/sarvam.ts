@@ -37,11 +37,19 @@ export const fakeSarvam: SarvamService = {
   },
   async chat(request) {
     record("chat", request);
-    return { id: "fake-chat", choices: [], created: 0, model: request.model, object: "chat.completion" };
+    const response = state.sarvamChatResponses.shift();
+    return (response ?? {
+      id: "fake-chat",
+      choices: [],
+      created: 0,
+      model: request.model,
+      object: "chat.completion",
+    }) as Awaited<ReturnType<SarvamService["chat"]>>;
   },
   async speak(request) {
     record("speak", request);
-    return { request_id: "fake-speech", audios: [""] };
+    await respond("sarvam");
+    return { request_id: "fake-speech", audios: [Buffer.from("fake-wav").toString("base64")] };
   },
   async transcribe(request) {
     record("transcribe", request);

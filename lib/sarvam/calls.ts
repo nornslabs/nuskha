@@ -61,8 +61,15 @@ export function jobResults(jobId: string) {
   return attempt("job results", () => sarvam().jobResults(jobId, options));
 }
 
-export function explain(request: Omit<ChatRequest, "model">) {
-  return attempt("explain", () => sarvam().chat({ ...request, model: MODELS.explain }, options));
+type ExplainRequest = Omit<ChatRequest, "model" | "reasoning_effort"> & {
+  reasoning_effort?: ChatRequest["reasoning_effort"] | null;
+};
+
+export function explain(request: ExplainRequest) {
+  return attempt(
+    "explain",
+    () => sarvam().chat({ ...request, model: MODELS.explain } as ChatRequest, options),
+  );
 }
 
 export function answer(request: Omit<ChatRequest, "model">) {
