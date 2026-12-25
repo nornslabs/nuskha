@@ -252,4 +252,19 @@ export const fakeDatabase: DatabaseService = {
     await respond("database");
     state.dailyFamilyAlerts.add(`${prescriptionId}:${medicine.toLowerCase()}:${dayKey}`);
   },
+
+  async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
+    await respond("database");
+    for (const attempt of state.callAttempts.values()) {
+      if (
+        attempt.prescriptionId === prescriptionId &&
+        attempt.kind === "family" &&
+        attempt.createdAt >= startIso &&
+        attempt.createdAt < endIso
+      ) {
+        return true;
+      }
+    }
+    return false;
+  },
 };

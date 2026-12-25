@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CallWorkflowError, getConsentSummary, placePatientCall, saveConsent } from "@/lib/calls/workflow";
+import { CallWorkflowError, getConsentSummary, placeFamilyCall, placePatientCall, saveConsent } from "@/lib/calls/workflow";
 import { errorCode } from "@/lib/errors";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -66,12 +66,33 @@ export async function PUT(request: Request, context: RouteContext): Promise<Resp
   }
 }
 
+const callKindSchema = z.strictObject({
+  kind: z.enum(["patient", "family"]).optional(),
+});
+
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
+  let kind: "patient" | "family" = "patient";
+  const raw = await request.text().catch(() => "");
+  if (raw.trim().length > 0) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(raw);
+    } catch {
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    }
+    const parsed = callKindSchema.safeParse(parsedJson);
+    if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
+    kind = parsed.data.kind ?? "patient";
+  }
+
+  const secret = request.headers.get("x-prescription-secret");
   try {
-    const placed = await placePatientCall(id, request.headers.get("x-prescription-secret"));
+    const placed = kind === "family"
+      ? await placeFamilyCall(id, secret)
+      : await placePatientCall(id, secret);
     return placed
       ? Response.json(placed, { headers: { "Cache-Control": "no-store" } })
       : Response.json({ error: "not_found" }, { status: 404 });

@@ -18,6 +18,21 @@ export function isVoiceAgentConfigured(): boolean {
   return REQUIRED_VOICE_ENV.every((name) => Boolean(process.env[name]?.trim()));
 }
 
+function resolveAppConfig(kind: "patient" | "family"): { appId: string; appVersion: string } | null {
+  if (kind === "family") {
+    const familyAppId = process.env.SARVAM_FAMILY_VOICE_AGENT_APP_ID?.trim() ?? "";
+    if (!familyAppId) return null;
+    return {
+      appId: familyAppId,
+      appVersion: process.env.SARVAM_FAMILY_VOICE_AGENT_APP_VERSION?.trim() || "1",
+    };
+  }
+  return {
+    appId: process.env.SARVAM_VOICE_AGENT_APP_ID?.trim() ?? "",
+    appVersion: process.env.SARVAM_VOICE_AGENT_APP_VERSION?.trim() || "1",
+  };
+}
+
 export type PlaceOutboundCallInput = {
   to: string;
   kind: "patient" | "family";
@@ -53,6 +68,12 @@ export async function placeOutboundCall({
 
   let attemptId: string;
 
+  const appConfig = resolveAppConfig(kind);
+  if (!appConfig) {
+    return { disabled: true };
+  }
+  const { appId, appVersion } = appConfig;
+
   if (process.env.NUSKHA_FAKES === "1") {
     const failure = state.failures.get("sarvam");
     if (failure) throw failure;
@@ -62,6 +83,8 @@ export async function placeOutboundCall({
       request: {
         kind: "voice_agent_outbound",
         callKind: kind,
+        appId,
+        appVersion,
         attemptId,
         userPhoneNumber: to,
         languageName,
@@ -73,8 +96,6 @@ export async function placeOutboundCall({
     const orgId = process.env.SARVAM_ORG_ID!.trim();
     const workspaceId = process.env.SARVAM_WORKSPACE_ID!.trim();
     const apiKey = process.env.SARVAM_VOICE_AGENTS_API_KEY!.trim();
-    const appId = process.env.SARVAM_VOICE_AGENT_APP_ID!.trim();
-    const appVersion = process.env.SARVAM_VOICE_AGENT_APP_VERSION!.trim();
     const connectionId = process.env.SARVAM_TELEPHONY_CONNECTION_ID!.trim();
     const agentPhoneNumber = process.env.SARVAM_AGENT_PHONE_NUMBER!.trim();
 
