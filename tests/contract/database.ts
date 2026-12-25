@@ -129,6 +129,21 @@ export function databaseContract(database: () => DatabaseService) {
       expect(await database().findShareLink(`${link.token}x`)).toBeNull();
     });
 
+    test("removes one prescription's share links and names their audio", async () => {
+      const [prescription, other] = [aPrescription(), aPrescription()];
+      await database().savePrescription(prescription);
+      await database().savePrescription(other);
+      const link = aShareLink(prescription.id);
+      const kept = aShareLink(other.id);
+      await database().saveShareLink(link);
+      await database().saveShareLink(kept);
+
+      expect(await database().deleteShareLinks(prescription.id)).toEqual([link.audioPath]);
+
+      expect(await database().findShareLink(link.token)).toBeNull();
+      expect(await database().findShareLink(kept.token)).toEqual(kept);
+    });
+
     test("refuses a token that is already taken", async () => {
       const prescription = aPrescription();
       await database().savePrescription(prescription);

@@ -11,6 +11,8 @@ export type DeviceSavedPrescription = {
   medicines: Medicine[];
   clips: Record<string, string>;
   messages: Message[];
+  /** The language was changed away from this copy's, so it is explained again before it is shown (R3.17). */
+  outdated?: boolean;
 };
 
 export type PendingServerDelete = {
@@ -112,6 +114,14 @@ export function setSavedPerson(id: string, person: string | null, storage?: Stor
   });
   if (updated) writeJson(store, SAVED_KEY, next);
   return updated;
+}
+
+/** Marks a copy in another language than the one now chosen. It is kept, for when that changes back. */
+export function markSavedOutdated(id: string, storage?: Storage): DeviceSavedPrescription[] {
+  const store = getStorage(storage);
+  const next = listSavedPrescriptions(storage).map((item) => (item.id === id ? { ...item, outdated: true } : item));
+  writeJson(store, SAVED_KEY, next);
+  return next;
 }
 
 /** Removes one prescription from device storage (R7.21). */

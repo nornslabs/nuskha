@@ -113,7 +113,8 @@ export function useEntry(start: ScreenId): Entry {
 export function useHoldBack(active: boolean) {
   useEffect(() => {
     if (!active) return;
-    heldDepth = stored()?.depth ?? 0;
+    // A sheet that is on its way out is not the screen to hold.
+    heldDepth = (stored()?.depth ?? 0) - (closingSheet ? 1 : 0);
     return () => {
       heldDepth = null;
     };
