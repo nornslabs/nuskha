@@ -27,6 +27,18 @@ export const explanation = {
   notReady: "The explanation is not ready yet.",
 } as const;
 
+// The panel beside the chat on a large screen (R8.3).
+export const panel = {
+  label: "Prescription",
+  everyDay: "Every day",
+  /** Medicines the paper gives no times for (R8.4). */
+  other: "Other",
+  nothing: "Nothing",
+  // Run on after a medicine's name: "Metformin, 2 tablets, after food".
+  amount: (amount: string, unit: string, plural: boolean) => `, ${amount} ${unit}${plural ? "s" : ""}`,
+  also: (text: string) => `, ${text.toLowerCase()}`,
+} as const;
+
 // The Medicines screen.
 export const medicines = {
   count: (count: number) => (count === 1 ? "1 medicine" : `${count} medicines`),
