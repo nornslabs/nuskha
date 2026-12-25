@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { getSavedPrescription, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
+import { hydrateTurns } from "../../_store/conversation";
 import { savedLanguage } from "../../_store/language";
 import * as api from "../scan-api";
 import { keepOnDevice } from "./device-copy";
@@ -17,6 +18,7 @@ type Poll = {
   explain: Explain;
   fallBack: FallBack;
   onSaved: (items: DeviceSavedPrescription[]) => void;
+  onConversationId?: (scanId: string, conversationId: string) => void;
 };
 
 /** After a reload the server may be out of reach: the phone's copy stands in, as from the saved list. */
@@ -26,7 +28,7 @@ function openKeptCopy({ id }: api.Scan, cause: unknown, { show, fallBack }: Pick
   fallBack(kept, cause, TEXT.app.scanUnavailable);
 }
 
-export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack, onSaved }: Poll) {
+export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId }: Poll) {
   useEffect(() => {
     if (!scan || offlineOpened) return;
     const current = scan;
@@ -37,11 +39,17 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
         try {
           const result = await api.fetchScan(current);
           if (!active) return;
-          if (result.conversationId) api.saveConversationId(result.conversationId);
-          const { status, summary, timedOut, explanation } = result;
+          if (result.conversationId) {
+            api.saveConversationId(result.conversationId);
+            onConversationId?.(current.id, result.conversationId);
+          }
+          const { status, summary, timedOut, explanation, turns } = result;
 
           if (status === "ready") {
             const language = savedLanguage();
+            if (turns) {
+              hydrateTurns(current.id, turns, explanation?.language ?? language ?? "en-IN");
+            }
             if (explanation && (!language || explanation.language === language)) {
               onSaved(keepOnDevice(current, explanation));
               show({ status, summary, timedOut, explanation, error: null, savedIn: null, recording: false });
@@ -64,5 +72,5 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
     return () => {
       active = false;
     };
-  }, [scan, offlineOpened, restart, show, explain, fallBack, onSaved]);
+  }, [scan, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId]);
 }

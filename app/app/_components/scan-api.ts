@@ -65,7 +65,11 @@ export function savedScan(): Scan | null {
     if (!value) return null;
     const saved = JSON.parse(value) as Partial<Scan>;
     if (typeof saved.id === "string" && typeof saved.secret === "string") {
-      return { id: saved.id, secret: saved.secret };
+      return {
+        id: saved.id,
+        secret: saved.secret,
+        ...(typeof saved.conversationId === "string" ? { conversationId: saved.conversationId } : {}),
+      };
     }
   } catch {
     // Unreadable, so it is removed below.
@@ -134,8 +138,8 @@ export async function uploadScan(
   const form = new FormData();
   form.set("file", file);
   form.set("language", language);
-  const existingConvId = conversationId?.trim() || savedConversationId();
-  if (existingConvId) form.set("conversation_id", existingConvId);
+  const targetConvId = conversationId?.trim() || null;
+  if (targetConvId) form.set("conversation_id", targetConvId);
   const response = await fetch("/api/scan", { method: "POST", body: form });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? "upload_failed");
@@ -143,7 +147,7 @@ export async function uploadScan(
   return {
     id: result.id as string,
     secret: result.secret as string,
-    conversationId: (result.conversationId as string | null | undefined) ?? existingConvId ?? null,
+    conversationId: (result.conversationId as string | null | undefined) ?? targetConvId,
   };
 }
 

@@ -6,8 +6,9 @@ import { useAnswerMode } from "../../_store/answer-mode";
 import {
   answerHeard,
   clearError,
-  hasConversation,
   hydrateTurns,
+  isHydrated,
+  loadSessionTurns,
   sendQuestion,
   useStoredConversation,
   type Turn,
@@ -61,11 +62,13 @@ export function useConversation(shown: Shown) {
   const pending = stored.pending;
 
   useEffect(() => {
-    if (!scan || hasConversation(key)) return;
+    if (!scan) return;
+    loadSessionTurns(key);
+    if (isHydrated(key)) return;
     let active = true;
     void fetchScan(scan)
       .then((res) => {
-        if (active && res.turns?.length) hydrateTurns(key, res.turns, language);
+        if (active && res.turns) hydrateTurns(key, res.turns, language);
       })
       .catch(() => {});
     return () => {

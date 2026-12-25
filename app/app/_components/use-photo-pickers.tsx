@@ -27,9 +27,15 @@ export type PhotoPickers = {
   inputs: ReactNode;
 };
 
+type PhotoPickerOptions = {
+  /** Only set when uploading from inside an open conversation. */
+  conversationId?: string | null;
+};
+
 /** The camera or webcam, the file chooser and dropped files. An accepted file goes to Check the photo. */
-export function usePhotoPickers(): PhotoPickers {
+export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers {
   const { flow } = useApp();
+  const targetConversationId = options.conversationId ?? null;
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const refused = useCameraRefused();
@@ -44,7 +50,7 @@ export function usePhotoPickers(): PhotoPickers {
   }
 
   function take(file: File, source: PhotoSource) {
-    if (flow.choose(file, source)) showPhoto();
+    if (flow.choose(file, source, targetConversationId)) showPhoto();
   }
 
   function picked(source: PhotoSource) {

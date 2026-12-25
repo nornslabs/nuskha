@@ -6,14 +6,12 @@ import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
 import { Message } from "@/components/design/Message";
 import type { Medicine } from "@/lib/records";
-import { comparePrescriptions } from "@/lib/scan/compare";
 import { TEXT } from "@/lib/text";
 import { useSheet } from "../../_nav/navigation";
-import { useApp } from "../app-context";
 import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
-import { fetchConversation, savedConversationId, type ConversationResponse } from "../scan-api";
+import { fetchConversation, urlConversationId, type ConversationResponse } from "../scan-api";
 import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
@@ -76,7 +74,6 @@ function testAudio(variant: string | undefined): Clip["load"] | null {
 }
 
 export function MedicinesView({ shown, chat, variant, onRetake, onSend }: MedicinesViewProps) {
-  const { flow } = useApp();
   const player = useClipPlayer();
   const { play } = player;
   const lang = shown.language.slice(0, 2);
@@ -96,47 +93,29 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
     if (load) play([{ key: "summary", load }]);
   }, [variant, play]);
 
+  const activeConvId = shown.scan?.conversationId ?? urlConversationId();
+
   useEffect(() => {
     const scan = shown.scan;
-    const convId = scan?.conversationId ?? savedConversationId();
-    if (!scan || !convId) return;
+    if (!scan || !activeConvId) return;
     let active = true;
-    void fetchConversation(convId, scan.secret)
+    void fetchConversation(activeConvId, scan.secret)
       .then((data) => {
         if (active) setConvData(data);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setConvData(null);
+      });
     return () => {
       active = false;
     };
-  }, [shown.scan]);
+  }, [shown.scan, activeConvId]);
 
   const busy = own.status === "loading" || own.status === "playing";
-  const earlierScans = convData && convData.scans.length > 0
-    ? convData.scans.filter((s) => s.id !== shown.scan?.id)
-    : flow.savedItems
-        .filter((item) => item.id !== shown.scan?.id)
-        .map((item) => ({
-          id: item.id,
-          createdAt: item.createdAt,
-          person: item.person,
-          language: item.language,
-          status: "ready" as const,
-          summary: item.summary,
-          explanationSummary: item.summary,
-          safetyLine: item.safetyLine,
-          medicines: item.medicines,
-          notSurePrescription: item.notSurePrescription,
-          turns: [],
-        }));
-  const comparison =
-    convData?.comparison ??
-    (earlierScans.length > 0
-      ? comparePrescriptions(
-          shown.medicines,
-          earlierScans.flatMap((s) => s.medicines),
-        )
-      : null);
+  const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;
+  // Only compare and list scans that belong to this same conversation.
+  const earlierScans = currentConv ? currentConv.scans.filter((s) => s.id !== shown.scan?.id) : [];
+  const comparison = earlierScans.length > 0 ? (currentConv?.comparison ?? null) : null;
 
   useEffect(() => {
     return () => {

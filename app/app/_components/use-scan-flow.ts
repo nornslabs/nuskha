@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Language } from "@/lib/records";
 import { getSavedPrescription, listSavedPrescriptions, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
@@ -41,10 +41,13 @@ function useRestore({ onStart, setScan, setSavedItems }: Restore) {
       ? (activeSaved?.id === urlId ? activeSaved : getSavedPrescription(urlId))
       : null;
     const restored = fromUrl
-      ? { id: fromUrl.id, secret: fromUrl.secret }
-      : urlId
-        ? null
-        : activeSaved;
+      ? {
+          id: fromUrl.id,
+          secret: fromUrl.secret,
+          conversationId:
+            activeSaved?.id === fromUrl.id ? activeSaved.conversationId : api.savedConversationId(),
+        }
+      : null;
     if (restored) api.saveScan(restored);
     startTransition(() => {
       if (restored) setScan(restored);
@@ -114,6 +117,7 @@ function useStartOver(generationRef: RefObject<number>, show: Show, clear: () =>
     const left = api.savedScan();
     if (left) void dropPhotoCopy(left.id);
     api.forgetScan();
+    api.forgetConversationId();
     clear();
     show(BLANK_VIEW);
   };
@@ -133,10 +137,26 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   useRestore({ onStart, setScan, setSavedItems });
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
-  useScanPoll({ scan, offlineOpened: view.offlineOpened, restart, show, explain, fallBack, onSaved: setSavedItems });
+  const onConversationId = useCallback((scanId: string, conversationId: string) => {
+    setScan((prev) => {
+      if (!prev || prev.id !== scanId || prev.conversationId === conversationId) return prev;
+      const updated = { ...prev, conversationId };
+      api.saveScan(updated);
+      return updated;
+    });
+  }, []);
+  useScanPoll({
+    scan,
+    offlineOpened: view.offlineOpened,
+    restart,
+    show,
+    explain,
+    fallBack,
+    onSaved: setSavedItems,
+    onConversationId,
+  });
   const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({
     language,
-    conversationId: scan?.conversationId ?? null,
     show,
     setScan,
     generationRef,

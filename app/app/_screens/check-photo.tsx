@@ -85,7 +85,7 @@ export default function CheckPhoto() {
 
   function use() {
     if (sample) return navigate("reading", { prescription: SAMPLE.reading });
-    if (photo) void flow.upload(photo.file);
+    if (photo) void flow.upload(photo.file, photo.conversationId ?? null);
   }
 
   return (
