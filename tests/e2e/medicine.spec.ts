@@ -28,6 +28,13 @@ test("shows dots filled, empty and pulsing, each with a label", async ({ page })
   await expect(page.getByTestId("dot-pulsing").getByRole("img", { name: "Morning, 1 tablet" })).toBeVisible();
 });
 
+test("shows a card while its audio plays, with its dots pulsing", async ({ page }) => {
+  const morning = card(page, "playing").getByRole("img", { name: "Morning, 1 tablet" }).locator("[data-dot]");
+
+  await expect(morning).toHaveCSS("animation-iteration-count", "infinite");
+  await expect(card(page, "boxes").locator("[data-dot]").first()).toHaveCSS("animation-name", "none");
+});
+
 const timing = (element: Locator) =>
   element.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -68,7 +75,7 @@ test("cards fit a 360-wide phone at Large text", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.getByRole("button", { name: "Large", exact: true }).click();
 
-  for (const id of ["boxes", "unclear", "sentence"]) {
+  for (const id of ["boxes", "unclear", "sentence", "playing"]) {
     const overflow = await card(page, id).evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(overflow, id).toBeLessThanOrEqual(0);
   }

@@ -9,6 +9,7 @@ import { Section } from "../_components/Section";
 
 // Sample values only, never real prescription data.
 const ANSWER = "Yes. One tablet every morning, before food.";
+const TYPED = "How many days?";
 const REPLAY = "Show the answer again";
 
 function Messages() {
@@ -32,13 +33,20 @@ function Messages() {
   );
 }
 
-function Audio() {
-  const [playing, setPlaying] = useState(false);
+function PlayableRow({ startsPlaying = false }: { startsPlaying?: boolean }) {
+  const [playing, setPlaying] = useState(startsPlaying);
 
+  return <AudioRow playing={playing} onToggle={() => setPlaying(!playing)} originalLine="1-0-0 BF x 15 d" />;
+}
+
+function Audio() {
   return (
     <Section title="Audio row">
       <div data-testid="audio-row">
-        <AudioRow playing={playing} onToggle={() => setPlaying(!playing)} originalLine="1-0-0 BF x 15 d" />
+        <PlayableRow />
+      </div>
+      <div data-testid="audio-row-playing">
+        <PlayableRow startsPlaying />
       </div>
     </Section>
   );
@@ -46,19 +54,23 @@ function Audio() {
 
 function Box() {
   const [log, setLog] = useState("Nothing yet");
+  const actions = {
+    onSend: (message: string) => setLog(`Sent: ${message}`),
+    onAdd: () => setLog("Add"),
+    onMic: () => setLog("Speak"),
+  };
 
   return (
     <Section title="Message box">
       <div data-testid="message-box">
-        <MessageBox
-          onSend={(message) => setLog(`Sent: ${message}`)}
-          onAdd={() => setLog("Add")}
-          onMic={() => setLog("Speak")}
-        />
+        <MessageBox {...actions} />
       </div>
       <p data-testid="message-box-log" className="text-label text-ink-secondary wrap-anywhere">
         {log}
       </p>
+      <div data-testid="message-box-typed">
+        <MessageBox {...actions} initialText={TYPED} />
+      </div>
     </Section>
   );
 }

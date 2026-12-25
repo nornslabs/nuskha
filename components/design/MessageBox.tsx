@@ -13,6 +13,8 @@ export type MessageBoxProps = {
   onSend: (message: string) => void;
   onAdd: () => void;
   onMic: () => void;
+  /** What is already typed, such as a question kept from before. */
+  initialText?: string;
 };
 
 const SEND = "M12 19V5M6 11l6-6 6 6";
@@ -47,8 +49,8 @@ function MicOrSend({ typed, onMic }: { typed: boolean; onMic: () => void }) {
 }
 
 /** Add, type, and speak or send. */
-export function MessageBox({ onSend, onAdd, onMic }: MessageBoxProps) {
-  const [text, setText] = useState("");
+export function MessageBox({ onSend, onAdd, onMic, initialText = "" }: MessageBoxProps) {
+  const [text, setText] = useState(initialText);
   const message = text.trim();
   const words = TEXT.conversation;
 

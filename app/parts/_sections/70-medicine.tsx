@@ -25,7 +25,7 @@ const SAMPLE: Medicine = {
   clipPath: null,
 };
 
-const CARDS: { id: string; medicine: Medicine }[] = [
+const CARDS: { id: string; medicine: Medicine; playing?: boolean }[] = [
   { id: "boxes", medicine: SAMPLE },
   {
     id: "unclear",
@@ -35,6 +35,7 @@ const CARDS: { id: string; medicine: Medicine }[] = [
     id: "sentence",
     medicine: { ...SAMPLE, name: ok("Metformin"), strength: ok("500 mg"), frequency: ok("BD"), timesPerDay: ok(2), boxes: notWritten, foodTiming: ok("After"), days: ok(30) },
   },
+  { id: "playing", medicine: { ...SAMPLE, name: ok("Atorvastatin"), strength: ok("10 mg") }, playing: true },
 ];
 
 const DOTS = [
@@ -46,9 +47,9 @@ const DOTS = [
 export default function Medicines() {
   return (
     <Section title="Medicine cards">
-      {CARDS.map(({ id, medicine }, index) => (
+      {CARDS.map(({ id, medicine, playing }, index) => (
         <div key={id} data-testid={`card-${id}`}>
-          <MedicineCard medicine={medicine} index={index} />
+          <MedicineCard medicine={medicine} index={index} playing={playing} />
         </div>
       ))}
       <div className="flex flex-wrap gap-6">

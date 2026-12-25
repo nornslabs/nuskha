@@ -118,6 +118,16 @@ test("with reduced motion a playing wave is still", async ({ page }) => {
   await expect(wave(page).locator("> *").first()).toHaveCSS("scale", "none");
 });
 
+test("shows the playing row and the typed message box without any tap", async ({ page }) => {
+  const playing = page.getByTestId("audio-row-playing");
+  await expect(playing.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect.poll(() => playStates(playing.locator("[data-wave]"))).toEqual(["running"]);
+
+  const typed = page.getByTestId("message-box-typed");
+  await expect(typed.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect(typed.locator("[data-ring]")).toHaveCount(0);
+});
+
 const box = (page: Page) => page.getByTestId("message-box");
 const field = (page: Page) => box(page).getByRole("textbox", { name: "Ask about your prescription" });
 const action = (page: Page, name: "Speak" | "Send") => box(page).getByRole("button", { name, exact: true });
@@ -166,6 +176,8 @@ test("the whole message box works by keyboard with a visible focus ring", async 
   await expect(row(page).getByRole("button", { name: "Stop" })).toBeFocused();
 
   await page.keyboard.press("Tab");
+  await focused(page.getByTestId("audio-row-playing").getByRole("button", { name: "Stop" }));
+  await page.keyboard.press("Tab");
   await focused(box(page).getByRole("button", { name: "Add" }));
   await page.keyboard.press("Enter");
   await expect(log(page)).toHaveText("Add");
@@ -212,7 +224,7 @@ test("everything fits a 360-wide phone at Large text", async ({ page }) => {
   const fits = async (element: Locator, name: string) =>
     expect(await element.evaluate((node) => node.scrollWidth - node.clientWidth), name).toBeLessThanOrEqual(0);
 
-  for (const id of ["message-patient", "message-nuskha", "message-appear", "audio-row", "message-box"]) {
+  for (const id of ["message-patient", "message-nuskha", "message-appear", "audio-row", "audio-row-playing", "message-box", "message-box-typed"]) {
     await fits(page.getByTestId(id), id);
   }
   // The placeholder wraps rather than being cut.
