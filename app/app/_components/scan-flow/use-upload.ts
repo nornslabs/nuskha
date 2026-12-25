@@ -2,6 +2,7 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
+import { stoppedOffline } from "../../_nav/navigation";
 import * as api from "../scan-api";
 import { BLANK_VIEW, type Show } from "./view";
 
@@ -41,6 +42,8 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
   }
 
   async function upload(file: File) {
+    // The photo stays chosen, to be sent once there is a connection.
+    if (stoppedOffline()) return;
     // A new file replaces whatever was on screen.
     generationRef.current += 1;
     const asked = generationRef.current;
