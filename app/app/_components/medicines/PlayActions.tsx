@@ -56,7 +56,7 @@ export function PlayActions({ player, scan, onPlayAll, onPlaySlowly, onSend }: P
         return;
       }
       if (!res.ok) {
-        setCallNote(data?.error === "outside_hours" ? "Calls are placed between 8 AM and 9 PM." : "Could not place call just now.");
+        setCallNote("Could not place call just now.");
         return;
       }
       setCallNote("Call placed. Answer your phone.");

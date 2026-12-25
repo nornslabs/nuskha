@@ -9,7 +9,7 @@ import { createShareLink } from "@/lib/share/workflow";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
 import type { CallAttemptStatus, CallConsentRecord, CallTakenStatus } from "./types";
 
-const TIME_HHMM = /^(?:0[89]|1\d|20):[0-5]\d$/;
+const TIME_HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const LANGUAGE_NAME: Record<Language, string> = {
   "en-IN": "English",
@@ -29,7 +29,6 @@ export class CallWorkflowError extends Error {
   constructor(
     readonly code:
       | "calling_disabled"
-      | "outside_hours"
       | "no_consent"
       | "invalid_phone"
       | "invalid_time"
@@ -46,11 +45,6 @@ export function isCallingEnabled(): boolean {
 
 function localDate(now: Date, offsetMinutes: number): Date {
   return new Date(now.getTime() + offsetMinutes * 60_000);
-}
-
-export function isWithinCallingHours(now = new Date(), offsetMinutes = 330): boolean {
-  const hour = localDate(now, offsetMinutes).getUTCHours();
-  return hour >= 8 && hour < 21;
 }
 
 export function localDayKey(now = new Date(), offsetMinutes = 330): string {
@@ -214,12 +208,6 @@ export async function placePatientCall(
     : demoPhone;
   if (!targetPhone) {
     throw new CallWorkflowError("no_consent");
-  }
-
-  const now = options.now ?? new Date();
-  const offset = consent?.timezoneOffsetMinutes ?? 330;
-  if (!isWithinCallingHours(now, offset)) {
-    throw new CallWorkflowError("outside_hours");
   }
 
   const medicineSentences = prescription.medicines
@@ -561,7 +549,6 @@ export async function runScheduledCalls(now = new Date()): Promise<{ triggered: 
 
   for (const consent of consents) {
     if (!consent.patientConsented || !consent.patientPhoneEncrypted) continue;
-    if (!isWithinCallingHours(now, consent.timezoneOffsetMinutes)) continue;
     const currentHm = localTimeKey(now, consent.timezoneOffsetMinutes);
     if (!consent.dailyTimes.includes(currentHm)) continue;
 
