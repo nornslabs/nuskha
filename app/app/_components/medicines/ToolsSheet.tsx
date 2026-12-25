@@ -111,8 +111,7 @@ export function ToolsSheet({
         <StripCheckButton scan={scan} />
         <PharmacistPrintout medicines={medicines} person={person} />
 
-        <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-          <p className="text-label text-ink-secondary">{TEXT.medicines.answerMode}</p>
+        <div className="border-t border-hairline pt-3">
           <SegmentedSwitch<AnswerMode>
             label={TEXT.medicines.answerMode}
             value={answerMode}

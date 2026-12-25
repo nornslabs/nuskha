@@ -12,6 +12,7 @@ import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { fetchConversation, savedConversationId, type ConversationResponse } from "../scan-api";
 import { ChatTurns } from "./ChatTurns";
+import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
@@ -181,29 +182,34 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         ))}
         <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
       </main>
-      {shown.medicines.length > 0 && (
-        <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-          <div className="mx-auto flex max-w-chat flex-col gap-2">
-            <p lang={lang} className="text-safety text-ink-secondary">
-              {shown.safetyLine || TEXT.safetyLine}
-            </p>
-            {own.status === "loading" && (
-              <p role="status" className="text-label text-ink-secondary">{TEXT.explanation.loadingAudio}</p>
-            )}
-            {own.status === "failed" && (
-              <p role="status" className="text-label text-warning">{TEXT.explanation.audioFailed}</p>
-            )}
-            <Button className="min-h-12 w-full" onClick={busy ? own.stop : () => play(clips.all)}>
-              <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
-              {busy ? TEXT.explanation.stop : TEXT.explanation.playAll}
-            </Button>
-            <Button variant="white" className="min-h-12 w-full border border-line" onClick={onSend}>
-              <Icon d={SEND_PLANE} />
-              {TEXT.medicines.sendToFamily}
-            </Button>
-          </div>
-        </footer>
-      )}
+      <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+        <div className="mx-auto flex max-w-chat flex-col gap-2">
+          {shown.medicines.length > 0 && (
+            <>
+              <p lang={lang} className="text-safety text-ink-secondary">
+                {shown.safetyLine || TEXT.safetyLine}
+              </p>
+              {own.status === "loading" && (
+                <p role="status" className="text-label text-ink-secondary">{TEXT.explanation.loadingAudio}</p>
+              )}
+              {own.status === "failed" && (
+                <p role="status" className="text-label text-warning">{TEXT.explanation.audioFailed}</p>
+              )}
+              <div className="flex gap-2">
+                <Button className="min-h-12 flex-1" onClick={busy ? own.stop : () => play(clips.all)}>
+                  <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
+                  {busy ? TEXT.explanation.stop : TEXT.explanation.playAll}
+                </Button>
+                <Button variant="white" className="min-h-12 flex-1 border border-line" onClick={onSend}>
+                  <Icon d={SEND_PLANE} />
+                  {TEXT.medicines.sendToFamily}
+                </Button>
+              </div>
+            </>
+          )}
+          <Composer chat={chat} />
+        </div>
+      </footer>
     </>
   );
 }
