@@ -7,6 +7,7 @@ import { Icon } from "@/components/design/Icon";
 import { CAMERA } from "@/components/design/icons";
 import { Sheet } from "@/components/design/Sheet";
 import { StatusScreen } from "@/components/design/StatusScreen";
+import { DOCUMENT_NAMES } from "@/lib/scan/gate";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { AppNameHeader } from "../_components/AppNameHeader";
@@ -77,8 +78,8 @@ export default function NotPrescription() {
 
   if (!sample && !flow.scan) return <Home />;
 
-  const testSummary = sample ? TEXT.scan.wrongDocument("a pharmacy bill") : flow.summary;
-  const summary = demo ? (entry.data.prescription?.summary ?? null) : testSummary;
+  const scanSummary = sample ? TEXT.scan.wrongDocument(DOCUMENT_NAMES.pharmacy_bill) : flow.summary;
+  const summary = demo ? (entry.data.prescription?.summary ?? null) : scanSummary;
   const { headline, note } = refusal(summary ?? TEXT.scan.notPrescription);
 
   function readAnyway() {

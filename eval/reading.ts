@@ -1,8 +1,9 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { errorCode } from "@/lib/errors";
 import { loadLabels, type Labels } from "./labels";
 import { pairLines } from "./pair";
+import { photoBytes, photoId, SCAN_NEEDS } from "./photos";
 import { scanPhoto, type Scanned } from "./scan";
 import { DETAILS, missed, score, type Detail, type Outcome, type Scored } from "./score";
 import type { EvalContext, EvalSection } from "./section";
@@ -52,9 +53,9 @@ function marked(id: string, prescription: Prescription, scanned: Scanned): Readi
 
 /** Null when the app could not read the photo, so that nothing was claimed about it. */
 async function readPrescription(prescription: Prescription, { dir, pollMs, log }: EvalContext): Promise<Reading | null> {
-  const id = prescription.photo.replace(/\.\w+$/, "");
+  const id = photoId(prescription.photo);
   try {
-    const data = new Uint8Array(await readFile(join(dir, prescription.photo)));
+    const data = await photoBytes(dir, prescription.photo);
     const scanned = await scanPhoto({ data, name: prescription.photo, language: prescription.language }, pollMs);
     if (scanned.result.status === "ready") return marked(id, prescription, scanned);
     log(`${id}: could not be read (scan ${scanned.result.status})`);
@@ -115,6 +116,6 @@ async function run(context: EvalContext): Promise<string> {
 }
 
 export const readingSection: EvalSection = {
-  needs: ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BLOB_READ_WRITE_TOKEN"],
+  needs: SCAN_NEEDS,
   run,
 };

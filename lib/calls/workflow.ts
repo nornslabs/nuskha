@@ -184,6 +184,13 @@ function buildFactualFamilyMessage(person: string | null, medicine: string, take
   return `${who} said they have not taken ${medicine} today. You can call them now.`;
 }
 
+/** Every medicine's sentence for a call. One not explained yet is left for the pharmacist. */
+function sentencesToSay(medicines: SavedPrescription["medicines"]): string {
+  return medicines
+    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+    .join(" ");
+}
+
 async function placeOutbound(input: {
   prescription: SavedPrescription;
   phone: string;
@@ -220,9 +227,7 @@ export async function placePatientCall(
     throw new CallWorkflowError("no_consent");
   }
 
-  const medicineSentences = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
-    .join(" ");
+  const medicineSentences = sentencesToSay(prescription.medicines);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
     (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
@@ -581,9 +586,7 @@ export async function resolveInboundCall(
     }
   }
 
-  const medicines = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
-    .join(" ");
+  const medicines = sentencesToSay(prescription.medicines);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   return {

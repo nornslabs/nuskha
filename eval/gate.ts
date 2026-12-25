@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { errorCode } from "@/lib/errors";
+import { DOCUMENT_NAMES } from "@/lib/scan/gate";
 import { TEXT } from "@/lib/text";
 import { loadLabels, type Labels } from "./labels";
+import { photoBytes, photoId, SCAN_NEEDS } from "./photos";
 import { scanPhoto } from "./scan";
 import type { EvalContext, EvalSection } from "./section";
 
@@ -16,8 +16,8 @@ type Kind = {
 
 const KINDS: readonly Kind[] = [
   { title: "Prescriptions", photos: ({ prescriptions }) => prescriptions.map(({ photo }) => photo), shouldPass: true },
-  { title: "Pharmacy bills", photos: ({ bills }) => bills, shouldPass: false, calledBy: "a pharmacy bill" },
-  { title: "Lab reports", photos: ({ labReports }) => labReports, shouldPass: false, calledBy: "a lab report" },
+  { title: "Pharmacy bills", photos: ({ bills }) => bills, shouldPass: false, calledBy: DOCUMENT_NAMES.pharmacy_bill },
+  { title: "Lab reports", photos: ({ labReports }) => labReports, shouldPass: false, calledBy: DOCUMENT_NAMES.lab_report },
   { title: "Blank, blurred or random", photos: ({ junk }) => junk, shouldPass: false },
 ];
 
@@ -33,7 +33,7 @@ function wrong(kind: Kind, happened: Happened): string | null {
 
 async function atGate(id: string, photo: string, kind: Kind, { dir, pollMs, log }: EvalContext): Promise<Happened> {
   try {
-    const data = new Uint8Array(await readFile(join(dir, photo)));
+    const data = await photoBytes(dir, photo);
     const { result, gateStopped } = await scanPhoto({ data, name: photo, language: "en-IN" }, pollMs, { stopAtGate: true });
     if (result.status === "failed") {
       log(`${id}: the gate gave no answer (scan failed)`);
@@ -67,7 +67,7 @@ async function run(context: EvalContext): Promise<string> {
   for (const kind of KINDS) {
     const happened: Happened[] = [];
     for (const photo of kind.photos(labels)) {
-      const id = photo.replace(/\.\w+$/, "");
+      const id = photoId(photo);
       const one = await atGate(id, photo, kind, context);
       const mistake = wrong(kind, one);
       if (mistake) context.log(`Wrong: ${id}: ${mistake}`);
@@ -87,6 +87,6 @@ async function run(context: EvalContext): Promise<string> {
 }
 
 export const gateSection: EvalSection = {
-  needs: ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BLOB_READ_WRITE_TOKEN"],
+  needs: SCAN_NEEDS,
   run,
 };

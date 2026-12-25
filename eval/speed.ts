@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { errorCode } from "@/lib/errors";
 import { explainPrescription } from "@/lib/explain/workflow";
 import { loadLabels, type Labels } from "./labels";
+import { photoBytes, photoId, SCAN_NEEDS } from "./photos";
 import { scanPhoto } from "./scan";
 import type { EvalContext, EvalSection } from "./section";
 
@@ -16,13 +15,13 @@ type Run = { number: number; id: string; ms: number; gateStopped: boolean };
 /** From the photo being sent to the explanation being there (spec 05, "Speed"). */
 async function timeRun(number: number, prescription: Prescription, { dir, pollMs, log }: EvalContext): Promise<Run> {
   const { photo: name, language } = prescription;
-  const id = name.replace(/\.\w+$/, "");
+  const id = photoId(name);
   const failed = (why: string): Run => {
     log(`Run ${number} (${id}): failed (${why})`);
     return { number, id, ms: FAILED, gateStopped: false };
   };
   try {
-    const data = new Uint8Array(await readFile(join(dir, name)));
+    const data = await photoBytes(dir, name);
     const started = performance.now();
     let ms: number | null = null;
     const { result, gateStopped } = await scanPhoto({ data, name, language }, pollMs, {
@@ -80,6 +79,6 @@ async function run(context: EvalContext): Promise<string> {
 }
 
 export const speedSection: EvalSection = {
-  needs: ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BLOB_READ_WRITE_TOKEN"],
+  needs: SCAN_NEEDS,
   run,
 };
