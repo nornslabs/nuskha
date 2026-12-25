@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { classNames } from "@/lib/design/class-names";
 import { usePageHidden } from "@/lib/design/page-hidden";
 import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
@@ -41,7 +42,10 @@ export function Message({ from, text, lang, appear = false }: MessageProps) {
   const mine = from === "patient";
 
   return (
-    <div data-paused={hidden || undefined} className={mine ? "flex justify-end pl-10" : "flex"}>
+    <div
+      data-paused={hidden || undefined}
+      className={classNames(mine ? "flex justify-end pl-10" : "flex", appear && (mine ? styles.mine : styles.theirs))}
+    >
       <p className={mine ? "rounded-3xl bg-tint px-4 py-3 wrap-anywhere" : "wrap-anywhere"}>
         <span className="sr-only">{TEXT.conversation.speaker(mine ? TEXT.conversation.you : TEXT.appName)}</span>
         <span lang={lang}>{appear ? <AppearingWords text={text} /> : text}</span>

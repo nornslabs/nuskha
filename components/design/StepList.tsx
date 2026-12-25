@@ -17,7 +17,7 @@ const MARKERS: Record<StepState, ReactNode> = {
   now: (
     <>
       <circle cx="12" cy="12" r="11" className="fill-card stroke-coral stroke-2" />
-      <circle cx="12" cy="12" r="5" className="fill-coral" />
+      <circle cx="12" cy="12" r="5" className="motion-safe:animate-beat origin-center fill-coral" />
     </>
   ),
   waiting: <circle cx="12" cy="12" r="11" className="fill-none stroke-ink-faded/50 stroke-2" />,

@@ -1,25 +1,25 @@
-import { cellCentres, clamp01, FAINT_ALPHA, FAINT_RADIUS, fillDot, type Grid } from "./dot";
+import { cellCentres, clamp01, fillDot, type Grid } from "./dot";
 
-// The wave of the Listening screen (docs/design/phone/08-voice.jpg).
+// The wave of the live design's Listening screen. One grid step is STEP design pixels.
 export const WAVE_GRID: Grid = { columns: 17, rows: 19 };
+const STEP = 20.5;
 const MIDDLE_ROW = 9.5;
 // How many rows each column reaches above and below the middle.
-const HEIGHTS = [0, 0.6, 0.7, 0.8, 1.6, 1.7, 1.2, 2, 2.2, 2.4, 3, 2.3, 1.6, 1.7, 1.4, 0.3, 0];
-const MAX_DOT = 0.38;
-const SWING = 0.4;
-const PERIOD_MS = 1100;
-const COLUMN_SHIFT = 1.7;
+const HEIGHTS = [1, 2, 4, 3.5, 6, 8, 6, 7.5, 9, 7, 6, 7.5, 5.5, 4, 4, 2, 1];
+const STILL_SECONDS = 3;
 
 /** Draws the wave `time` ms after it started; 0 is the still, finished picture. */
 export function paintVoiceWave(context: CanvasRenderingContext2D, time: number, colour: string) {
+  const seconds = time === 0 ? STILL_SECONDS : time / 1000;
+  const open = time === 0 ? 1 : clamp01(seconds / 0.6);
+  const talk = 0.72 + 0.28 * Math.sin(seconds * 1.3);
   context.fillStyle = colour;
   for (const cell of cellCentres(WAVE_GRID)) {
     const column = Math.floor(cell.x);
-    const shift = column * COLUMN_SHIFT;
-    const swing = Math.sin((time / PERIOD_MS) * Math.PI * 2 + shift) - Math.sin(shift);
-    const height = Math.max(0, HEIGHTS[column] * (1 + SWING * swing));
-    const fill = clamp01(height - Math.abs(cell.y - MIDDLE_ROW) + 1);
-    context.globalAlpha = fill > 0 ? 1 : FAINT_ALPHA;
-    fillDot(context, cell, FAINT_RADIUS + (MAX_DOT - FAINT_RADIUS) * fill);
+    const beat = Math.abs(Math.sin(seconds * 3.3 + column * 0.75) * 0.6 + Math.sin(seconds * 5.1 - column * 1.3) * 0.4);
+    const height = HEIGHTS[column] * open * talk * (0.42 + 0.58 * beat);
+    const fill = clamp01(height + 0.6 - Math.abs(cell.y - MIDDLE_ROW));
+    context.globalAlpha = 0.45 + 0.55 * fill;
+    fillDot(context, cell, (2 + 5.6 * fill) / STEP);
   }
 }

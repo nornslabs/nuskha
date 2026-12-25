@@ -80,7 +80,7 @@ test("the sheet closes with its button and can be opened again", async ({ page }
 test("the sheet slides up from the bottom of a phone", async ({ page }) => {
   await openSheet(page);
   await expect(sheet(page)).toHaveCSS("animation-name", /slide/);
-  await expect(sheet(page)).toHaveCSS("animation-duration", "0.3s");
+  await expect(sheet(page)).toHaveCSS("animation-duration", "0.55s");
   const { width, height } = page.viewportSize()!;
   await expect.poll(async () => {
     const box = (await sheet(page).boundingBox())!;

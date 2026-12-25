@@ -1,145 +1,95 @@
+/*
+ * The live design draws the haze on a 390 x 844 screen. --u is one of its pixels
+ * going down: never more than 1px, and less on a shorter screen.
+ */
 .haze {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  /* The colour melts into the page instead of ending at an edge. */
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+.top,
+.strip,
+.most {
+  --u: min(1px, 100dvh / 844);
+}
+/* Status screens: the whole shape fits inside the box above the words. */
+.fill {
+  container-type: size;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.fill > * {
+  --u: min(1px, 100cqh / 620);
 }
 
-/*
- * Soft-edged gradients, so nothing needs a blur filter. Each shape drifts in its
- * own loop, moving only position, size and opacity (R2.1). The loops start and
- * end on the unanimated style, which is what reduced motion shows (R2.2).
- */
 .shape {
   position: absolute;
-  border-radius: 50%;
-  background-image: radial-gradient(
-    closest-side,
-    var(--shape),
-    color-mix(in srgb, var(--shape) 80%, transparent) 45%,
-    transparent
-  );
+  top: calc(-100 * var(--u));
+  left: -25.641%;
+  width: 151.282%;
+  height: calc(1044 * var(--u));
+  will-change: transform;
   /* Longhands: the CSS minifier turns a nameless shorthand into `none`. */
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
 
-.pink {
-  --shape: #f5b9ae;
-  animation-name: drift-wide;
+/* The design's loops. Reduced motion shows their unanimated start (R2.2). */
+.drift0 {
+  animation-name: drift0;
   animation-duration: 13s;
 }
-.coral {
-  --shape: #ee6f42;
-  animation-name: drift-left;
+.drift1 {
+  animation-name: drift1;
   animation-duration: 11s;
 }
-.orange {
-  --shape: #e4581f;
-  animation-name: drift-right;
+.drift2 {
+  animation-name: drift2;
   animation-duration: 9s;
 }
-.cream {
-  --shape: #f8e6cf;
-  animation-name: drift-corner;
+.drift3 {
+  animation-name: drift3;
   animation-duration: 12s;
-}
-
-/* Home (the top part of the screen) and status screens (all of the picture area). */
-.top {
-  height: 62%;
-}
-.fill {
-  height: 100%;
-}
-.top .pink,
-.fill .pink {
-  inset: 5% -55% -12% 0;
-}
-.top .coral,
-.fill .coral {
-  inset: -25% -20% 15% -25%;
-}
-.top .orange,
-.fill .orange {
-  inset: -35% -25% 40% 15%;
-}
-.top .cream,
-.fill .cream {
-  inset: -20% 55% 65% -35%;
-}
-
-/* Chat and settings: the colour gathers top right, leaving the labels light. */
-.strip {
-  height: 11rem;
-}
-.strip .pink {
-  inset: -40% -30% -10% -10%;
-}
-.strip .coral {
-  inset: -70% -25% 20% 20%;
-}
-.strip .orange {
-  inset: -80% -10% 35% 40%;
-}
-.strip .cream {
-  inset: -40% 50% 10% -30%;
-}
-
-/* Voice. */
-.most {
-  height: 90%;
-  mask-image: linear-gradient(to bottom, #000 72%, transparent 96%);
-}
-.most .pink {
-  inset: -30% -55% -5% -55%;
-}
-.most .coral {
-  inset: 4% -35% 6% -30%;
-}
-.most .orange {
-  inset: 6% -40% 38% 8%;
-}
-.most .cream {
-  inset: -12% 40% 80% -35%;
 }
 
 .grain {
   position: absolute;
   inset: 0;
   opacity: 0.1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .05 0 0 0 0 .08 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-@keyframes drift-wide {
+@keyframes drift0 {
   50% {
-    translate: -6% 4%;
-    scale: 1.08;
-    opacity: 0.85;
+    translate: calc(16 * var(--u)) calc(26 * var(--u));
+    scale: 1.05;
   }
 }
-@keyframes drift-left {
-  50% {
-    translate: 8% 5%;
-    scale: 0.92;
-    opacity: 0.9;
+@keyframes drift1 {
+  33% {
+    translate: calc(-58 * var(--u)) calc(34 * var(--u));
+    scale: 1.14;
+  }
+  66% {
+    translate: calc(26 * var(--u)) calc(56 * var(--u));
+    scale: 0.94;
   }
 }
-@keyframes drift-right {
-  50% {
-    translate: -10% 8%;
-    scale: 1.1;
-    opacity: 0.85;
+@keyframes drift2 {
+  40% {
+    translate: calc(-70 * var(--u)) calc(60 * var(--u));
+    scale: 1.2;
+  }
+  75% {
+    translate: calc(-20 * var(--u)) calc(-14 * var(--u));
+    scale: 0.9;
   }
 }
-@keyframes drift-corner {
+@keyframes drift3 {
   50% {
-    translate: 10% 8%;
-    scale: 1.12;
-    opacity: 0.8;
+    translate: calc(64 * var(--u)) calc(30 * var(--u));
+    scale: 1.25;
   }
 }
 

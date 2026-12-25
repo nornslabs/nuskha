@@ -13,7 +13,11 @@ export function ReadingPhoto({ children, className }: { children: ReactNode; cla
   const hidden = usePageHidden();
 
   return (
-    <div data-reading-photo className={classNames("relative overflow-hidden", className)}>
+    <div
+      data-reading-photo
+      data-paused={hidden || undefined}
+      className={classNames("relative overflow-hidden", styles.float, className)}
+    >
       {children}
       <div aria-hidden="true" data-paused={hidden || undefined} className={styles.sweep}>
         <div data-reading-line className={styles.line} />

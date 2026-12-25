@@ -109,7 +109,7 @@ const ICON_BUTTONS = { black: "Speak", white: "Add", text: "Close" };
 
 test("black, white and text-only buttons are 52 high, fully rounded, in every state", async ({ page }) => {
   for (const variant of Object.keys(BUTTONS)) {
-    for (const state of ["default", "hover", "pressed", "focus", "disabled"]) {
+    for (const state of ["default", "pressed", "focus", "disabled"]) {
       const button = page.getByTestId(`button-${variant}-${state}`).getByRole("button");
       const name = `${variant} ${state}`;
       // Layout height, so the shrunken pressed state still counts as 52.
@@ -123,7 +123,7 @@ test("black, white and text-only buttons are 52 high, fully rounded, in every st
 
 test("icon buttons are at least 44 in every state and have a name", async ({ page }) => {
   for (const [variant, label] of Object.entries(ICON_BUTTONS)) {
-    for (const state of ["default", "hover", "pressed", "focus", "disabled"]) {
+    for (const state of ["default", "pressed", "focus", "disabled"]) {
       const button = page.getByTestId(`icon-${variant}-${state}`).getByRole("button", { name: label });
       const box = await button.boundingBox();
       expect(box?.width, `${variant} ${state}`).toBeGreaterThanOrEqual(44);
@@ -162,7 +162,7 @@ test("pressing a button shrinks it slightly over 0.18 s", async ({ page }) => {
     const button = await hold(page, testId);
 
     await expect(button).toHaveCSS("transition-duration", "0.18s");
-    await expect(button).toHaveCSS("scale", "0.97");
+    await expect(button).toHaveCSS("scale", "0.93");
     await page.mouse.up();
     await expect(button).toHaveCSS("scale", "none");
   }
@@ -223,5 +223,20 @@ test("there is no dark mode", async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("body"), path).toHaveCSS("background-color", "rgb(247, 246, 244)");
     await expect(page.locator("body"), path).toHaveCSS("color", "rgb(20, 21, 28)");
+  }
+});
+
+test("hovering a button changes nothing, as in the design", async ({ page }) => {
+  for (const testId of ["button-black-default", "button-white-default", "icon-text-default"]) {
+    const button = page.getByTestId(testId).getByRole("button");
+    const look = () =>
+      button.evaluate((node) => {
+        const { backgroundColor, color, scale } = getComputedStyle(node);
+        return [backgroundColor, color, scale];
+      });
+    const before = await look();
+    await button.hover();
+    await page.waitForTimeout(250);
+    expect(await look(), testId).toEqual(before);
   }
 });
