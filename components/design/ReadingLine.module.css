@@ -1,0 +1,41 @@
+/*
+ * The sweep fills the photo and slides from just above it to its own place, so
+ * only position moves (R2.1). Unanimated, which reduced motion shows, the sweep
+ * is finished: the line rests at the foot of the photo (R2.2).
+ * Longhands: the CSS minifier turns a nameless shorthand into `none`.
+ */
+.sweep {
+  position: absolute;
+  inset: 0;
+  animation-name: sweep;
+  animation-duration: 1.7s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* R2.4: nothing is drawn while the page is hidden. */
+.sweep[data-paused] {
+  animation-play-state: paused;
+}
+
+.line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background-color: var(--color-coral);
+}
+
+/* The light trailing the line. */
+.line::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 2.5rem;
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--color-coral) 25%, transparent), transparent);
+}
+
+@keyframes sweep {
+  from {
+    translate: 0 -100%;
+  }
+}
