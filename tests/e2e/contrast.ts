@@ -10,6 +10,9 @@ const textBoxes = (screen: Locator) =>
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       // Text on its own opaque control (white, black or a switch's bar) is not over the haze.
       if (node.parentElement!.closest(".bg-card, .bg-ink, .bg-dot-empty")) continue;
+      // Nor is text that is only read out.
+      const readOut = node.parentElement!.closest(".sr-only");
+      if (readOut && getComputedStyle(readOut).position === "absolute") continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const style = getComputedStyle(node.parentElement!);
@@ -49,7 +52,7 @@ export async function expectReadableOverHaze(screen: Locator, name: string) {
   const boxes = await textBoxes(screen);
   // Only what is painted behind the text is wanted in the pictures.
   await screen.evaluate((element) =>
-    element.querySelectorAll<HTMLElement>("h1, h1 span, h2, p, span, button").forEach((t) => (t.style.color = "transparent")),
+    element.querySelectorAll<HTMLElement>("h1, h1 span, h2, li, p, span, button").forEach((t) => (t.style.color = "transparent")),
   );
 
   for (const moment of MOMENTS) {

@@ -10,6 +10,8 @@ export const micOffStatus = {
 // Recording a question.
 export const voice = {
   listening: "Listening",
+  // Wider screens put the two on one line: "Listening in English".
+  in: "in",
   level: "Microphone voice level",
   cancel: "Cancel recording",
   notHeard: "I could not hear that. Please try again.",

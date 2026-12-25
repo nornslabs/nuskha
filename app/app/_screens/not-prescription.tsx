@@ -9,6 +9,7 @@ import { Sheet } from "@/components/design/Sheet";
 import { StatusScreen } from "@/components/design/StatusScreen";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
+import { AppNameHeader } from "../_components/AppNameHeader";
 import { ErrorAlert } from "../_components/ErrorAlert";
 import { PhotoPreview } from "../_components/PhotoPreview";
 import { usePhotoPickers } from "../_components/use-photo-pickers";
@@ -28,7 +29,7 @@ function refusal(summary: string) {
 function Refused({ file }: { file: File | null }) {
   if (!file) return null;
   return (
-    <div className="w-full max-w-60 rotate-2 overflow-hidden rounded-2xl bg-card">
+    <div className="w-full max-w-60 tablet:max-w-75 rotate-2 overflow-hidden rounded-2xl bg-card">
       <PhotoPreview file={file} />
     </div>
   );
@@ -61,11 +62,11 @@ export default function NotPrescription() {
   return (
     <main className="flex min-h-dvh flex-col">
       <StatusScreen
-        // StatusScreen already leaves space round the header.
-        header={<p className="text-medicine">{TEXT.appName}</p>}
+        // AppNameHeader brings its own space.
+        header={<div className="-m-5"><AppNameHeader /></div>}
         // High in the haze, as in the design.
         picture={
-          <div className="mb-[24dvh] flex w-full justify-center">
+          <div className="mb-[24dvh] tablet:mb-0 flex w-full justify-center">
             {sample ? <SampleReceipt /> : <Refused file={flow.photo?.file ?? null} />}
           </div>
         }

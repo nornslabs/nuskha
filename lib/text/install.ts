@@ -3,5 +3,11 @@ export const install = {
   sentence: "It opens in one tap, fills the whole screen, and your saved prescriptions play without internet.",
   primary: "Add to home screen",
   secondary: "Not now",
+  devices: { tablet: "tablet", computer: "computer" },
+  wide: (device: string) => ({
+    headline: `Keep Nuskha on this ${device}`,
+    sentence: "It opens in its own window, and your saved prescriptions play without internet.",
+    primary: "Install",
+  }),
   howTo: "Open your browser menu, then choose “Add to Home screen”.",
 } as const;

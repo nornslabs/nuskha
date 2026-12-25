@@ -27,7 +27,7 @@ export default function Offline() {
         // BackHeader brings its own space.
         header={<div className="-m-5"><BackHeader /></div>}
         // High in the haze, as in the design.
-        picture={<div className="mb-[26dvh]"><StatusIcon d={OFFLINE} /></div>}
+        picture={<div className="mb-[26dvh] tablet:mb-0"><StatusIcon d={OFFLINE} /></div>}
         headline={words.headline}
         sentence={words.sentence}
         notice={stillOffline && <p role="status" className="text-body">{words.stillOffline}</p>}

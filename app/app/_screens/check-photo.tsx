@@ -5,6 +5,8 @@ import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { CAMERA, TICK } from "@/components/design/icons";
 import { StatusIcon, StatusScreen } from "@/components/design/StatusScreen";
+import { WIDE } from "@/components/design/wide-layout";
+import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
@@ -51,19 +53,24 @@ export default function CheckPhoto() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className={classNames("flex min-h-dvh flex-col", WIDE.screen)}>
       {/* The haze ends where the words begin, at any text size (R2.5). */}
-      <div className="relative isolate flex flex-1 flex-col">
+      <div className={classNames("relative isolate flex flex-1 flex-col", WIDE.picture)}>
         <Haze size="fill" />
-        <BackHeader title={words.title} />
-        <div className="px-14 py-5">
-          <div className="overflow-hidden rounded-2xl border border-hairline bg-card shadow-lg">
+        <BackHeader title={words.title} className={WIDE.header} />
+        <div className="px-14 py-5 tablet:px-5">
+          <div data-photo className="overflow-hidden rounded-2xl border border-hairline bg-card shadow-lg tablet:mx-auto tablet:max-w-82.5">
             <PhotoPreview file={photo?.file ?? null} sample={sample} />
           </div>
         </div>
       </div>
-      <div className="flex flex-col gap-3 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] wrap-break-word">
-        <h1 className="text-screen">{words.question}</h1>
+      <div
+        className={classNames(
+          "flex flex-col gap-3 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] wrap-break-word",
+          WIDE.words,
+        )}
+      >
+        <h1 className={classNames("text-screen", WIDE.headline)}>{words.question}</h1>
         <ul className="text-body mb-2 flex flex-col gap-1">
           {words.checks.map((check) => (
             <li key={check} className="flex items-start gap-3">
