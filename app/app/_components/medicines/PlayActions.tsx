@@ -47,7 +47,11 @@ export function PlayActions({ player, scan, onPlayAll, onPlaySlowly, onSend }: P
     try {
       const res = await fetch(`/api/scan/${scan.id}/call`, {
         method: "POST",
-        headers: { "x-prescription-secret": scan.secret },
+        headers: {
+          "content-type": "application/json",
+          "x-prescription-secret": scan.secret,
+        },
+        body: JSON.stringify({ kind: "patient" }),
       });
       const data = (await res.json().catch(() => null)) as { disabled?: boolean; error?: string } | null;
       if (data?.disabled) {

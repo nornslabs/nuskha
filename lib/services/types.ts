@@ -102,6 +102,7 @@ export type DatabaseService = Service & {
   claimCallAttemptProcessing(attemptId: string, patch: Partial<CallAttemptRecord>): Promise<boolean>;
   hasDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<boolean>;
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
+  hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of
    * `windowSeconds`, counted across every server instance. A refusal takes none.

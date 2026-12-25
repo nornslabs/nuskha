@@ -52,6 +52,15 @@ export function localDayKey(now = new Date(), offsetMinutes = 330): string {
   return localDate(now, offsetMinutes).toISOString().slice(0, 10);
 }
 
+function localDayBoundsIso(now: Date, offsetMinutes: number): { startIso: string; endIso: string } {
+  const local = localDate(now, offsetMinutes);
+  const startMs = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offsetMinutes * 60_000;
+  return {
+    startIso: new Date(startMs).toISOString(),
+    endIso: new Date(startMs + 86_400_000).toISOString(),
+  };
+}
+
 export function localTimeKey(now = new Date(), offsetMinutes = 330): string {
   return localDate(now, offsetMinutes).toISOString().slice(11, 16);
 }
@@ -238,6 +247,48 @@ export async function placePatientCall(
   return { attemptId: result.attemptId };
 }
 
+export async function placeFamilyCall(
+  id: string,
+  secret: string | null,
+  options: { retryCount?: number } = {},
+): Promise<{ attemptId: string; disabled?: false } | { disabled: true } | null> {
+  if (!isVoiceAgentConfigured()) return { disabled: true };
+  if (process.env.CALLING_ENABLED === "0") throw new CallWorkflowError("calling_disabled");
+  const prescription = await authorizedPrescription(id, secret);
+  if (!prescription) return null;
+
+  const consent = await getServices().database.findCallConsent(id);
+  const familyPhone = consent?.familyConsented && consent.familyPhoneEncrypted
+    ? decryptPhone(consent.familyPhoneEncrypted)
+    : process.env.FAMILY_PHONE?.trim() || null;
+  if (!familyPhone) {
+    throw new CallWorkflowError("no_consent");
+  }
+
+  const firstMedicine = prescription.medicines[0]?.name.value ?? "medicine";
+  const share = await createShareLink(prescription.id, null).catch(() => null);
+  const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
+
+  const result = await placeOutbound({
+    prescription,
+    phone: familyPhone,
+    kind: "family",
+    retryCount: options.retryCount ?? 0,
+    agentVariables: {
+      escalation_reason: "manual",
+      missed_medicines: firstMedicine,
+      family_name: "Family",
+      family_relation: prescription.person ?? "Patient",
+      audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
+      report: buildFactualFamilyMessage(prescription.person, firstMedicine, "not_yet", false),
+      safety_line: safetyLine,
+    },
+  });
+
+  if (result.disabled) return { disabled: true };
+  return { attemptId: result.attemptId };
+}
+
 export type WebhookPayload = {
   attempt_id: string;
   status: Exclude<CallAttemptStatus, "placed" | "pending">;
@@ -322,10 +373,11 @@ export async function processCallWebhook(
   const outVars = payload.output_agent_variables ?? {};
   const finalVars = payload.final_agent_variables ?? {};
   const rawTook = outVars.took_medicine;
+  const rawFinalTaken = finalVars.taken as string | undefined;
   const taken: CallTakenStatus | null =
-    rawTook === "no_not_yet"
+    rawTook === "no_not_yet" || rawTook === "no" || rawFinalTaken === "no"
       ? "not_yet"
-      : rawTook === "no_stopped"
+      : rawTook === "no_stopped" || rawTook === "stopped"
         ? "stopped"
         : rawTook === "yes" || rawTook === "unknown"
           ? rawTook
@@ -408,11 +460,13 @@ export async function processCallWebhook(
   }
 
   const shouldEscalate =
+    rawTook === "no" ||
+    rawFinalTaken === "no" ||
     rawTook === "no_not_yet" ||
     rawTook === "no_stopped" ||
+    rawTook === "stopped" ||
     taken === "stopped" ||
-    sideEffect ||
-    (taken === "not_yet" && attempt.retryCount > 0);
+    sideEffect;
 
   if (!shouldEscalate) {
     return taken === "not_yet" ? { outcome: "check_back_scheduled" } : { outcome: "recorded" };
@@ -429,7 +483,9 @@ export async function processCallWebhook(
     "medicine";
 
   const dayKey = localDayKey(now, tzOffset);
+  const { startIso, endIso } = localDayBoundsIso(now, tzOffset);
   if (
+    (await database.hasFamilyCallAttemptBetween(prescription.id, startIso, endIso)) ||
     (await database.hasDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey)) ||
     (await database.hasDailyFamilyAlert(prescription.id, exactMedicine, dayKey))
   ) {
