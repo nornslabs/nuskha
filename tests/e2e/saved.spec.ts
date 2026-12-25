@@ -244,7 +244,7 @@ test("a name chosen when sharing is the one the list shows", async ({ page }) =>
   await openFromHome(page);
   await items(page).filter({ hasText: "Mom" }).click();
   await page.getByRole("button", { name: "Send to family" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Dad", exact: true }).click();
+  await page.getByRole("dialog").getByRole("radio", { name: "Dad" }).check();
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Menu" }).click();
