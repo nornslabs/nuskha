@@ -18,5 +18,7 @@ export const chat = {
   noSpeech: "Speech is unavailable right now. You can still read the answer.",
   failed: "I could not answer just now. Please try again.",
   working: "Working…",
+  typing: "Typing…",
+  preparingVoice: "Preparing voice answer…",
   addUnsupported: "Please use the prescription scan to add a document.",
 } as const;

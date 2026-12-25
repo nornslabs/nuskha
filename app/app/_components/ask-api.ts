@@ -6,6 +6,7 @@ import type { Scan } from "./scan-api";
 export type Source = { medicine: string; originalLine: string };
 
 export type Answer = {
+  turnId?: string;
   kind: "answer" | "refusal" | "clarify" | "urgent";
   text: string;
   sources: Source[];

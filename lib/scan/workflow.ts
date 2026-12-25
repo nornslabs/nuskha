@@ -311,7 +311,23 @@ export async function pollScan(id: string, secret: string | null): Promise<ScanR
     if (cleaned.photoPath !== scan.prescription.photoPath) {
       await scan.services.database.savePrescription(cleaned);
     }
-    return statusResult(cleaned, scan.state);
+    const turns = await scan.services.database.listScanTurns(cleaned.id);
+    const explanation =
+      cleaned.status === "ready" && cleaned.explanationSummary !== null
+        ? {
+            language: cleaned.language,
+            summary: cleaned.explanationSummary,
+            safetyLine: cleaned.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[cleaned.language],
+            medicines: cleaned.medicines,
+            notSurePrescription: cleaned.notSurePrescription,
+            partial: scan.state.partial,
+          }
+        : undefined;
+    return {
+      ...statusResult(cleaned, scan.state),
+      turns,
+      ...(explanation ? { explanation } : {}),
+    };
   }
 
   const leaseToken = randomUUID();

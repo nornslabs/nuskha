@@ -1,4 +1,5 @@
 import type { Language, Medicine } from "@/lib/records";
+import type { ScanTurnRecord } from "@/lib/services/types";
 
 export type Scan = { id: string; secret: string };
 
@@ -9,6 +10,7 @@ export type Explanation = {
   medicines: Medicine[];
   notSurePrescription: boolean;
   partial: boolean;
+  turns?: ScanTurnRecord[];
 };
 
 export type ScanResponse = {
@@ -17,6 +19,8 @@ export type ScanResponse = {
   timedOut: boolean;
   notSurePrescription: boolean;
   partial: boolean;
+  turns?: ScanTurnRecord[];
+  explanation?: Explanation;
 };
 
 const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
@@ -45,12 +49,27 @@ export function savedScan(): Scan | null {
   return null;
 }
 
+export function urlScanId(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("scan");
+}
+
+function setScanUrlParam(id: string | null) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("scan", id);
+  else url.searchParams.delete("scan");
+  window.history.replaceState(window.history.state, "", url.toString());
+}
+
 export function saveScan(scan: Scan) {
   window.localStorage.setItem(DEVICE_SCAN_KEY, JSON.stringify(scan));
+  setScanUrlParam(scan.id);
 }
 
 export function forgetScan() {
   window.localStorage.removeItem(DEVICE_SCAN_KEY);
+  setScanUrlParam(null);
 }
 
 export async function uploadScan(file: File, language: Language): Promise<Scan> {

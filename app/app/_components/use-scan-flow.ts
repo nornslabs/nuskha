@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Language } from "@/lib/records";
-import { listSavedPrescriptions, type DeviceSavedPrescription } from "@/lib/saved/device-store";
+import { getSavedPrescription, listSavedPrescriptions, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import { stoppedOffline } from "../_nav/navigation";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
@@ -35,7 +35,17 @@ type Restore = {
 /** Brings back what a reload left, and catches up on deletions made offline. */
 function useRestore({ onStart, setScan, setSavedItems }: Restore) {
   useEffect(() => {
-    const restored = api.savedScan();
+    const urlId = api.urlScanId();
+    const activeSaved = api.savedScan();
+    const fromUrl = urlId
+      ? (activeSaved?.id === urlId ? activeSaved : getSavedPrescription(urlId))
+      : null;
+    const restored = fromUrl
+      ? { id: fromUrl.id, secret: fromUrl.secret }
+      : urlId
+        ? null
+        : activeSaved;
+    if (restored) api.saveScan(restored);
     startTransition(() => {
       if (restored) setScan(restored);
       setSavedItems(listSavedPrescriptions());
@@ -123,7 +133,7 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   useRestore({ onStart, setScan, setSavedItems });
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
-  useScanPoll({ scan, offlineOpened: view.offlineOpened, restart, show, explain, fallBack });
+  useScanPoll({ scan, offlineOpened: view.offlineOpened, restart, show, explain, fallBack, onSaved: setSavedItems });
   const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({ language, show, setScan, generationRef, onStart });
   useDropRefusedCopy(scan?.id ?? null, view.status);
   const startOver = useStartOver(generationRef, show, () => {

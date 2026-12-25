@@ -21,7 +21,7 @@ export function useVoiceQuestion(shown: Shown, askedFrom: ScreenId | undefined) 
 
   function ask(text: string, detectedLanguage = language) {
     void sendQuestion({ key, seed, text, language: detectedLanguage, answer: () => answerFor(shown, text, detectedLanguage) });
-    if (askedFrom === "answers") goBack();
+    if (askedFrom === "answers" || askedFrom === "medicines") goBack();
     else replaceScreen("answers");
   }
 

@@ -7,7 +7,7 @@ import { MedicinesView } from "../_components/medicines/MedicinesView";
 import { PrescriptionScreen, type BodyProps } from "../_components/medicines/PrescriptionScreen";
 import { SendToFamily } from "../_components/share/SendToFamily";
 import { useFamilyShare } from "../_components/share/use-family-share";
-import { navigate, useSheet } from "../_nav/navigation";
+import { useSheet } from "../_nav/navigation";
 
 function Body({ shown, chat, startOver }: BodyProps) {
   const { entry, flow } = useApp();
@@ -35,8 +35,6 @@ function Body({ shown, chat, startOver }: BodyProps) {
   );
 }
 
-const toAnswers = () => navigate("answers");
-
 export default function Medicines() {
-  return <PrescriptionScreen Body={Body} onAsk={toAnswers} />;
+  return <PrescriptionScreen Body={Body} />;
 }

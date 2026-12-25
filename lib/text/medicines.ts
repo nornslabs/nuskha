@@ -49,6 +49,11 @@ export const medicines = {
   unsureLine: ", please confirm",
   noneHint: "Take another photo and check that every medicine line can be seen.",
   sendToFamily: "Send to family",
+  tools: "Tools",
+  callMe: "Call me",
+  calendarConnect: "Connect Google Calendar",
+  calendarSyncAll: "Sync all to Google Calendar",
+  calendarSyncing: "Syncing…",
   call: {
     button: "Call me",
     calling: "Calling your phone…",
