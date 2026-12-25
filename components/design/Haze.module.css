@@ -48,20 +48,27 @@
   animation-duration: 12s;
 }
 
-/* Home and status screens. */
+/* Home (the top part of the screen) and status screens (all of the picture area). */
 .top {
   height: 62%;
 }
-.top .pink {
+.fill {
+  height: 100%;
+}
+.top .pink,
+.fill .pink {
   inset: 5% -55% -12% 0;
 }
-.top .coral {
+.top .coral,
+.fill .coral {
   inset: -25% -20% 15% -25%;
 }
-.top .orange {
+.top .orange,
+.fill .orange {
   inset: -35% -25% 40% 15%;
 }
-.top .cream {
+.top .cream,
+.fill .cream {
   inset: -20% 55% 65% -35%;
 }
 

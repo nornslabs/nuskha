@@ -5,6 +5,7 @@ import { classNames } from "@/lib/design/class-names";
 import { usePageHidden } from "@/lib/design/page-hidden";
 import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
+import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 
 export type AudioRowProps = {
@@ -52,9 +53,7 @@ export function AudioRow({ playing, onToggle, originalLine }: AudioRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <IconButton label={playing ? words.stop : words.play} onClick={onToggle}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-current">
-          <path d={playing ? STOP : PLAY} />
-        </svg>
+        <Icon d={playing ? STOP : PLAY} className="size-5 fill-current" />
       </IconButton>
       <Wave playing={playing} />
       {originalLine && (

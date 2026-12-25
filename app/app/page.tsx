@@ -3,10 +3,10 @@ import { Button } from "@/components/design/Button";
 import { DottedCapsule } from "@/components/design/DottedCapsule";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
+import { CAMERA } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
 import { HomeMessageBox } from "./_components/HomeMessageBox";
 
-const CAMERA = "M4 8h3l1.5-2.5h7L17 8h3v11H4ZM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 const PICTURE = "M4 5h16v14H4ZM4 17l5-5 4 4 3-3 4 4M15.5 9.5h.01";
 
 export default function AppPage() {

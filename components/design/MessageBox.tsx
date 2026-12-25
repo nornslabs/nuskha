@@ -6,6 +6,7 @@ import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
+import { ADD, MIC } from "./icons";
 
 export type MessageBoxProps = {
   /** Called with the typed message, trimmed and never empty. */
@@ -14,8 +15,6 @@ export type MessageBoxProps = {
   onMic: () => void;
 };
 
-const ADD = "M12 5v14M5 12h14";
-const MIC = "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4";
 const SEND = "M12 19V5M6 11l6-6 6 6";
 
 // Enter sends and Shift+Enter starts a new line. While an Indian-language

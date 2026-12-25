@@ -1,7 +1,12 @@
-/** A 24-unit line icon. Pass its path as `d`; it is hidden from screen readers. */
-export function Icon({ d }: { d: string }) {
+const LINE = "size-5 fill-none stroke-current stroke-2";
+
+/**
+ * A 24-unit icon. Pass its path as `d`; it is hidden from screen readers.
+ * It is a line icon unless `className` gives another size, fill and stroke.
+ */
+export function Icon({ d, className = LINE }: { d: string; className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-current stroke-2">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`}>
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { TEXT } from "@/lib/text";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
+import { CROSS } from "./icons";
 import styles from "./Sheet.module.css";
 
-const CROSS = "M6 6l12 12M18 6 6 18";
 
 export type SheetProps = {
   open: boolean;
