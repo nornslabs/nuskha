@@ -39,6 +39,23 @@ export const TEXT = {
     timesPerDay: (count: number) => (count === 1 ? "Once a day" : `${count} times a day`),
     whenNeeded: "Only when needed",
   },
+  close: "Close",
+  settings: {
+    answers: "Answers",
+    answerModes: { voice: "Voice and text", text: "Text only" },
+    speed: "Speaking speed",
+    speeds: { slow: "Slow", normal: "Normal", fast: "Fast" },
+    textSize: "Text size",
+    textSizes: { small: "Small", medium: "Medium", large: "Large" },
+  },
+  share: {
+    title: "Send to family",
+    whose: "Whose prescription is this?",
+    people: { mom: "Mom", dad: "Dad", me: "Me", other: "Other" },
+    send: "Send on WhatsApp",
+    download: "Download audio",
+    privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
+  },
   health: {
     title: "Service health",
     checking: "Checking services",

@@ -133,7 +133,11 @@ test("icon buttons are at least 44 in every state and have a name", async ({ pag
 });
 
 test("every control is reachable by keyboard and shows a focus ring", async ({ page }) => {
-  const controls = page.locator("button:enabled, a[href], input, select, textarea");
+  // A radio group is one tab stop, its checked radio; arrow keys move within it.
+  // Controls in a closed sheet are not there to reach.
+  const controls = page.locator(
+    "button:enabled, a[href], input:not([type=radio]), input[type=radio]:enabled:checked, select, textarea",
+  );
   const count = await controls.count();
   expect(count).toBeGreaterThan(0);
 
