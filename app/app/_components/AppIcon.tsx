@@ -1,24 +1,12 @@
-// The app's icon as the design draws it: the dotted capsule on a dark tile.
-// W and O are the capsule's white and coral halves, w and o the grid around it.
-const DOTS = ["wwwwWWW", "owwWWWW", "owWWWWW", "wOOWWWw", "OOOOWww", "OOOOoww", "OOOooow"];
-
-const PITCH = 10;
+import { APP_ICON } from "@/lib/design/dots/app-icon";
 
 export function AppIcon() {
   return (
     <span aria-hidden="true" className="flex size-36 items-center justify-center rounded-4xl bg-ink">
-      <svg viewBox={`0 0 ${DOTS[0].length * PITCH} ${DOTS.length * PITCH}`} className="size-22">
-        {DOTS.flatMap((row, y) =>
-          [...row].map((dot, x) => (
-            <circle
-              key={`${x}-${y}`}
-              cx={(x + 0.5) * PITCH}
-              cy={(y + 0.5) * PITCH}
-              r={dot === dot.toUpperCase() ? 3.8 : 1.1}
-              className={dot.toLowerCase() === "w" ? "fill-card" : "fill-coral"}
-            />
-          )),
-        )}
+      <svg viewBox={`0 0 ${APP_ICON.width} ${APP_ICON.height}`} className="size-22">
+        {APP_ICON.dots.map(({ x, y, radius, white }) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={radius} className={white ? "fill-card" : "fill-coral"} />
+        ))}
       </svg>
     </span>
   );

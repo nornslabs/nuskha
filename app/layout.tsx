@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PAGE_COLOR } from "@/lib/design/page-color";
 import { TEXT } from "@/lib/text";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 // The page is drawn behind the iOS status bar and home bar, so the haze reaches
 // the edges. Screens keep their content clear with the safe-area insets.
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f7f6f4" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: PAGE_COLOR };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
