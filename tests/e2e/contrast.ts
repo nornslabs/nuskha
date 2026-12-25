@@ -49,7 +49,7 @@ export async function expectReadableOverHaze(screen: Locator, name: string) {
   const boxes = await textBoxes(screen);
   // Only what is painted behind the text is wanted in the pictures.
   await screen.evaluate((element) =>
-    element.querySelectorAll<HTMLElement>("h1, h1 span, p, span, button").forEach((t) => (t.style.color = "transparent")),
+    element.querySelectorAll<HTMLElement>("h1, h1 span, h2, p, span, button").forEach((t) => (t.style.color = "transparent")),
   );
 
   for (const moment of MOMENTS) {

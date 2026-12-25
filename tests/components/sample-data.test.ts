@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE, SAMPLE_SAVED } from "@/app/app/_sample/prescriptions";
+import { SAMPLE, savedSample } from "@/app/app/_sample/prescriptions";
 import { savedPrescriptionSchema } from "@/lib/records";
 
 describe("sample data", () => {
@@ -12,7 +12,7 @@ describe("sample data", () => {
   });
 
   it("lists saved prescriptions newest first", () => {
-    const times = SAMPLE_SAVED.map((sample) => Date.parse(sample.createdAt));
+    const times = savedSample(new Date("2026-12-25T15:42:00Z")).map((sample) => Date.parse(sample.createdAt));
     expect(times).toEqual(times.toSorted((a, b) => b - a));
   });
 });

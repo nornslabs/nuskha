@@ -67,9 +67,14 @@ export const SAMPLE = {
   ),
 };
 
-/** The saved prescriptions, newest first. */
-export const SAMPLE_SAVED: readonly SavedPrescription[] = [
-  SAMPLE.three,
-  { ...SAMPLE.one, createdAt: "2026-12-20T09:00:00.000Z" },
-  { ...SAMPLE.withoutBoxes, createdAt: "2026-11-02T09:00:00.000Z" },
-];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The saved prescriptions, newest first: saved just now, a day ago and a week ago. */
+export function savedSample(now: Date): SavedPrescription[] {
+  const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
+  return [
+    { ...SAMPLE.three, createdAt: ago(0) },
+    { ...SAMPLE.one, createdAt: ago(1), medicines: [metformin, pantoprazole] },
+    { ...SAMPLE.withoutBoxes, createdAt: ago(7), medicines: [amoxicillin] },
+  ];
+}
