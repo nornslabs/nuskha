@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { secretMatches } from "@/lib/access";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
+import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
 import { SAFETY_LINE_BY_LANGUAGE } from "./copy";
 import { explainMedicines } from "./compose";
@@ -14,10 +15,17 @@ export type ExplanationResult = {
   summary: string | null;
   safetyLine: string | null;
   medicines: Prescription["medicines"];
+  /** The app warns about these two over the result (R3.1). */
+  notSurePrescription: boolean;
+  partial: boolean;
   cached: boolean;
 };
 
-function explanationResult(prescription: SavedPrescription, cached: boolean): ExplanationResult {
+function explanationResult(
+  prescription: SavedPrescription,
+  workflow: ScanWorkflowRecord | null,
+  cached: boolean,
+): ExplanationResult {
   return {
     id: prescription.id,
     status: prescription.explanationSummary ? "ready" : "explaining",
@@ -25,6 +33,8 @@ function explanationResult(prescription: SavedPrescription, cached: boolean): Ex
     summary: prescription.explanationSummary,
     safetyLine: prescription.safetyLine,
     medicines: prescription.medicines,
+    notSurePrescription: prescription.notSurePrescription,
+    partial: workflow?.state.partial ?? false,
     cached,
   };
 }
@@ -37,16 +47,16 @@ export async function explainPrescription(id: string, secret: string | null): Pr
     throw new Error("explanation_not_ready");
   }
 
+  const workflow = await services.database.findScanWorkflow(id);
   if (
     prescription.explanationSummary !== null &&
     prescription.medicines.every((medicine) => medicine.spokenSentence !== null)
-  ) return explanationResult(prescription, true);
+  ) return explanationResult(prescription, workflow, true);
 
-  const workflow = await services.database.findScanWorkflow(id);
   if (!workflow) return null;
   const leaseToken = randomUUID();
   const claimed = await services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
-  if (!claimed) return explanationResult(prescription, false);
+  if (!claimed) return explanationResult(prescription, workflow, false);
 
   try {
     const language = prescription.language as Language;
@@ -64,9 +74,9 @@ export async function explainPrescription(id: string, secret: string | null): Pr
     const saved = await services.database.finishScanStep(id, leaseToken, workflow.state, updated);
     if (!saved) {
       const latest = await services.database.findPrescription(id);
-      return latest ? explanationResult(latest, latest.explanationSummary !== null) : null;
+      return latest ? explanationResult(latest, workflow, latest.explanationSummary !== null) : null;
     }
-    return explanationResult(updated, false);
+    return explanationResult(updated, workflow, false);
   } catch (error) {
     await services.database.finishScanStep(id, leaseToken, workflow.state, prescription).catch(() => false);
     throw error;
