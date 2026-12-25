@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { secretMatches } from "@/lib/access";
-import { stitch } from "@/lib/audio/stitch";
+import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { speechText } from "@/lib/explain/speech";
 import type { Language, SavedPrescription } from "@/lib/records";
@@ -28,7 +28,8 @@ export type SeparateClip = {
 export type FamilyAudioResult =
   | {
       mode: "combined";
-      filename: typeof SHARE_FILENAME;
+      filename: string;
+      contentType: string;
       audioPath: string;
       person: string | null;
       bytes: number;
@@ -157,9 +158,11 @@ export async function prepareFamilyAudio(
   const existingM4a = await storage.read(audioPath);
   if (existingM4a) {
     const bytes = (await readStreamBytes(existingM4a.body)).byteLength;
+    const isWav = existingM4a.contentType === "audio/wav";
     return {
       mode: "combined",
-      filename: SHARE_FILENAME,
+      filename: isWav ? "nuskha-prescription.wav" : SHARE_FILENAME,
+      contentType: existingM4a.contentType || "audio/mp4",
       audioPath,
       person: nextPerson,
       bytes,
@@ -214,14 +217,15 @@ export async function prepareFamilyAudio(
   ];
 
   try {
-    const m4a = await stitch(clips.map((c) => c.wav));
-    await storage.save(audioPath, new Uint8Array(m4a), "audio/mp4", { ttlDays: 2 });
+    const stitched = await stitchWithFormat(clips.map((c) => c.wav));
+    await storage.save(audioPath, new Uint8Array(stitched.data), stitched.contentType, { ttlDays: 2 });
     return {
       mode: "combined",
-      filename: SHARE_FILENAME,
+      filename: stitched.filename,
+      contentType: stitched.contentType,
       audioPath,
       person: nextPerson,
-      bytes: m4a.byteLength,
+      bytes: stitched.data.byteLength,
     };
   } catch {
     const separateClips: SeparateClip[] = clips.map((c) => ({
