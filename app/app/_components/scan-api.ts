@@ -3,6 +3,7 @@ import type { Language, Medicine } from "@/lib/records";
 export type Scan = { id: string; secret: string };
 
 export type Explanation = {
+  language: Language;
   summary: string;
   safetyLine: string;
   medicines: Medicine[];

@@ -1,4 +1,5 @@
 import ExplanationPlayer from "@/components/ExplanationPlayer";
+import { ConversationPanel } from "./ConversationPanel";
 import { TEXT } from "@/lib/text";
 import { ErrorAlert } from "./ErrorAlert";
 import { ScanProgress } from "./ScanProgress";
@@ -14,7 +15,10 @@ export function ScanScreen({ flow }: { flow: ReturnType<typeof useScanFlow> }) {
       <h1 className="text-section">{TEXT.app.intro}</h1>
       {error && <ErrorAlert message={error} />}
       {explanation ? (
-        <ExplanationPlayer id={scan.id} secret={scan.secret} {...explanation} />
+        <>
+          <ExplanationPlayer id={scan.id} secret={scan.secret} {...explanation} />
+          <ConversationPanel id={scan.id} secret={scan.secret} language={explanation.language} />
+        </>
       ) : (
         <ScanProgress
           status={status}

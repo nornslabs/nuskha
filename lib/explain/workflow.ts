@@ -10,6 +10,7 @@ const LEASE_SECONDS = 90;
 export type ExplanationResult = {
   id: string;
   status: "ready" | "explaining";
+  language: Language;
   summary: string | null;
   safetyLine: string | null;
   medicines: Prescription["medicines"];
@@ -20,6 +21,7 @@ function explanationResult(prescription: SavedPrescription, cached: boolean): Ex
   return {
     id: prescription.id,
     status: prescription.explanationSummary ? "ready" : "explaining",
+    language: prescription.language,
     summary: prescription.explanationSummary,
     safetyLine: prescription.safetyLine,
     medicines: prescription.medicines,

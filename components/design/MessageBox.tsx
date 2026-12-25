@@ -15,6 +15,7 @@ export type MessageBoxProps = {
   onMic: () => void;
   /** What is already typed, such as a question kept from before. */
   initialText?: string;
+  disabled?: boolean;
 };
 
 const SEND = "M12 19V5M6 11l6-6 6 6";
@@ -29,7 +30,7 @@ function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
 }
 
 /** The mic with its ring, or Send while there is something to send. */
-function MicOrSend({ typed, onMic }: { typed: boolean; onMic: () => void }) {
+function MicOrSend({ typed, onMic, disabled }: { typed: boolean; onMic: () => void; disabled: boolean }) {
   const hidden = usePageHidden();
   const words = TEXT.conversation;
 
@@ -39,6 +40,7 @@ function MicOrSend({ typed, onMic }: { typed: boolean; onMic: () => void }) {
         className="size-11!"
         type={typed ? "submit" : "button"}
         label={typed ? words.send : words.speak}
+        disabled={disabled}
         onClick={typed ? undefined : onMic}
       >
         <Icon d={typed ? SEND : MIC} />
@@ -49,21 +51,21 @@ function MicOrSend({ typed, onMic }: { typed: boolean; onMic: () => void }) {
 }
 
 /** Add, type, and speak or send. */
-export function MessageBox({ onSend, onAdd, onMic, initialText = "" }: MessageBoxProps) {
+export function MessageBox({ onSend, onAdd, onMic, initialText = "", disabled = false }: MessageBoxProps) {
   const [text, setText] = useState(initialText);
   const message = text.trim();
   const words = TEXT.conversation;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!message) return;
+    if (!message || disabled) return;
     onSend(message);
     setText("");
   }
 
   return (
     <form onSubmit={submit} className="flex items-end gap-1 rounded-4xl border border-hairline bg-card p-1">
-      <IconButton variant="text" className="size-11!" label={words.add} onClick={onAdd}>
+      <IconButton variant="text" className="size-11!" label={words.add} disabled={disabled} onClick={onAdd}>
         <Icon d={ADD} />
       </IconButton>
       {/* Grows with the text, so a long question or a large placeholder is never cut. */}
@@ -72,11 +74,12 @@ export function MessageBox({ onSend, onAdd, onMic, initialText = "" }: MessageBo
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={sendOnEnter}
+        disabled={disabled}
         aria-label={words.placeholder}
         placeholder={words.placeholder}
         className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none self-center rounded-3xl px-0.5 py-2.5 text-body placeholder:text-ink-secondary"
       />
-      <MicOrSend typed={message !== ""} onMic={onMic} />
+      <MicOrSend typed={message !== ""} onMic={onMic} disabled={disabled} />
     </form>
   );
 }

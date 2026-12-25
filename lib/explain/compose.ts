@@ -69,7 +69,7 @@ function canonicalNumbers(text: string): string[] {
   return ascii.match(/\p{N}+(?:[.,/:–-]\p{N}+)*/gu) ?? [];
 }
 
-function canonicalNumbersAndWords(text: string, language: Language): string[] {
+export function canonicalNumbersAndWords(text: string, language: Language): string[] {
   const values = canonicalNumbers(text);
   const words = NUMBER_WORDS[language];
   if (!words) return values;
