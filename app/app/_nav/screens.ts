@@ -15,6 +15,7 @@ export type ScreenId =
   | "privacy"
   | "mic-off"
   | "offline"
+  | "problem"
   | "install"
   | "test-menu";
 

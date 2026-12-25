@@ -48,14 +48,14 @@ test("a file of the wrong type or size is refused, even when picked twice", asyn
   expect(uploads).toEqual([]);
 });
 
-test("New prescription starts over and forgets the scan", async ({ page }) => {
+test("Take another photo starts over and forgets the scan", async ({ page }) => {
   await fakeScan(page);
   await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "failed" } }));
   await page.goto("/app");
   await sendPhoto(page);
-  await expect(page.getByRole("button", { name: "Choose another photo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
 
-  await page.getByRole("button", { name: "New prescription" }).click();
+  await page.getByRole("button", { name: "Take another photo" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
