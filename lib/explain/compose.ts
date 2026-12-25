@@ -128,7 +128,7 @@ function safeText(output: Explanation, medicines: Medicine[], language: Language
 /** The model is not shown details the paper never had, so it cannot warn about them. */
 function writtenDetails(medicine: Medicine): Partial<Medicine> {
   return Object.fromEntries(Object.entries(medicine).filter(([key, value]) =>
-    key === "frequency" || key === "days" || value === null || typeof value !== "object" || !isAbsent(value),
+    key !== "bbox" && (key === "frequency" || key === "days" || value === null || typeof value !== "object" || !("state" in value) || !isAbsent(value)),
   ));
 }
 
