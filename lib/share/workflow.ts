@@ -251,3 +251,19 @@ export async function deletePrescriptionData(id: string, secret: string | null):
   await database.deletePrescription(id);
   return true;
 }
+
+/** Daily retention cleanup: purges expired 24h prescriptions/photos and 48h share links (R7.23). */
+export async function runRetentionCleanup(now = new Date()): Promise<{
+  deletedPrescriptions: number;
+  deletedShareLinks: number;
+  deletedFiles: number;
+}> {
+  const { database, storage } = getServices();
+  const result = await database.purgeExpired(now);
+  await Promise.all(result.storagePaths.map((path) => storage.delete(path).catch(() => {})));
+  return {
+    deletedPrescriptions: result.deletedPrescriptions,
+    deletedShareLinks: result.deletedShareLinks,
+    deletedFiles: result.storagePaths.length,
+  };
+}

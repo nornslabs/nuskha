@@ -1,8 +1,10 @@
 import ExplanationPlayer from "@/components/ExplanationPlayer";
-import { ConversationPanel } from "./ConversationPanel";
+import { getSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
+import { ConversationPanel } from "./ConversationPanel";
 import { ErrorAlert } from "./ErrorAlert";
 import { ScanProgress } from "./ScanProgress";
+import { SendToFamilyPanel } from "./SendToFamilyPanel";
 import type { useScanFlow } from "./use-scan-flow";
 
 /** Everything after a file is sent: progress, then the explanation. */
@@ -17,7 +19,17 @@ export function ScanScreen({ flow }: { flow: ReturnType<typeof useScanFlow> }) {
       {explanation ? (
         <>
           <ExplanationPlayer id={scan.id} secret={scan.secret} {...explanation} />
-          <ConversationPanel id={scan.id} secret={scan.secret} language={explanation.language} />
+          <SendToFamilyPanel
+            id={scan.id}
+            secret={scan.secret}
+            initialPerson={getSavedPrescription(scan.id)?.person ?? null}
+          />
+          <ConversationPanel
+            id={scan.id}
+            secret={scan.secret}
+            language={explanation.language}
+            medicines={explanation.medicines}
+          />
         </>
       ) : (
         <ScanProgress

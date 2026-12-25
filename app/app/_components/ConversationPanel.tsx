@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Message } from "@/components/design/Message";
 import { MessageBox } from "@/components/design/MessageBox";
-import type { Language } from "@/lib/records";
+import type { Language, Medicine } from "@/lib/records";
 
 type Source = { medicine: string; originalLine: string };
 type AskResponse = {
@@ -44,7 +44,17 @@ function VoiceLevel({ level }: { level: number }) {
   );
 }
 
-export function ConversationPanel({ id, secret, language }: { id: string; secret: string; language: Language }) {
+export function ConversationPanel({
+  id,
+  secret,
+  language,
+  medicines,
+}: {
+  id: string;
+  secret: string;
+  language: Language;
+  medicines?: Medicine[];
+}) {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [composerText, setComposerText] = useState("");
   const [composerKey, setComposerKey] = useState(0);
@@ -178,7 +188,11 @@ export function ConversationPanel({ id, secret, language }: { id: string; secret
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "content-type": "application/json", "x-prescription-secret": secret },
-        body: JSON.stringify({ id, question: text }),
+        body: JSON.stringify({
+          id,
+          question: text,
+          ...(medicines ? { language, medicines } : {}),
+        }),
       });
       const result = await response.json() as AskResponse & { error?: string };
       if (!response.ok) throw new Error(result.error ?? "ask_unavailable");

@@ -2,6 +2,16 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/records";
+import {
+  clearPendingServerDelete,
+  clearSavedPrescriptions,
+  listPendingServerDeletes,
+  listSavedPrescriptions,
+  queuePendingServerDelete,
+  removeSavedPrescription,
+  savePrescriptionOnDevice,
+  type DeviceSavedPrescription,
+} from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import * as api from "./scan-api";
 
@@ -25,13 +35,39 @@ export function useScanFlow() {
   const [error, setError] = useState<string | null>(null);
   const [restartPolling, setRestartPolling] = useState(0);
   const [language, setLanguage] = useState<Language>("en-IN");
+  const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
+  const [offlineOpened, setOfflineOpened] = useState(false);
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generation = useRef(0);
 
+  const flushDeletes = useCallback(async () => {
+    const pending = listPendingServerDeletes();
+    for (const entry of pending) {
+      try {
+        const res = await fetch(`/api/scan/${entry.id}`, {
+          method: "DELETE",
+          headers: { "x-prescription-secret": entry.secret },
+        });
+        if (res.ok || res.status === 404) {
+          clearPendingServerDelete(entry.id);
+        }
+      } catch {
+        // Still offline; try again on next reconnect.
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const restored = api.savedScan();
-    if (restored) startTransition(() => setScan(restored));
-  }, []);
+    startTransition(() => {
+      if (restored) setScan(restored);
+      setSavedItems(listSavedPrescriptions());
+    });
+    void flushDeletes();
+    const onOnline = () => void flushDeletes();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [flushDeletes]);
 
   const explain = useCallback(async (current: api.Scan) => {
     const asked = generation.current;
@@ -39,14 +75,29 @@ export function useScanFlow() {
     setError(null);
     try {
       const result = await api.fetchExplanation(current, wanted);
-      if (result && wanted()) setExplanation(result);
+      if (result && wanted()) {
+        setExplanation(result);
+        const nextSaved = savePrescriptionOnDevice({
+          id: current.id,
+          secret: current.secret,
+          createdAt: new Date().toISOString(),
+          person: null,
+          language: result.language,
+          summary: result.summary,
+          safetyLine: result.safetyLine,
+          medicines: result.medicines,
+          clips: {},
+          messages: [],
+        });
+        setSavedItems(nextSaved);
+      }
     } catch {
       if (wanted()) setError(TEXT.app.retryExplanation);
     }
   }, []);
 
   useEffect(() => {
-    if (!scan) return;
+    if (!scan || offlineOpened) return;
     const current = scan;
     let active = true;
 
@@ -76,6 +127,7 @@ export function useScanFlow() {
   }, [scan, restartPolling, explain]);
 
   function clear() {
+    setOfflineOpened(false);
     setStatus("idle");
     setSummary(null);
     setExplanation(null);
@@ -129,9 +181,64 @@ export function useScanFlow() {
     clear();
   }
 
+  function openSaved(item: DeviceSavedPrescription) {
+    generation.current += 1;
+    setOfflineOpened(true);
+    setScan({ id: item.id, secret: item.secret });
+    setStatus("ready");
+    setSummary(item.summary);
+    setTimedOut(false);
+    setError(null);
+    setExplanation({
+      language: item.language,
+      summary: item.summary ?? "",
+      safetyLine: item.safetyLine,
+      medicines: item.medicines,
+      notSurePrescription: false,
+      partial: false,
+    });
+  }
+
+  async function deleteSaved(item: DeviceSavedPrescription) {
+    removeSavedPrescription(item.id);
+    setSavedItems(listSavedPrescriptions());
+    if (scan?.id === item.id) startOver();
+    try {
+      const res = await fetch(`/api/scan/${item.id}`, {
+        method: "DELETE",
+        headers: { "x-prescription-secret": item.secret },
+      });
+      if (!res.ok && res.status !== 404) {
+        queuePendingServerDelete(item.id, item.secret);
+      }
+    } catch {
+      queuePendingServerDelete(item.id, item.secret);
+    }
+  }
+
+  async function deleteAllSaved() {
+    const items = listSavedPrescriptions();
+    clearSavedPrescriptions();
+    setSavedItems([]);
+    startOver();
+    for (const item of items) {
+      try {
+        const res = await fetch(`/api/scan/${item.id}`, {
+          method: "DELETE",
+          headers: { "x-prescription-secret": item.secret },
+        });
+        if (!res.ok && res.status !== 404) {
+          queuePendingServerDelete(item.id, item.secret);
+        }
+      } catch {
+        queuePendingServerDelete(item.id, item.secret);
+      }
+    }
+  }
+
   return {
-    scan, status, summary, explanation, timedOut, error, language,
-    setLanguage, upload, retry, readAnyway, startOver,
+    scan, status, summary, explanation, timedOut, error, language, savedItems,
+    setLanguage, upload, retry, readAnyway, startOver, openSaved, deleteSaved, deleteAllSaved,
     retryExplanation: () => { if (scan) void explain(scan); },
   };
 }
