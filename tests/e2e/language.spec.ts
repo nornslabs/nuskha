@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { chooseFrom, fakeScan, picture } from "./helpers";
+import { fakeScan, sendPhoto } from "./helpers";
 
 // A first visit: nothing saved on the phone.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -44,7 +44,7 @@ test("the chosen language is remembered and the screen is not shown again", asyn
   await expect(page.getByRole("button", { name: "Language: தமிழ்" })).toBeVisible();
   await expect(page.getByRole("heading", { name: question })).toHaveCount(0);
 
-  await (await chooseFrom(page, "Upload")).setFiles(picture);
+  await sendPhoto(page);
   await expect.poll(() => uploads.length).toBe(1);
   expect(uploads[0]).toContain("ta-IN");
 });

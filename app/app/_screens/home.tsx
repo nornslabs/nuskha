@@ -6,11 +6,13 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { HomeMessageBox } from "../_components/HomeMessageBox";
 import { HomeScreen } from "../_components/HomeScreen";
+import { usePhotoPickers } from "../_components/use-photo-pickers";
 import { goToStart, useSheet } from "../_nav/navigation";
 
 export default function Home() {
   const { flow } = useApp();
   const sheet = useSheet("language");
+  const pickers = usePhotoPickers();
 
   function startOver() {
     flow.startOver();
@@ -31,7 +33,7 @@ export default function Home() {
         }}
         onNewPrescription={startOver}
       />
-      <HomeScreen error={flow.error} onFile={(file) => void flow.upload(file)} />
+      <HomeScreen error={flow.error} pickers={pickers} />
       <footer className="px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <p className="mb-3 px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
         <HomeMessageBox />

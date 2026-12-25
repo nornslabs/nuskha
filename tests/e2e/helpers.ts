@@ -20,3 +20,9 @@ export async function chooseFrom(page: Page, button: "Take photo" | "Upload") {
   await page.getByRole("button", { name: button }).click();
   return chooser;
 }
+
+/** Chooses a file and, at Check the photo, sends it. */
+export async function sendPhoto(page: Page, from: "Take photo" | "Upload" = "Upload") {
+  await (await chooseFrom(page, from)).setFiles(picture);
+  await page.getByRole("button", { name: "Use this photo" }).click();
+}

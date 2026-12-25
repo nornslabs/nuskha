@@ -63,10 +63,12 @@ async function openExplanation(page: Page) {
 
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Aspirin" })).toBeVisible();
+  // The reading ends by having the summary recorded. Tests look at what Play asks for.
+  speechRequests.length = 0;
   return speechRequests;
 }
 
-test("shows explanation text before requesting any audio", async ({ page }) => {
+test("shows explanation text without playing or requesting any medicine audio", async ({ page }) => {
   const speechRequests = await openExplanation(page);
 
   await expect(page.getByText(explanation.medicines[0].spokenSentence)).toBeVisible();

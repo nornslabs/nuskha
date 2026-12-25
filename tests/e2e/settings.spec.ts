@@ -47,6 +47,9 @@ test("the speaking speed is remembered and changes playback", async ({ page }) =
   await choice(page, "Speaking speed", "Slow").check();
 
   await page.goto("/app");
+  await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
+  // The reading records the summary itself. Only what Play asks for counts here.
+  speech.length = 0;
   await page.getByRole("button", { name: "Play all" }).click();
 
   await expect.poll(() => speech[0]?.pace).toBe(0.75);

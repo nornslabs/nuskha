@@ -5,8 +5,10 @@ const ENTRIES = [
   { entry: "Language", shows: "Which language do you understand best?" },
   { entry: "Home", shows: "Take photo" },
   { entry: "Home: language sheet", shows: "Choose explanation language" },
-  { entry: "Reading", shows: "Reading the medicine lines…" },
+  { entry: "Reading", shows: "Reading your prescription" },
   { entry: "Medicines", shows: "Pantoprazole" },
+  { entry: "Check the photo", shows: "Can you read every word?" },
+  { entry: "Camera refused", shows: "The camera is off" },
   { entry: "Settings", shows: "Speaking speed" },
   { entry: "Privacy and safety", shows: "What happens to your prescription" },
 ];
