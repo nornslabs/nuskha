@@ -2,22 +2,21 @@ import ExplanationPlayer from "@/components/ExplanationPlayer";
 import { TEXT } from "@/lib/text";
 import { ErrorAlert } from "./ErrorAlert";
 import { ScanProgress } from "./ScanProgress";
-import type { useScanFlow } from "./use-scan-flow";
+import type { ScanFlow } from "./use-scan-flow";
 
 /** Everything after a file is sent: progress, then the explanation. */
-export function ScanScreen({ flow }: { flow: ReturnType<typeof useScanFlow> }) {
+export function ScanScreen({ flow }: { flow: ScanFlow }) {
   const { scan, explanation, error, status } = flow;
-  if (!scan) return null;
-
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pt-2">
       <h1 className="text-section">{TEXT.app.intro}</h1>
       {error && <ErrorAlert message={error} />}
-      {explanation ? (
+      {scan && explanation ? (
         <ExplanationPlayer id={scan.id} secret={scan.secret} {...explanation} />
       ) : (
         <ScanProgress
           status={status}
+          uploading={flow.uploading}
           summary={flow.summary}
           timedOut={flow.timedOut}
           explanationFailed={status === "ready" && error !== null}

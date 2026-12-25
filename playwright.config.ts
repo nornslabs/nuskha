@@ -10,7 +10,17 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: `${LOCAL_WORKTREES}**`,
   forbidOnly: Boolean(process.env.CI),
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // A returning patient: the language is already chosen. A spec about the first
+    // visit empties this with test.use.
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: `http://localhost:${PORT}`, localStorage: [{ name: "nuskha.language.v1", value: "en-IN" }] },
+      ],
+    },
+  },
   // The patient uses a mid-range Android phone.
   projects: [{ name: "phone", use: { ...devices["Pixel 7"] } }],
   webServer: {

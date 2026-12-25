@@ -7,6 +7,8 @@ import type { ScanStatus } from "./use-scan-flow";
 
 type ScanProgressProps = {
   status: ScanStatus;
+  /** The file has not reached the server yet. */
+  uploading: boolean;
   summary: string | null;
   timedOut: boolean;
   explanationFailed: boolean;
@@ -42,7 +44,9 @@ export function ScanProgress(props: ScanProgressProps) {
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4" aria-live="polite">
-      <h2 className="text-medicine">{words.status[status === "idle" ? "uploaded" : status]}</h2>
+      <h2 className="text-medicine">
+        {props.uploading ? words.sending : words.status[status === "idle" ? "uploaded" : status]}
+      </h2>
       {summary && <p>{summary}</p>}
       {props.explanationFailed && <Button onClick={props.onRetryExplanation}>{words.retryExplanationButton}</Button>}
       {timedOut && <Button onClick={props.onRetry}>{words.retry}</Button>}

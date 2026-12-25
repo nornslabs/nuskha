@@ -3,6 +3,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
+import { saveLanguage, useSavedLanguage } from "../_store/language";
 import * as api from "./scan-api";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -15,8 +16,17 @@ function refusal(file: File): string | null {
   return null;
 }
 
+export type ScanFlowEvents = {
+  /** A prescription is on its way: a file was accepted, or a saved one was found. */
+  onStart: () => void;
+  /** The file did not get there. */
+  onUploadFailed: () => void;
+};
+
+export type ScanFlow = ReturnType<typeof useScanFlow>;
+
 /** One prescription, from the chosen file to its explanation. */
-export function useScanFlow() {
+export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   const [scan, setScan] = useState<api.Scan | null>(null);
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [summary, setSummary] = useState<string | null>(null);
@@ -24,14 +34,17 @@ export function useScanFlow() {
   const [timedOut, setTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restartPolling, setRestartPolling] = useState(0);
-  const [language, setLanguage] = useState<Language>("en-IN");
+  const [uploading, setUploading] = useState(false);
+  const language: Language = useSavedLanguage() ?? "en-IN";
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generation = useRef(0);
 
   useEffect(() => {
     const restored = api.savedScan();
-    if (restored) startTransition(() => setScan(restored));
-  }, []);
+    if (!restored) return;
+    startTransition(() => setScan(restored));
+    onStart();
+  }, [onStart]);
 
   const explain = useCallback(async (current: api.Scan) => {
     const asked = generation.current;
@@ -84,10 +97,15 @@ export function useScanFlow() {
   }
 
   async function upload(file: File) {
-    const asked = generation.current;
-    clear();
     const refused = refusal(file);
     if (refused) return setError(refused);
+    // A new file replaces whatever was on screen.
+    generation.current += 1;
+    const asked = generation.current;
+    setScan(null);
+    clear();
+    setUploading(true);
+    onStart();
     try {
       const next = await api.uploadScan(file, language);
       if (generation.current !== asked) return;
@@ -95,8 +113,11 @@ export function useScanFlow() {
       setScan(next);
       setStatus("uploaded");
     } catch {
-      if (generation.current === asked) setError(TEXT.app.uploadFailed);
+      if (generation.current !== asked) return;
+      setError(TEXT.app.uploadFailed);
+      onUploadFailed();
     }
+    setUploading(false);
   }
 
   async function retry() {
@@ -126,12 +147,13 @@ export function useScanFlow() {
     generation.current += 1;
     api.forgetScan();
     setScan(null);
+    setUploading(false);
     clear();
   }
 
   return {
-    scan, status, summary, explanation, timedOut, error, language,
-    setLanguage, upload, retry, readAnyway, startOver,
+    scan, status, summary, explanation, timedOut, error, language, uploading,
+    setLanguage: saveLanguage, upload, retry, readAnyway, startOver,
     retryExplanation: () => { if (scan) void explain(scan); },
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { classNames } from "@/lib/design/class-names";
 import { Icon } from "./Icon";
 
@@ -9,7 +9,7 @@ const TICK = "M5 12.5l4.5 4.5L19 7.5";
 export type ChoiceGroupProps<Value extends string> = {
   /** The question or setting, shown above and read out with the group. */
   label: string;
-  options: readonly { value: Value; label: string }[];
+  options: readonly { value: Value; label: ReactNode }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;
@@ -17,7 +17,12 @@ export type ChoiceGroupProps<Value extends string> = {
   "data-state"?: string;
 };
 
-type LookProps = { listClassName: string; optionClassName: string };
+type LookProps = {
+  listClassName: string;
+  optionClassName: string;
+  /** For a screen whose headline already asks the question. */
+  hideLabel?: boolean;
+};
 
 type ChoiceProps<Value extends string> = Pick<ChoiceGroupProps<Value>, "disabled" | "onChange"> & {
   name: string;
@@ -67,12 +72,13 @@ export function ChoiceGroup<Value extends string>({
   "data-state": state,
   listClassName,
   optionClassName,
+  hideLabel,
 }: ChoiceGroupProps<Value> & LookProps) {
   const id = useId();
 
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
-      <span id={id} className="text-label text-ink-secondary">
+      <span id={id} className={hideLabel ? "sr-only" : "text-label text-ink-secondary"}>
         {label}
       </span>
       <div className={listClassName}>

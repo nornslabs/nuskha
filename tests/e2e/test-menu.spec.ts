@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+// The screens that exist, and what shows that each one opened with its sample data.
+const ENTRIES = [
+  { entry: "Language", shows: "Which language do you understand best?" },
+  { entry: "Home", shows: "Take photo" },
+  { entry: "Home: language sheet", shows: "Choose explanation language" },
+  { entry: "Reading", shows: "Reading the medicine lines…" },
+  { entry: "Medicines", shows: "Pantoprazole" },
+];
+
+test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {
+  await page.goto("/app/test");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test menu");
+  await expect(page.getByRole("listitem")).toHaveText(ENTRIES.map(({ entry }) => entry));
+
+  for (const { entry, shows } of ENTRIES) {
+    await page.getByRole("button", { name: entry, exact: true }).click();
+    await expect(page.getByText(shows, { exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test menu");
+  }
+});
+
+test("a screen opens from the test menu before any language is chosen", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto("/app/test");
+  await page.getByRole("button", { name: "Medicines", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Pantoprazole" })).toBeVisible();
+  await context.close();
+});
