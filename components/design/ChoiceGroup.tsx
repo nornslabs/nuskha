@@ -3,8 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { classNames } from "@/lib/design/class-names";
 import { Icon } from "./Icon";
-
-const TICK = "M5 12.5l4.5 4.5L19 7.5";
+import { TICK } from "./icons";
 
 export type ChoiceGroupProps<Value extends string> = {
   /** The question or setting, shown above and read out with the group. */
@@ -13,6 +12,8 @@ export type ChoiceGroupProps<Value extends string> = {
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;
+  /** The label sits on the haze, so it is drawn in ink (R2.5). */
+  onHaze?: boolean;
   /** Forces a look, so the parts page can show it. */
   "data-state"?: string;
 };
@@ -73,12 +74,13 @@ export function ChoiceGroup<Value extends string>({
   listClassName,
   optionClassName,
   hideLabel,
+  onHaze,
 }: ChoiceGroupProps<Value> & LookProps) {
   const id = useId();
 
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
-      <span id={id} className={hideLabel ? "sr-only" : "text-label text-ink-secondary"}>
+      <span id={id} className={hideLabel ? "sr-only" : classNames("text-label", onHaze ? "text-ink" : "text-ink-secondary")}>
         {label}
       </span>
       <div className={listClassName}>
