@@ -67,6 +67,68 @@ async function dropFamilyAudio(old: SavedPrescription): Promise<void> {
   await deleteFiles([...linked, ...(await listFiles(`prescriptions/${old.id}/share-`))]);
 }
 
+/** The same medicines, explained in `language`. Audio made in another one is dropped. */
+async function explainAfresh(old: SavedPrescription, language: Language): Promise<SavedPrescription> {
+  const explanation = await explainMedicines(old.medicines, language);
+  const changed = language !== old.language;
+  if (changed) await dropFamilyAudio(old);
+  return {
+    ...old,
+    language,
+    status: "ready",
+    explanationSummary: explanation.summary,
+    safetyLine: SAFETY_LINE_BY_LANGUAGE[language],
+    medicines: old.medicines.map((medicine, index) => ({
+      ...medicine,
+      clipPath: changed ? null : medicine.clipPath,
+      spokenSentence: explanation.medicines[index]?.sentence ?? null,
+    })),
+  };
+}
+
+/** Another request saved first: what it left is the answer. */
+async function overtakenResult(
+  id: string,
+  workflow: ScanWorkflowRecord,
+  language: Language,
+): Promise<ExplanationResult | null> {
+  const latest = await getServices().database.findPrescription(id);
+  if (!latest) return null;
+  return isExplainedIn(latest, language)
+    ? explanationResult(latest, workflow, true)
+    : pendingResult(latest, workflow, language);
+}
+
+/** Writes the explanation while holding the lease, so that only one request does. */
+async function explainUnderLease(
+  prescription: SavedPrescription,
+  workflow: ScanWorkflowRecord,
+  language: Language,
+): Promise<ExplanationResult | null> {
+  const { database } = getServices();
+  const { id } = prescription;
+  const leaseToken = randomUUID();
+  const claimed = await database.claimScanStep(id, leaseToken, LEASE_SECONDS);
+  if (!claimed) return pendingResult(prescription, workflow, language);
+
+  let current = prescription;
+  const release = () => database.finishScanStep(id, leaseToken, workflow.state, current);
+  try {
+    // Read again now that nothing else can be writing it.
+    current = (await database.findPrescription(id)) ?? current;
+    if (isExplainedIn(current, language)) {
+      await release();
+      return explanationResult(current, workflow, true);
+    }
+    const updated = await explainAfresh(current, language);
+    const saved = await database.finishScanStep(id, leaseToken, workflow.state, updated);
+    return saved ? explanationResult(updated, workflow, false) : await overtakenResult(id, workflow, language);
+  } catch (error) {
+    await release().catch(() => false);
+    throw error;
+  }
+}
+
 /**
  * Explains a read prescription from its saved medicines, never from the photo.
  * `wanted` changes its language; left out, the language stays.
@@ -76,60 +138,18 @@ export async function explainPrescription(
   secret: string | null,
   wanted?: Language,
 ): Promise<ExplanationResult | null> {
-  const services = getServices();
-  const prescription = await services.database.findPrescription(id);
+  const { database } = getServices();
+  const prescription = await database.findPrescription(id);
   if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
   if (prescription.status !== "ready" && prescription.status !== "explaining") {
     throw new Error("explanation_not_ready");
   }
 
-  const workflow = await services.database.findScanWorkflow(id);
+  const workflow = await database.findScanWorkflow(id);
   const language = wanted ?? prescription.language;
   // A named language has to wait for the lease: a request for another one may be under way.
   if ((!wanted || !workflow) && isExplainedIn(prescription, language)) {
     return explanationResult(prescription, workflow, true);
   }
-
-  if (!workflow) return null;
-  const leaseToken = randomUUID();
-  const claimed = await services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
-  if (!claimed) return pendingResult(prescription, workflow, language);
-
-  let current = prescription;
-  const release = () => services.database.finishScanStep(id, leaseToken, workflow.state, current);
-  try {
-    // Read again now that nothing else can be writing it.
-    current = (await services.database.findPrescription(id)) ?? current;
-    if (isExplainedIn(current, language)) {
-      await release();
-      return explanationResult(current, workflow, true);
-    }
-    const explanation = await explainMedicines(current.medicines, language);
-    const changed = language !== current.language;
-    const updated: SavedPrescription = {
-      ...current,
-      language,
-      status: "ready",
-      explanationSummary: explanation.summary,
-      safetyLine: SAFETY_LINE_BY_LANGUAGE[language],
-      medicines: current.medicines.map((medicine, index) => ({
-        ...medicine,
-        clipPath: changed ? null : medicine.clipPath,
-        spokenSentence: explanation.medicines[index]?.sentence ?? null,
-      })),
-    };
-    if (changed) await dropFamilyAudio(current);
-    const saved = await services.database.finishScanStep(id, leaseToken, workflow.state, updated);
-    if (!saved) {
-      const latest = await services.database.findPrescription(id);
-      if (!latest) return null;
-      return isExplainedIn(latest, language)
-        ? explanationResult(latest, workflow, true)
-        : pendingResult(latest, workflow, language);
-    }
-    return explanationResult(updated, workflow, false);
-  } catch (error) {
-    await release().catch(() => false);
-    throw error;
-  }
+  return workflow ? explainUnderLease(prescription, workflow, language) : null;
 }

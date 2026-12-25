@@ -6,6 +6,7 @@ import { usePageHidden } from "@/lib/design/page-hidden";
 import { TEXT } from "@/lib/text";
 import styles from "./Conversation.module.css";
 import { Icon } from "./Icon";
+import { PLAY, STOP } from "./icons";
 import { IconButton } from "./IconButton";
 
 export type AudioRowProps = {
@@ -24,9 +25,6 @@ const BARS = [
   3, 6, 9, 5, 12, 18, 10, 22, 14, 26, 20, 12, 29, 17, 23, 9, 16, 27, 13, 21, 8, 18, 25, 12, 16, 7, 20, 10, 14, 5, 9,
   17, 8, 12, 5, 7,
 ].map((height) => Math.round(height * 0.55));
-
-const PLAY = "M8 5v14l11-7Z";
-const STOP = "M7 7h10v10H7Z";
 
 function Wave({ playing, wide }: { playing: boolean; wide: boolean }) {
   const hidden = usePageHidden();

@@ -1,9 +1,8 @@
 import { TEXT } from "@/lib/text";
 import { replaceScreen, useSheet } from "../_nav/navigation";
-import { forgetConversations } from "../_store/conversation";
 import { useApp } from "./app-context";
 import { DeleteConfirm } from "./DeleteConfirm";
-import { forgetFamilyAudio } from "./share/use-family-share";
+import { forgetPrescription } from "./forget-prescription";
 
 const words = TEXT.saved;
 
@@ -17,8 +16,7 @@ export function useDeleteEverything() {
 
   function deleteEverything() {
     void flow.deleteAllSaved();
-    forgetConversations();
-    forgetFamilyAudio();
+    forgetPrescription();
     // In place of the sheet, so Back returns to where the patient asked. The list
     // shown is the real one, now empty, even from a test-menu screen.
     replaceScreen("saved", { test: undefined, saved: undefined, prescription: undefined });

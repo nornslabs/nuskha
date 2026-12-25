@@ -2,7 +2,7 @@ import type { SavedPrescription } from "@/lib/records";
 import type { DeviceSavedPrescription } from "@/lib/saved/device-store";
 
 /** A prescription kept on the phone, in the shape the list draws. */
-export function fromDevice(item: DeviceSavedPrescription): SavedPrescription {
+export function toListItem(item: DeviceSavedPrescription): SavedPrescription {
   const { id, createdAt, person, language, medicines, summary, safetyLine, messages } = item;
   return {
     id, createdAt, person, language, medicines, summary, safetyLine, messages,

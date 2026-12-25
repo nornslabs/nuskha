@@ -1,5 +1,6 @@
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
+import { PLAY, STOP } from "@/components/design/icons";
 import { Sheet } from "@/components/design/Sheet";
 import { classNames } from "@/lib/design/class-names";
 import {
@@ -16,9 +17,6 @@ import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { useApp } from "../app-context";
-
-const PLAY = "M8 5v14l11-7Z";
-const STOP = "M7 7h10v10H7Z";
 
 /** A value, marked when the patient should check it (S1). */
 function Value({ line }: { line: CardLine }) {

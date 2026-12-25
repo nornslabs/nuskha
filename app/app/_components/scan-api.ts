@@ -63,6 +63,19 @@ export async function uploadScan(file: File, language: Language): Promise<Scan> 
   return { id: result.id as string, secret: result.secret as string };
 }
 
+/** True once the server no longer holds it. */
+export async function deleteScan(scan: Scan): Promise<boolean> {
+  try {
+    const response = await fetch(`/api/scan/${scan.id}`, {
+      method: "DELETE",
+      headers: { "x-prescription-secret": scan.secret },
+    });
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchScan(scan: Scan): Promise<ScanResponse> {
   const response = await fetch(`/api/scan/${scan.id}`, {
     headers: { "x-prescription-secret": scan.secret },

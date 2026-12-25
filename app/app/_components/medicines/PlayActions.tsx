@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
+import { PLAY, STOP } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
 import type { useClipPlayer } from "../../_audio/use-clip-player";
 
-const PLAY = "M8 5v14l11-7Z";
-const STOP = "M7 7h10v10H7Z";
 const SEND = "M21 3 10 14M21 3l-7 18-4-7-7-4Z";
 
 type PlayActionsProps = {

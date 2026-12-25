@@ -6,7 +6,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // R1.3: screen text lives in lib/text.ts, not in the markup.
+    // R1.3: screen text lives in lib/text/, not in the markup.
     files: ["app/**/*.tsx", "components/**/*.tsx"],
     rules: {
       "react/jsx-no-literals": ["error", { noStrings: true, ignoreProps: true }],

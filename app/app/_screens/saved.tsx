@@ -11,13 +11,12 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
 import { DeleteConfirm } from "../_components/DeleteConfirm";
-import { fromDevice } from "../_components/saved/from-device";
+import { forgetPrescription } from "../_components/forget-prescription";
+import { toListItem } from "../_components/saved/from-device";
 import { groupSaved } from "../_components/saved/group";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
-import { forgetFamilyAudio } from "../_components/share/use-family-share";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
 import { savedSample } from "../_sample/prescriptions";
-import { forgetConversations } from "../_store/conversation";
 
 const words = TEXT.saved;
 
@@ -85,7 +84,7 @@ function useSavedList(now: Date) {
   const { entry, flow } = useApp();
   const sample = entry.data.saved ?? (entry.data.test ? savedSample(now) : null);
   const [hidden, setHidden] = useState<readonly string[]>([]);
-  const list = sample ? sample.filter(({ id }) => !hidden.includes(id)) : flow.savedItems.map(fromDevice);
+  const list = sample ? sample.filter(({ id }) => !hidden.includes(id)) : flow.savedItems.map(toListItem);
 
   function open(prescription: SavedPrescription) {
     if (sample) return navigate("medicines", { prescription });
@@ -99,8 +98,7 @@ function useSavedList(now: Date) {
     const item = flow.savedItems.find((saved) => saved.id === id);
     if (sample) setHidden((ids) => [...ids, id]);
     else if (item) void flow.deleteSaved(item);
-    forgetConversations(id);
-    forgetFamilyAudio(id);
+    forgetPrescription(id);
   }
 
   return { list, open, remove };

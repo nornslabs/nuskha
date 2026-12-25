@@ -3,6 +3,7 @@
 // One thing that went wrong, a way forward, and Listen (R3.7, R3.16).
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
+import { STOP } from "@/components/design/icons";
 import { StatusIcon, StatusScreen } from "@/components/design/StatusScreen";
 import type { ErrorKind } from "@/lib/error-speech";
 import { TEXT } from "@/lib/text";
@@ -18,7 +19,6 @@ const ICONS: Record<ErrorKind, string> = {
   "went-wrong": "M12 4 2.5 20h19ZM12 10v4M12 17h.01",
 };
 const SPEAKER = "M4 9v6h4l5 4V5L8 9ZM16 9a4 4 0 0 1 0 6";
-const STOP = "M7 7h10v10H7Z";
 
 type ErrorScreenProps = {
   kind: ErrorKind;

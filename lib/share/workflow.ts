@@ -12,8 +12,6 @@ import { deleteFiles, listFiles } from "@/lib/services/files";
 import type { SpeakRequest } from "@/lib/services/types";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
-export { buildFamilyIntro };
-
 const SHARE_TTL_MS = 48 * 60 * 60 * 1000;
 export const SHARE_FILENAME = "nuskha-prescription.m4a";
 
