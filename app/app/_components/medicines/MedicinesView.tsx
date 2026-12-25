@@ -5,8 +5,10 @@ import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
 import { Message } from "@/components/design/Message";
+import { comparePrescriptions } from "@/lib/scan/compare";
 import { TEXT } from "@/lib/text";
 import { useSheet } from "../../_nav/navigation";
+import { useApp } from "../app-context";
 import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
@@ -73,6 +75,7 @@ function testAudio(variant: string | undefined): Clip["load"] | null {
 }
 
 export function MedicinesView({ shown, chat, variant, onRetake, onSend }: MedicinesViewProps) {
+  const { flow } = useApp();
   const player = useClipPlayer();
   const { play } = player;
   const lang = shown.language.slice(0, 2);
@@ -80,6 +83,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
   const [convData, setConvData] = useState<ConversationResponse | null>(null);
+  const [speakingComparison, setSpeakingComparison] = useState(false);
   // An answer being heard, or failing, is not the prescription's audio. Nor is
   // what the open sheet plays: it says how that is getting on itself.
   const own: typeof player =
@@ -106,13 +110,54 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   }, [shown.scan]);
 
   const busy = own.status === "loading" || own.status === "playing";
-  const comparison = convData?.comparison ?? null;
-  const earlierScans = convData ? convData.scans.filter((s) => s.id !== shown.scan?.id) : [];
+  const earlierScans = convData && convData.scans.length > 0
+    ? convData.scans.filter((s) => s.id !== shown.scan?.id)
+    : flow.savedItems
+        .filter((item) => item.id !== shown.scan?.id)
+        .map((item) => ({
+          id: item.id,
+          createdAt: item.createdAt,
+          person: item.person,
+          language: item.language,
+          status: "ready" as const,
+          summary: item.summary,
+          explanationSummary: item.summary,
+          safetyLine: item.safetyLine,
+          medicines: item.medicines,
+          notSurePrescription: item.notSurePrescription,
+          turns: [],
+        }));
+  const comparison =
+    convData?.comparison ??
+    (earlierScans.length > 0
+      ? comparePrescriptions(
+          shown.medicines,
+          earlierScans.flatMap((s) => s.medicines),
+        )
+      : null);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   function speakComparison() {
-    if (!comparison || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (speakingComparison) {
+      window.speechSynthesis.cancel();
+      setSpeakingComparison(false);
+      return;
+    }
+    if (!comparison) return;
     window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(comparison.spokenLine));
+    const utterance = new SpeechSynthesisUtterance(comparison.spokenLine);
+    utterance.onend = () => setSpeakingComparison(false);
+    utterance.onerror = () => setSpeakingComparison(false);
+    setSpeakingComparison(true);
+    window.speechSynthesis.speak(utterance);
   }
 
   return (
@@ -125,21 +170,40 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         {comparison && (
           <section
             aria-label={TEXT.medicines.comparisonHeading}
-            className={`rounded-2xl border p-3.5 ${comparison.hasMismatch ? "border-warning bg-card" : "border-line bg-card"}`}
+            className={`rounded-2xl border p-4 ${
+              comparison.hasMismatch ? "border-warning bg-card" : "border-line bg-card"
+            }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-label font-semibold">{TEXT.medicines.comparisonHeading}</p>
-              <Button variant="text" className="min-h-12 px-2" onClick={speakComparison}>
-                {TEXT.medicines.hearComparison}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
+              <p className="text-label font-semibold text-ink">
+                {TEXT.medicines.comparisonHeading}
+              </p>
+              <Button
+                variant="white"
+                className="min-h-10 shrink-0 border border-line px-3.5 py-1.5 text-label"
+                onClick={speakComparison}
+              >
+                <Icon d={speakingComparison ? STOP : PLAY} className="size-4 fill-current" />
+                {speakingComparison ? TEXT.explanation.stop : TEXT.medicines.hearComparison}
               </Button>
             </div>
-            <ul className="mt-1.5 flex flex-col gap-1 text-body">
+            <ul className="mt-3 flex flex-col gap-2 text-body">
               {comparison.items.map((item, idx) => (
-                <li key={idx}>{item.message}</li>
+                <li key={idx} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden
+                    className={`mt-2 size-2 shrink-0 rounded-full ${
+                      item.kind === "repeat" ? "bg-ink-secondary" : "bg-warning"
+                    }`}
+                  />
+                  <span>{item.message}</span>
+                </li>
               ))}
             </ul>
             {comparison.closingLine && (
-              <p className="mt-2 text-label font-medium text-warning">{comparison.closingLine}</p>
+              <p className="mt-3 rounded-xl bg-tint px-3 py-2 text-label font-medium text-warning">
+                {comparison.closingLine}
+              </p>
             )}
           </section>
         )}
@@ -159,7 +223,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             />
           </>
         )}
-        <ChatTurns chat={chat} />
+        <ChatTurns chat={chat} followOnOpen />
         {earlierScans.map((older) => (
           <section key={older.id} className="mt-2 flex flex-col gap-2 border-t border-hairline pt-4">
             <p className="text-label font-semibold text-ink-secondary">

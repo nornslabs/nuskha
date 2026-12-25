@@ -87,7 +87,16 @@ function setScanUrlParam(id: string | null) {
   window.history.replaceState(window.history.state, "", url.toString());
 }
 
+export function urlConversationId(): string | null {
+  if (typeof window === "undefined") return null;
+  const pathMatch = window.location.pathname.match(/^\/conversations\/([^/]+)/);
+  if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+  return new URLSearchParams(window.location.search).get("conversation");
+}
+
 export function savedConversationId(): string | null {
+  const fromUrl = urlConversationId();
+  if (fromUrl) return fromUrl;
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(CONVERSATION_KEY) || null;
@@ -117,11 +126,15 @@ export function forgetScan() {
   setScanUrlParam(null);
 }
 
-export async function uploadScan(file: File, language: Language): Promise<Scan> {
+export async function uploadScan(
+  file: File,
+  language: Language,
+  conversationId?: string | null,
+): Promise<Scan> {
   const form = new FormData();
   form.set("file", file);
   form.set("language", language);
-  const existingConvId = savedConversationId();
+  const existingConvId = conversationId?.trim() || savedConversationId();
   if (existingConvId) form.set("conversation_id", existingConvId);
   const response = await fetch("/api/scan", { method: "POST", body: form });
   const result = await response.json();

@@ -8,7 +8,6 @@ import { languageSchema, type Language, type Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import type { Scan } from "../scan-api";
-import { usePhotoPickers } from "../use-photo-pickers";
 import { GoogleCalendarTool } from "./NextDoseCard";
 import { PharmacistPrintout } from "./PharmacistPrintout";
 import { StripCheckButton } from "./StripCheckButton";
@@ -35,7 +34,6 @@ export function ToolsSheet({
   const [callingEnabled, setCallingEnabled] = useState(false);
   const [callNote, setCallNote] = useState<string | null>(null);
   const answerMode = useAnswerMode();
-  const pickers = usePhotoPickers();
 
   useEffect(() => {
     if (!scan) return;
@@ -82,21 +80,8 @@ export function ToolsSheet({
   }
 
   return (
-    <>
-      {pickers.inputs}
-      <Sheet open={open} onClose={onClose} title={TEXT.medicines.tools}>
-        <div className="flex flex-col gap-4">
-        <Button
-          variant="white"
-          className="min-h-12 w-full border border-line"
-          onClick={() => {
-            onClose();
-            pickers.upload();
-          }}
-        >
-          {TEXT.medicines.uploadAnother}
-        </Button>
-
+    <Sheet open={open} onClose={onClose} title={TEXT.medicines.tools}>
+      <div className="flex flex-col gap-4">
         <GoogleCalendarTool medicines={medicines} scan={scan} />
 
         {callingEnabled && (
@@ -143,6 +128,5 @@ export function ToolsSheet({
         </div>
       </div>
     </Sheet>
-    </>
   );
 }

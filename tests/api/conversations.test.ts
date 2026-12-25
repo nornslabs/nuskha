@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GET as getConversationRoute } from "@/app/api/conversations/[id]/route";
 import { POST as scanRoute } from "@/app/api/scan/route";
 import { fakeServices, fakes } from "@/lib/fakes";
+import { state } from "@/lib/fakes/state";
 import { aMedicine } from "../contract/records";
 
 async function photoFile(name = "rx.jpg") {
@@ -54,8 +55,11 @@ describe("Multi-scan conversations API", () => {
     expect(body2.conversationId).toBe(body1.conversationId);
 
     // Seed extracted medicines & a turn so GET /api/conversations/:id returns comparison + turns
+    expect(state.conversations.size).toBe(1);
     const rx1 = (await fakeServices.database.findPrescription(body1.id))!;
     const rx2 = (await fakeServices.database.findPrescription(body2.id))!;
+    expect(rx1.conversationId).toBe(body1.conversationId);
+    expect(rx2.conversationId).toBe(body1.conversationId);
     await fakeServices.database.savePrescription({
       ...rx1,
       createdAt: "2026-12-25T10:00:00.000Z",

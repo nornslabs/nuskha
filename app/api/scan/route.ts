@@ -36,12 +36,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!(file instanceof File)) return Response.json({ error: "file_required" }, { status: 400 });
 
   const rawConversationId = form.get("conversation_id") ?? form.get("conversationId");
+  const conversationId = typeof rawConversationId === "string" ? rawConversationId.trim() || null : null;
+  console.info(`scan: upload conversation_id=${conversationId ?? "missing"}`);
   try {
     const result = await createScan({
       file,
       language: typeof form.get("language") === "string" ? String(form.get("language")) : null,
       person: typeof form.get("person") === "string" ? String(form.get("person")) : null,
-      conversationId: typeof rawConversationId === "string" ? rawConversationId : null,
+      conversationId,
     });
     return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
