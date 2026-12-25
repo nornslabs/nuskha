@@ -22,6 +22,7 @@ export type ScanWorkflowRecord = {
 
 export type ScanResult = {
   id: string;
+  conversationId?: string | null;
   secret?: string;
   status: Prescription['status'];
   notSurePrescription: boolean;

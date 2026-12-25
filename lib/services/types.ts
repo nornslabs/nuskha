@@ -63,6 +63,11 @@ export type ScanTurnRecord = {
 
 export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 
+export type ConversationRecord = {
+  id: string;
+  createdAt: string;
+};
+
 export type DatabaseService = Service & {
   /**
    * Creates the prescription, or replaces it and its medicines in one step. Its
@@ -116,6 +121,9 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
+  createConversation(id?: string): Promise<ConversationRecord>;
+  findConversation(id: string): Promise<ConversationRecord | null>;
+  listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of

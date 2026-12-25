@@ -270,12 +270,16 @@ export async function answerQuestion(
   const persisted = await database.findPrescription(id);
   if (!persisted) return result;
 
-  const savedTurn = await database.saveScanTurn({
-    scanId: id,
-    questionText: text,
-    answerText: result.text,
-    answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,
-    grounded: result.kind !== "refusal",
-  });
-  return { ...result, turnId: savedTurn.id };
+  try {
+    const savedTurn = await database.saveScanTurn({
+      scanId: id,
+      questionText: text,
+      answerText: result.text,
+      answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,
+      grounded: result.kind !== "refusal",
+    });
+    return { ...result, turnId: savedTurn.id };
+  } catch {
+    return result;
+  }
 }

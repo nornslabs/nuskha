@@ -22,7 +22,7 @@ export function useVoiceQuestion(shown: Shown, askedFrom: ScreenId | undefined) 
   function ask(text: string, detectedLanguage = language) {
     void sendQuestion({ key, seed, text, language: detectedLanguage, answer: () => answerFor(shown, text, detectedLanguage) });
     if (askedFrom === "answers" || askedFrom === "medicines") goBack();
-    else replaceScreen("answers");
+    else replaceScreen("medicines");
   }
 
   /** A sample asks its sample question: there is no server to hear it. */

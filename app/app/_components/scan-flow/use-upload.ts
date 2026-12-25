@@ -22,6 +22,7 @@ function refusal(file: File): string | null {
 
 type Needs = {
   language: Language;
+  conversationId?: string | null;
   show: Show;
   setScan: Dispatch<SetStateAction<api.Scan | null>>;
   generationRef: RefObject<number>;
@@ -52,7 +53,7 @@ function usePhotoCopy(photo: Photo | null) {
   return { dropLeft, keep, keepAgain };
 }
 
-export function useUpload({ language, show, setScan, generationRef, onStart }: Needs) {
+export function useUpload({ language, conversationId, show, setScan, generationRef, onStart }: Needs) {
   const [uploading, setUploading] = useState(false);
   // It is not sent until the patient says so.
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -73,13 +74,14 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     // A new file replaces whatever was on screen.
     generationRef.current += 1;
     const asked = generationRef.current;
+    const activeConversationId = conversationId ?? api.savedConversationId();
     copy.dropLeft();
     setScan(null);
     show(BLANK_VIEW);
     setUploading(true);
     onStart();
     try {
-      const next = await api.uploadScan(file, language);
+      const next = await api.uploadScan(file, language, activeConversationId);
       if (generationRef.current !== asked) return;
       api.saveScan(next);
       copy.keep(next.id, file);

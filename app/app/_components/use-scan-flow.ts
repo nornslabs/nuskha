@@ -134,7 +134,14 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
   useScanPoll({ scan, offlineOpened: view.offlineOpened, restart, show, explain, fallBack, onSaved: setSavedItems });
-  const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({ language, show, setScan, generationRef, onStart });
+  const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({
+    language,
+    conversationId: scan?.conversationId ?? null,
+    show,
+    setScan,
+    generationRef,
+    onStart,
+  });
   useDropRefusedCopy(scan?.id ?? null, view.status);
   const startOver = useStartOver(generationRef, show, () => {
     setScan(null);
