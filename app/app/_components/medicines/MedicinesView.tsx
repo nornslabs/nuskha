@@ -102,7 +102,13 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             playingKey={heard}
             onOpen={(medicine) => sheet.show({ medicine })}
           />
-          <PlayActions player={own} scan={shown.scan} onPlayAll={() => play(clips.all)} onSend={onSend} />
+          <PlayActions
+            player={own}
+            scan={shown.scan}
+            onPlayAll={() => play(clips.all)}
+            onPlaySlowly={() => play(clips.allSlow)}
+            onSend={onSend}
+          />
         </>
       )}
       <ChatTurns chat={chat} />
