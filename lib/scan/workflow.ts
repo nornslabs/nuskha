@@ -8,6 +8,7 @@ import type { Language, Medicine, Prescription, SavedPrescription } from "@/lib/
 import { getServices } from "@/lib/services";
 import { jobResults, jobStatus, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
 import { TEXT } from "@/lib/text";
+import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { gateDecision } from "./gate";
 import { prepareDocument, ScanInputError } from "./document";
 import { medicinesFromExtraction } from "./medicine";
@@ -89,7 +90,8 @@ export async function createScan(input: {
     status: "uploaded",
     medicines: emptyMedicine(),
     summary: null,
-    safetyLine: TEXT.safetyLine,
+    explanationSummary: null,
+    safetyLine: SAFETY_LINE_BY_LANGUAGE[language as Language],
     notSurePrescription: false,
     photoPath,
   };

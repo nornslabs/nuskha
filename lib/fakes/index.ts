@@ -29,9 +29,17 @@ export const fakes = {
   sarvamJobResult(jobId: string, result: unknown) {
     state.sarvamJobResults.set(jobId, result);
   },
+  sarvamChatResponse(...responses: unknown[]) {
+    state.sarvamChatResponses.push(...responses);
+  },
   /** The service accepts the call and never answers. */
   hang(name: ServiceName) {
     state.hanging.add(name);
+  },
+  unhang(name: ServiceName) {
+    state.hanging.delete(name);
+    state.serviceWaiters.get(name)?.forEach((resolve) => resolve());
+    state.serviceWaiters.delete(name);
   },
   /** Forgets failures, calls and everything saved. */
   reset: resetState,
