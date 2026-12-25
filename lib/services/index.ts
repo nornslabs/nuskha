@@ -9,8 +9,9 @@ import type { Services } from "./types";
  */
 export function getServices(): Services {
   if (process.env.NUSKHA_FAKES !== "1") return realServices;
-  if (process.env.VERCEL_ENV === "production") {
-    throw new Error("NUSKHA_FAKES must not be set in production");
+  // `vercel dev` runs on a developer's machine, so "development" is let through.
+  if (["production", "preview"].includes(process.env.VERCEL_ENV ?? "")) {
+    throw new Error("NUSKHA_FAKES must not be set on a Vercel deployment");
   }
   return fakeServices;
 }

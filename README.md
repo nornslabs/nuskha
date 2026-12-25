@@ -222,7 +222,7 @@ All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `
 | `BLOB_READ_WRITE_TOKEN` | private file storage |
 | `NEXT_PUBLIC_APP_URL` | share links (nothing reads it yet) |
 | `DEMO_MODE` | `1` lets `POST /api/scan` with JSON `{"sample": true}` return the built-in sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
-| `NUSKHA_FAKES` | `1` runs on the fakes. Refused on the Vercel production deployment |
+| `NUSKHA_FAKES` | `1` runs on the fakes. Refused on every Vercel deployment, production and preview |
 
 ### What you can open
 

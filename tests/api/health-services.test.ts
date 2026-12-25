@@ -75,9 +75,9 @@ test("reports services whose settings are missing, without calling them", async 
   expect(requests).toEqual([]);
 });
 
-test("refuses the fake switch on the production deployment", async () => {
+test.each(["production", "preview"])("refuses the fake switch on a %s deployment", async (env) => {
   vi.stubEnv("NUSKHA_FAKES", "1");
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_ENV", env);
 
   await expect(get()).rejects.toThrow("NUSKHA_FAKES");
 });
