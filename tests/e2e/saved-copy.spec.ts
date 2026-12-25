@@ -32,6 +32,22 @@ test("a doubtful, partial reading still says so when opened again", async ({ pag
 });
 
 for (const [name, cutOff] of Object.entries(outOfReach)) {
+  test(`a copy saved in another language stays readable, with the server ${name}`, async ({ page }) => {
+    await openExplanation(page);
+    await cutOff(page);
+    // Chosen with this prescription closed, so its copy is not outdated.
+    await page.evaluate(() => window.localStorage.setItem("nuskha.language.v1", "hi-IN"));
+    await page.reload();
+
+    await expect(medicine(page)).toBeVisible();
+
+    await openFromSaved(page);
+
+    await expect(page.getByText(explanation.summary)).toBeVisible();
+    await expect(medicine(page)).toBeVisible();
+    await expect(page.getByText(OWN_LANGUAGE)).toHaveCount(0);
+  });
+
   test(`after a reload with the server ${name}, the phone's copy is shown`, async ({ page }) => {
     await openExplanation(page);
     await cutOff(page);
@@ -45,8 +61,10 @@ for (const [name, cutOff] of Object.entries(outOfReach)) {
   test(`a copy in another language, with the server ${name}, says how to open it`, async ({ page }) => {
     await openExplanation(page);
     await cutOff(page);
-    // Chosen elsewhere in the app, with this prescription closed.
-    await page.evaluate(() => window.localStorage.setItem("nuskha.language.v1", "hi-IN"));
+    // Changed with this prescription open, which leaves its copy outdated.
+    await page.getByRole("button", { name: "Language: English" }).click();
+    await page.getByRole("dialog").getByText("हिन्दी", { exact: true }).click();
+    await expect(page.getByText(OWN_LANGUAGE)).toBeVisible();
     await page.reload();
 
     await expect(page.getByText(OWN_LANGUAGE)).toBeVisible();

@@ -1,6 +1,6 @@
 "use client";
 
-// A saved copy in another language, with no way to explain it again now.
+// An outdated copy, in the language changed away from, with no way to explain it again now.
 import { OFFLINE } from "@/components/design/icons";
 import { StatusIcon, StatusScreen } from "@/components/design/StatusScreen";
 import type { Language } from "@/lib/records";

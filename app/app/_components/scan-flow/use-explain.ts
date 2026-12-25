@@ -1,7 +1,12 @@
 // The explanation of the open prescription, and what stands in when it cannot be had.
 import { startTransition, useCallback, useEffect, useRef, type RefObject } from "react";
 import type { Language } from "@/lib/records";
-import { getSavedPrescription, type DeviceSavedPrescription } from "@/lib/saved/device-store";
+import {
+  getSavedPrescription,
+  markSavedOutdated,
+  needsExplaining,
+  type DeviceSavedPrescription,
+} from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import { savedLanguage } from "../../_store/language";
 import { PACES, savedSpeed } from "../../_store/speed";
@@ -24,8 +29,8 @@ type Needs = {
 /** The server did not deliver, so the phone's copy will have to do. */
 function useFallBack(show: Show): FallBack {
   return useCallback((kept, cause, message) => {
-    // Never shown in a language other than the one chosen (R3.17).
-    if (kept && kept.language === savedLanguage()) show({ explanation: explanationOf(kept) });
+    // An outdated copy is never shown in the language it was changed from (R3.17).
+    if (kept && !needsExplaining(kept, savedLanguage())) show({ explanation: explanationOf(kept) });
     else if (kept && api.isOutOfReach(cause)) show({ savedIn: kept.language });
     else show({ error: message });
   }, [show]);
@@ -39,9 +44,13 @@ export function useExplain({ show, generationRef, onSaved }: Needs) {
     const wanted = () => generationRef.current === asked;
     show({ error: null, savedIn: null });
     const language = savedLanguage();
-    const kept = getSavedPrescription(current.id);
-    // Nothing made in the other language may be played or asked about again (R3.17).
-    if (kept && kept.language !== language) forgetPrescription(current.id);
+    let kept = getSavedPrescription(current.id);
+    if (kept && kept.language !== language) {
+      // Nothing made in the other language may be shown, played or asked about again (R3.17).
+      onSaved(markSavedOutdated(current.id));
+      kept = { ...kept, outdated: true };
+      forgetPrescription(current.id);
+    }
     try {
       const result = await api.fetchExplanation(current, language, wanted);
       if (!result || !wanted()) return;

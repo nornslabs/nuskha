@@ -13,7 +13,7 @@ export type ScanView = {
   recording: boolean;
   timedOut: boolean;
   error: string | null;
-  /** The saved copy's language, when it is another one and cannot be explained again now. */
+  /** An outdated copy's language, when it cannot be explained again now. */
   savedIn: Language | null;
   /** The file did not get there. */
   uploadFailed: boolean;

@@ -3,6 +3,7 @@ import { useState, type Dispatch, type RefObject, type SetStateAction } from "re
 import {
   clearSavedPrescriptions,
   listSavedPrescriptions,
+  needsExplaining,
   removeSavedPrescription,
   setSavedPerson,
   type DeviceSavedPrescription,
@@ -37,7 +38,7 @@ export function useSavedCopies(needs: Needs) {
   function openSaved(item: DeviceSavedPrescription) {
     generationRef.current += 1;
     const opened = { id: item.id, secret: item.secret };
-    const otherLanguage = item.language !== savedLanguage();
+    const outdated = needsExplaining(item, savedLanguage());
     setScan(opened);
     dropPhoto();
     show({
@@ -45,9 +46,9 @@ export function useSavedCopies(needs: Needs) {
       offlineOpened: true,
       status: "ready",
       summary: item.summary,
-      explanation: otherLanguage ? null : explanationOf(item),
+      explanation: outdated ? null : explanationOf(item),
     });
-    if (otherLanguage) void explain(opened);
+    if (outdated) void explain(opened);
   }
 
   /** Who a saved prescription is for (R7.3). */
