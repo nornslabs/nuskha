@@ -59,7 +59,9 @@ export function showPhoto(variant?: "camera-refused") {
   const data: ScreenData = variant
     ? { variant }
     : { variant: undefined, test: undefined, prescription: undefined, saved: undefined };
-  if (stored()?.screen === "check-photo") replace({}, data);
+  const from = stored()?.screen;
+  // A retake takes the refused photo's place, so Back does not return to it.
+  if (from === "check-photo" || from === "not-prescription") replace({ screen: "check-photo" }, data);
   else push({ screen: "check-photo" }, data);
 }
 
