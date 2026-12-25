@@ -51,15 +51,23 @@ async function transcribe(request: Request): Promise<Response> {
   if (candidate.size > 10 * 1024 * 1024) {
     return Response.json({ error: "audio_too_large" }, { status: 413 });
   }
-  if (!candidate.type.startsWith("audio/")) {
+  const baseType = candidate.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!baseType.startsWith("audio/")) {
     return Response.json({ error: "invalid_audio" }, { status: 400 });
   }
+  const ext = baseType.includes("mp4") || baseType.includes("m4a")
+    ? "m4a"
+    : baseType.includes("ogg")
+      ? "ogg"
+      : baseType.includes("wav")
+        ? "wav"
+        : "webm";
 
   try {
     const file: UploadFile = {
       data: new Uint8Array(await candidate.arrayBuffer()),
-      filename: "question-audio",
-      contentType: candidate.type || "application/octet-stream",
+      filename: `question-audio.${ext}`,
+      contentType: baseType || "application/octet-stream",
     };
     const result = await transcribeQuestion(id.data, request.headers.get("x-prescription-secret"), file);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });

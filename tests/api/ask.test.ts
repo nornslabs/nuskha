@@ -309,6 +309,27 @@ describe.each(SUITES)("Phase 6 Ask suite in $language", (suite) => {
   });
 });
 
+test("strips codec parameters from uploaded audio MIME type for Sarvam STT", async () => {
+  const id = await seedPrescription("en-IN");
+  fakes.sarvamTranscribeResponse({ transcript: "Is Pantoprazole before food?" });
+
+  const form = new FormData();
+  form.set("id", id);
+  form.set("audio", new File([new Uint8Array([1, 2, 3])], "question.webm", { type: "audio/webm;codecs=opus" }));
+  const res = await askRoute(
+    new Request(ASK_URL, {
+      method: "POST",
+      headers: { "x-real-ip": nextIp(), "x-prescription-secret": SECRET },
+      body: form,
+    }),
+  );
+
+  expect(res.status).toBe(200);
+  const transcribeCall = fakes.sarvamCalls().find((call) => call.operation === "transcribe");
+  expect((transcribeCall?.request.file as { contentType: string; filename: string }).contentType).toBe("audio/webm");
+  expect((transcribeCall?.request.file as { contentType: string; filename: string }).filename).toBe("question-audio.webm");
+});
+
 test("rejects any answer containing a number not present on the prescription", async () => {
   const id = await seedPrescription("en-IN");
   fakes.sarvamChatResponse(modelReply("answer", "Take Pantoprazole for 45 days.", [0]));
