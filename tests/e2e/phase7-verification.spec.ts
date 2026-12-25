@@ -3,14 +3,22 @@ import { expect, test } from "@playwright/test";
 const SCAN = { id: "phase7-share-verify", secret: "device-secret-share-verify" };
 const PICTURE = { name: "rx.jpg", mimeType: "image/jpeg", buffer: Buffer.from("fake-jpeg") };
 
-test("share sheet opens on first tap after background build and public share page shows player only", async ({ page }) => {
+test("share sheet sends prebuilt M4A audio file on first tap without repeat share calls", async ({ page }) => {
+  let postShareCount = 0;
   await page.addInitScript(() => {
-    const calls: unknown[] = [];
-    (window as unknown as { __shareCalls: unknown[] }).__shareCalls = calls;
+    const calls: Array<{ files?: Array<{ name: string; type: string }>; url?: string }> = [];
+    (window as unknown as { __shareCalls: typeof calls }).__shareCalls = calls;
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: (data: { files?: File[] }) => Boolean(data?.files?.length),
+    });
     Object.defineProperty(navigator, "share", {
       configurable: true,
-      value: (data: unknown) => {
-        calls.push(data);
+      value: (data: { files?: File[]; url?: string }) => {
+        calls.push({
+          url: data.url,
+          files: data.files?.map((f) => ({ name: f.name, type: f.type })),
+        });
         return Promise.resolve();
       },
     });
@@ -53,6 +61,14 @@ test("share sheet opens on first tap after background build and public share pag
   );
   await page.route(`**/api/scan/${SCAN.id}/share**`, async (route) => {
     if (route.request().method() === "GET") {
+      if (route.request().url().includes("download=1")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "audio/mp4",
+          body: Buffer.from("fake-m4a-bytes"),
+        });
+        return;
+      }
       await route.fulfill({
         json: {
           mode: "combined",
@@ -64,6 +80,7 @@ test("share sheet opens on first tap after background build and public share pag
       });
       return;
     }
+    postShareCount += 1;
     await route.fulfill({
       json: {
         token: "abcdefghijklmnopqrstuvwx",
@@ -89,7 +106,9 @@ test("share sheet opens on first tap after background build and public share pag
     .toBe(1);
 
   const sharePayload = await page.evaluate(
-    () => (window as unknown as { __shareCalls: Array<{ url: string }> }).__shareCalls[0],
+    () => (window as unknown as { __shareCalls: Array<{ files?: Array<{ name: string; type: string }>; url?: string }> }).__shareCalls[0],
   );
-  expect(sharePayload.url).toContain("/s/abcdefghijklmnopqrstuvwx");
+  expect(sharePayload.url).toBeUndefined();
+  expect(sharePayload.files).toEqual([{ name: "nuskha-prescription.m4a", type: "audio/mp4" }]);
+  expect(postShareCount).toBe(0);
 });

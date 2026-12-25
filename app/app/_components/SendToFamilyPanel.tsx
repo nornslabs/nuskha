@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { setSavedPerson } from "@/lib/saved/device-store";
 
@@ -21,6 +21,47 @@ type ShareResponse = {
 
 const PERSON_PRESETS = ["Mom", "Dad", "Me", "Other"] as const;
 
+type PrebuiltFamilyAudio = {
+  mode: "combined" | "separate";
+  clips: SeparateClip[];
+  file: File | null;
+};
+
+// Deduplicate pre-builds across StrictMode remounts and re-renders.
+const prebuildCache = new Map<string, Promise<PrebuiltFamilyAudio | null>>();
+
+function loadPrebuiltFamilyAudio(id: string, secret: string, person: string): Promise<PrebuiltFamilyAudio | null> {
+  const key = `${id}:${person}`;
+  const cached = prebuildCache.get(key);
+  if (cached) return cached;
+
+  const task = (async (): Promise<PrebuiltFamilyAudio | null> => {
+    const params = new URLSearchParams({ person });
+    const response = await fetch(`/api/scan/${id}/share?${params.toString()}`, {
+      headers: { "x-prescription-secret": secret },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { mode: "combined" | "separate"; filename: string; clips?: SeparateClip[] };
+    let file: File | null = null;
+    if (data.mode === "combined") {
+      const audioRes = await fetch(`/api/scan/${id}/share?${params.toString()}&download=1`, {
+        headers: { "x-prescription-secret": secret },
+      });
+      if (audioRes.ok) {
+        const blob = await audioRes.blob();
+        file = new File([blob], data.filename || "nuskha-prescription.m4a", { type: "audio/mp4" });
+      }
+    }
+    return { mode: data.mode, clips: data.clips ?? [], file };
+  })().catch(() => {
+    prebuildCache.delete(key);
+    return null;
+  });
+
+  prebuildCache.set(key, task);
+  return task;
+}
+
 export function SendToFamilyPanel({
   id,
   secret,
@@ -39,31 +80,24 @@ export function SendToFamilyPanel({
   const [separateClips, setSeparateClips] = useState<SeparateClip[]>([]);
   const [shareResult, setShareResult] = useState<ShareResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const readyFileRef = useRef<File | null>(null);
 
   const effectivePerson = person === "Other" ? customPerson.trim() || "Other" : person;
 
   useEffect(() => {
     let active = true;
-    async function prebuild() {
-      setPreparing(true);
-      setError(null);
-      try {
-        const params = new URLSearchParams({ person: effectivePerson });
-        const response = await fetch(`/api/scan/${id}/share?${params.toString()}`, {
-          headers: { "x-prescription-secret": secret },
-        });
-        if (!response.ok || !active) return;
-        const data = (await response.json()) as { mode: "combined" | "separate"; clips?: SeparateClip[] };
-        if (!active) return;
-        setReadyMode(data.mode);
-        setSeparateClips(data.clips ?? []);
-      } catch {
-        // Keep the Send button usable even if pre-build fails.
-      } finally {
-        if (active) setPreparing(false);
+    setPreparing(true);
+    setError(null);
+    readyFileRef.current = null;
+    void loadPrebuiltFamilyAudio(id, secret, effectivePerson).then((result) => {
+      if (!active) return;
+      if (result) {
+        setReadyMode(result.mode);
+        setSeparateClips(result.clips);
+        readyFileRef.current = result.file;
       }
-    }
-    void prebuild();
+      setPreparing(false);
+    });
     return () => {
       active = false;
     };
@@ -77,8 +111,26 @@ export function SendToFamilyPanel({
   }
 
   async function handleShare() {
-    setPreparing(true);
     setError(null);
+    const file = readyFileRef.current;
+    if (
+      file &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }))
+    ) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "Nuskha prescription audio",
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+
+    setPreparing(true);
     try {
       const response = await fetch(`/api/scan/${id}/share`, {
         method: "POST",

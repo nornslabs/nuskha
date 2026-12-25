@@ -73,7 +73,7 @@ test("a refused microphone opens Microphone is off and never blocks typing a que
   await micDialog.getByRole("button", { name: "Close" }).click();
 
   await page.getByPlaceholder("Ask about your prescription").fill("Is Pantoprazole before food?");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
 
   await expect(page.getByText("Yes, Pantoprazole is taken before food.")).toBeVisible();
   await expect(page.getByText("Tab. Pantoprazole 40 mg 1-0-0 BF x 15 days")).toBeVisible();
