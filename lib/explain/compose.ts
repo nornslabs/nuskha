@@ -4,7 +4,7 @@ import type { Language, Medicine } from "@/lib/records";
 import { explain } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
 import { certainMedicine, readableMedicine, valuesOf } from "@/lib/readable";
-import { fixedExplanation } from "./fallback";
+import { fixedExplanation, writtenFrequency } from "./fallback";
 
 export { fixedExplanation } from "./fallback";
 
@@ -154,6 +154,19 @@ function parseResponse(content: string | null | undefined): Explanation | null {
   }
 }
 
+/**
+ * The model is never shown an unsure value, so it can only call it "unclear". Where
+ * how often was read but is unsure, the fixed words say what was read instead.
+ */
+function sayingWhatWasRead(output: Explanation, medicines: Medicine[], language: Language): Explanation {
+  if (!medicines.some(writtenFrequency)) return output;
+  const fixed = fixedExplanation(medicines, language);
+  return {
+    summary: fixed.summary,
+    medicines: output.medicines.map((item, index) => (writtenFrequency(medicines[index]) ? fixed.medicines[index] : item)),
+  };
+}
+
 export async function explainMedicines(saved: Medicine[], language: Language): Promise<Explanation> {
   const medicines = saved.map(readableMedicine);
   if (medicines.length === 0) return fixedExplanation([], language);
@@ -174,7 +187,7 @@ export async function explainMedicines(saved: Medicine[], language: Language): P
       max_tokens: 1800,
     });
     const output = parseResponse(response.choices[0]?.message.content);
-    if (output && safeText(output, medicines, language)) return output;
+    if (output && safeText(output, medicines, language)) return sayingWhatWasRead(output, medicines, language);
     reason = output ? "Preserve exact names and order, use no unsupported numbers, mark uncertain fields clearly, and keep each medicine to three sentences." : "Return the required JSON object.";
   }
 

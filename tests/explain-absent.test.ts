@@ -39,6 +39,6 @@ describe("what the fixed explanation warns about", () => {
       timesPerDay: absent,
     });
 
-    expect(sentence).toContain("Your paper says: morning and evening. Please confirm with your pharmacist.");
+    expect(sentence).toContain("It looks like your paper says: morning and evening, but I am not certain. Please confirm with your pharmacist.");
   });
 });
