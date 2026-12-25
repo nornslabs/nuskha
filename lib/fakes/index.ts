@@ -32,6 +32,9 @@ export const fakes = {
   sarvamChatResponse(...responses: unknown[]) {
     state.sarvamChatResponses.push(...responses);
   },
+  sarvamTranscribeResponse(...responses: Array<{ transcript: string; language_code?: string }>) {
+    state.sarvamTranscribeResponses.push(...responses);
+  },
   /** The service accepts the call and never answers. */
   hang(name: ServiceName) {
     state.hanging.add(name);

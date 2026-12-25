@@ -53,7 +53,8 @@ export const fakeSarvam: SarvamService = {
   },
   async transcribe(request) {
     record("transcribe", request);
-    return { request_id: "fake-transcript", transcript: "fake transcript" };
+    const response = state.sarvamTranscribeResponses.shift();
+    return { request_id: "fake-transcript", transcript: response?.transcript ?? "fake transcript", ...(response?.language_code ? { language_code: response.language_code } : {}) };
   },
 };
 

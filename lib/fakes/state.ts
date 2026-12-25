@@ -14,6 +14,7 @@ const createState = () => ({
   sarvamJobStatuses: new Map<string, string>(),
   sarvamJobResults: new Map<string, unknown>(),
   sarvamChatResponses: [] as unknown[],
+  sarvamTranscribeResponses: [] as Array<{ transcript: string; language_code?: string }>,
   // Rate limit key to the times its slots expire.
   rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),
