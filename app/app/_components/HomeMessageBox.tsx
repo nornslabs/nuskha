@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { MessageBox } from "@/components/design/MessageBox";
 import { TEXT } from "@/lib/text";
-import { navigate } from "../_nav/navigation";
+import { askByVoice, navigate } from "../_nav/navigation";
 import { sendQuestion } from "../_store/conversation";
 import { useApp } from "./app-context";
 import { fromReal, type Shown } from "./medicines/shown";
 import { answerFor } from "./medicines/reply";
+import { useTypeHere } from "./type-instead";
 
 /** Nothing to ask about yet, so it says what to do first (R3.11). */
 function BeforePrescription({ onAdd, asked }: { onAdd: () => void; asked: boolean }) {
@@ -32,8 +33,13 @@ function AboutPrescription({ shown }: { shown: Shown }) {
     navigate("answers");
   }
   const open = () => navigate("medicines");
+  const box = useTypeHere();
 
-  return <MessageBox onSend={send} onMic={open} onAdd={open} />;
+  return (
+    <div ref={box}>
+      <MessageBox onSend={send} onMic={askByVoice} onAdd={open} />
+    </div>
+  );
 }
 
 export function HomeMessageBox({ onAdd }: { onAdd: () => void }) {

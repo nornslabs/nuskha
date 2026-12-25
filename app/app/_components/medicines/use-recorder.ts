@@ -16,6 +16,8 @@ function meter(active: Recording, onLevel: (level: number) => void) {
   try {
     const context = new AudioContext();
     active.context = context;
+    // Made after the permission prompt, a phone may hold it back.
+    void context.resume();
     const analyser = context.createAnalyser();
     analyser.fftSize = 256;
     context.createMediaStreamSource(active.stream).connect(analyser);
@@ -44,7 +46,8 @@ export function useRecorder({ onRecorded, onUnavailable }: RecorderEvents) {
   const [level, setLevel] = useState(0);
   const activeRef = useRef<Recording | null>(null);
   const timerRef = useRef<number | null>(null);
-  const goneRef = useRef(false);
+  // Goes up on leaving, so a microphone granted afterwards is let go.
+  const visitRef = useRef(0);
 
   function stop(discard: boolean) {
     const active = activeRef.current;
@@ -80,20 +83,20 @@ export function useRecorder({ onRecorded, onUnavailable }: RecorderEvents) {
   async function toggle() {
     if (activeRef.current) return stop(false);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return onUnavailable();
+    const visit = visitRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       // The screen was left while the phone was asking for permission.
-      if (goneRef.current) return stream.getTracks().forEach((track) => track.stop());
+      if (visitRef.current !== visit) return stream.getTracks().forEach((track) => track.stop());
       record(stream);
     } catch {
-      onUnavailable();
+      if (visitRef.current === visit) onUnavailable();
     }
   }
 
   useEffect(() => {
-    goneRef.current = false;
     return () => {
-      goneRef.current = true;
+      visitRef.current += 1;
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       const active = activeRef.current;
       if (!active) return;

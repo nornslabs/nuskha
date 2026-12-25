@@ -112,9 +112,9 @@ describe("capsule painter", () => {
 });
 
 describe("voice wave", () => {
-  function paint(time: number) {
+  function paint(time: number, level?: number) {
     const { dots, context } = recorder();
-    paintVoiceWave(context, time, "white");
+    paintVoiceWave(context, time, "white", level);
     return dots;
   }
 
@@ -126,5 +126,10 @@ describe("voice wave", () => {
 
   test("moves with time", () => {
     expect(paint(300)).not.toEqual(paint(0));
+  });
+
+  test("rises with the voice it follows", () => {
+    const size = (level: number) => paint(1000, level).reduce((sum, dot) => sum + dot.radius, 0);
+    expect(size(1)).toBeGreaterThan(size(0) * 1.5);
   });
 });

@@ -69,6 +69,11 @@ export function replaceScreen(screen: ScreenId) {
   replace({ screen });
 }
 
+/** Opens Ask by voice, remembering the screen it was asked from. */
+export function askByVoice() {
+  navigate("voice", { askedFrom: stored()?.screen ?? "home" });
+}
+
 /** Back to the first screen: Home, or the test menu. */
 export function goToStart() {
   heldDepth = null;
