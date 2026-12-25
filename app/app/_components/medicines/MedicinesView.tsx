@@ -12,6 +12,7 @@ import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { PaperSnippet } from "./PaperSnippet";
 import { PlayActions } from "./PlayActions";
+import { StripCheckButton } from "./StripCheckButton";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
 
@@ -102,7 +103,13 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             playingKey={heard}
             onOpen={(medicine) => sheet.show({ medicine })}
           />
-          <PlayActions player={own} scan={shown.scan} onPlayAll={() => play(clips.all)} onSend={onSend} />
+          <PlayActions
+            player={own}
+            scan={shown.scan}
+            onPlayAll={() => play(clips.all)}
+            onSend={onSend}
+          />
+          <StripCheckButton scan={shown.scan} />
         </>
       )}
       <ChatTurns chat={chat} />
