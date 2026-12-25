@@ -3,16 +3,17 @@ import { POST as explainRoute } from "@/app/api/scan/[id]/explain/route";
 import { POST as speechRoute } from "@/app/api/scan/[id]/speech/route";
 import { hashSecret } from "@/lib/access";
 import { fakeServices, fakes } from "@/lib/fakes";
+import type { Language, Medicine } from "@/lib/records";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const secret = "patient-device-secret";
 const url = "http://localhost/api/scan";
 
-async function readyPrescription(language: "en-IN" | "hi-IN" = "en-IN") {
+async function readyPrescription(language: Language = "en-IN", medicine: Medicine = aMedicine("Aspirin")) {
   const prescription = aPrescription({
     secretHash: hashSecret(secret),
     language,
-    medicines: [aMedicine("Aspirin")],
+    medicines: [medicine],
     status: "ready",
     explanationSummary: null,
   });
@@ -117,10 +118,40 @@ test("retries a safety failure once, then falls back to checked fields", async (
   expect(result.medicines[0].spokenSentence).toContain("Aspirin");
 });
 
+const UNSUPPORTED_WRITTEN_NUMBERS: Array<[Language, string, string]> = [
+  ["en-IN", "Aspirin 40 mg. Take it for seven days. The dose is unclear; confirm with your pharmacist.", "seven"],
+  ["hi-IN", "Aspirin 40 mg लें। सात दिन तक लें। खुराक स्पष्ट नहीं; फार्मासिस्ट से पुष्टि करें।", "सात"],
+  ["ta-IN", "Aspirin 40 mg. ஏழு நாட்கள் எடுத்துக்கொள்ளுங்கள். அளவு தெளிவாக இல்லை; மருந்தாளரிடம் உறுதிப்படுத்துங்கள்.", "ஏழு"],
+];
+
+test.each(UNSUPPORTED_WRITTEN_NUMBERS)("rejects an unsupported number word in %s and uses fixed copy", async (language, sentence, numberWord) => {
+  const id = await readyPrescription(language);
+  fakes.sarvamChatResponse(chatResponse(sentence), chatResponse(sentence));
+
+  const result = await (await explainRequest(id)).json();
+  expect(fakes.sarvamCalls().filter(({ operation }) => operation === "chat")).toHaveLength(2);
+  expect(result.medicines[0].spokenSentence).not.toContain(numberWord);
+});
+
+const SUPPORTED_WRITTEN_NUMBERS: Array<[Language, string]> = [
+  ["en-IN", "Aspirin 40 mg. Take two tablets twice a day for thirty days. The dose is unclear; confirm with your pharmacist."],
+  ["hi-IN", "Aspirin 40 mg. दिन में दो बार लें और तीस दिन तक लें। खुराक स्पष्ट नहीं; फार्मासिस्ट से पुष्टि करें।"],
+  ["ta-IN", "Aspirin 40 mg. ஒரு நாளில் இரண்டு முறை எடுத்துக்கொள்ளுங்கள்; முப்பது நாட்கள். அளவு தெளிவாக இல்லை; மருந்தாளரிடம் உறுதிப்படுத்துங்கள்."],
+];
+
+test.each(SUPPORTED_WRITTEN_NUMBERS)("accepts number words that match checked numeric values in %s", async (language, sentence) => {
+  const id = await readyPrescription(language);
+  fakes.sarvamChatResponse(chatResponse(sentence));
+
+  const result = await (await explainRequest(id)).json();
+  expect(fakes.sarvamCalls().filter(({ operation }) => operation === "chat")).toHaveLength(1);
+  expect(result.medicines[0].spokenSentence).toBe(sentence);
+});
+
 test("speaks cached clips and includes pace and language in the cache key", async () => {
   const id = await readyPrescription("hi-IN");
   fakes.sarvamChatResponse(chatResponse(
-    "Aspirin 40 mg. Take one tablet twice a day after food. The dose is unclear; please confirm with your pharmacist.",
+    "Aspirin (40 mg). Take one tablet twice a day after food. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
   ));
   await explainRequest(id);
 
@@ -141,6 +172,9 @@ test("speaks cached clips and includes pace and language in the cache key", asyn
     model: "bulbul:v4-flash",
     output_audio_codec: "wav",
   });
+  expect(calls[0].request.text).toBe(
+    "Aspirin 40 milligram. Take one tablet twice a day after food. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
+  );
 });
 
 test("does not expose explanations or synthesize audio without the device secret", async () => {
