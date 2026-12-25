@@ -11,6 +11,8 @@ let current: Entry | null = null;
 let heldDepth: number | null = null;
 /** A sheet's Back is on its way, so it must not be asked for twice. */
 let closingSheet = false;
+/** What closeSheetThen was asked to do once the sheet's Back has arrived. */
+let afterClose: (() => void) | null = null;
 
 // Next keeps its own values in history.state, so ours sit beside them.
 const stored = (): Entry | null => window.history.state?.nuskha ?? null;
@@ -25,6 +27,9 @@ function onPopState() {
   if (heldDepth !== null && depth < heldDepth) return window.history.go(heldDepth - depth);
   current = next;
   emit();
+  const then = afterClose;
+  afterClose = null;
+  then?.();
 }
 
 function subscribe(onChange: () => void) {
@@ -127,6 +132,17 @@ export function useHoldBack(active: boolean) {
       heldDepth = null;
     };
   }, [active]);
+}
+
+/**
+ * Closes the open sheet, then goes on. History moves late, so a screen shown
+ * straight away would be undone by the sheet's own Back.
+ */
+export function closeSheetThen(then: () => void) {
+  if (closingSheet || !stored()?.sheet) return;
+  closingSheet = true;
+  afterClose = then;
+  window.history.back();
 }
 
 /** Opens and closes one sheet. Back closes it too. */

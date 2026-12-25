@@ -12,18 +12,24 @@ type HomeScreenProps = { error: string | null; pickers: PhotoPickers };
 
 const PICTURE = "M4 5h16v14H4ZM4 17l5-5 4 4 3-3 4 4M15.5 9.5h.01";
 
-/** Take photo and Upload. */
+/** Take photo and Upload, or Upload alone where there is no camera. */
 function FileButtons({ pickers }: Pick<HomeScreenProps, "pickers">) {
   const words = TEXT.home;
 
   return (
     // They wrap when large text leaves no room for both on one line.
     <div className="flex flex-wrap gap-2">
-      <Button className="animate-rise flex-[3] [animation-delay:120ms]" onClick={pickers.takePhoto}>
-        <Icon d={CAMERA} />
-        {words.takePhoto}
-      </Button>
-      <Button variant="white" className="animate-rise flex-[2] [animation-delay:240ms]" onClick={pickers.upload}>
+      {pickers.hasCamera && (
+        <Button className="animate-rise flex-[3] [animation-delay:120ms]" onClick={pickers.takePhoto}>
+          <Icon d={CAMERA} />
+          {words.takePhoto}
+        </Button>
+      )}
+      <Button
+        variant={pickers.hasCamera ? "white" : "black"}
+        className="animate-rise flex-[2] [animation-delay:240ms]"
+        onClick={pickers.upload}
+      >
         <Icon d={PICTURE} />
         {words.upload}
       </Button>
