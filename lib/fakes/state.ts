@@ -1,3 +1,4 @@
+import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
 import type { Message, Prescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import type { SarvamService, ServiceName } from "@/lib/services/types";
@@ -24,6 +25,9 @@ const createState = () => ({
   scanLeases: new Map<string, { token: string; expiresAt: number }>(),
   speechCache: new Map<string, { path: string; token: string | null; expiresAt: number; ready: boolean }>(),
   files: new Map<string, { data: Uint8Array<ArrayBuffer>; contentType: string }>(),
+  callConsents: new Map<string, CallConsentRecord>(),
+  callAttempts: new Map<string, CallAttemptRecord>(),
+  dailyFamilyAlerts: new Set<string>(),
 });
 
 // Held on globalThis because a production Next server may load this module once
