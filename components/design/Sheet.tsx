@@ -23,6 +23,8 @@ export type SheetProps = {
 export function Sheet({ open, onClose, title, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -37,7 +39,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     window.history.pushState({ ...(window.history.state ?? {}), nuskhaSheet: true }, "");
     const onPopState = () => {
       closedByPopState = true;
-      onClose();
+      onCloseRef.current();
     };
     window.addEventListener("popstate", onPopState);
     return () => {
@@ -46,7 +48,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
         window.history.back();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <dialog
