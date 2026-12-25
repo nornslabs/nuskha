@@ -89,7 +89,7 @@ afterEach(() => vi.useRealTimers());
 test("explains checked medicines once, preserving names and warning about uncertain fields", async () => {
   const id = await readyPrescription();
   fakes.sarvamChatResponse(chatResponse(
-    "Aspirin 40 mg. Take one tablet twice a day after food. The dose is unclear; please confirm with your pharmacist.",
+    "Aspirin 40 mg. Take one tablet twice a day after food for 30 days. The dose is unclear; please confirm with your pharmacist.",
   ));
 
   const response = await explainRequest(id);
@@ -100,7 +100,7 @@ test("explains checked medicines once, preserving names and warning about uncert
     safetyLine: "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
     medicines: [{
       name: { value: "Aspirin", state: "ok" },
-      spokenSentence: "Aspirin 40 mg. Take one tablet twice a day after food. The dose is unclear; please confirm with your pharmacist.",
+      spokenSentence: "Aspirin 40 mg. Take one tablet twice a day after food for 30 days. The dose is unclear; please confirm with your pharmacist.",
     }],
   });
 
@@ -154,9 +154,9 @@ test("rejects a compound English number even when its component numbers occur el
 });
 
 const SUPPORTED_WRITTEN_NUMBERS: Array<[Language, string]> = [
-  ["en-IN", "Aspirin 40 mg. Take two tablets twice a day for thirty days. The dose is unclear; confirm with your pharmacist."],
-  ["hi-IN", "Aspirin 40 mg. दिन में दो बार लें और तीस दिन तक लें। खुराक स्पष्ट नहीं; फार्मासिस्ट से पुष्टि करें।"],
-  ["ta-IN", "Aspirin 40 mg. ஒரு நாளில் இரண்டு முறை எடுத்துக்கொள்ளுங்கள்; முப்பது நாட்கள். அளவு தெளிவாக இல்லை; மருந்தாளரிடம் உறுதிப்படுத்துங்கள்."],
+  ["en-IN", "Aspirin 40 mg. Take two tablets twice a day after food for thirty days. The dose is unclear; confirm with your pharmacist."],
+  ["hi-IN", "Aspirin 40 mg. दिन में दो बार खाने के बाद तीस दिन तक लें। खुराक स्पष्ट नहीं; फार्मासिस्ट से पुष्टि करें।"],
+  ["ta-IN", "Aspirin 40 mg. ஒரு நாளில் இரண்டு முறை உணவுக்குப் பின் எடுத்துக்கொள்ளுங்கள்; முப்பது நாட்கள். அளவு தெளிவாக இல்லை; மருந்தாளரிடம் உறுதிப்படுத்துங்கள்."],
 ];
 
 test.each(SUPPORTED_WRITTEN_NUMBERS)("accepts number words that match checked numeric values in %s", async (language, sentence) => {
@@ -171,7 +171,7 @@ test.each(SUPPORTED_WRITTEN_NUMBERS)("accepts number words that match checked nu
 test("speaks cached clips and includes pace and language in the cache key", async () => {
   const id = await readyPrescription("hi-IN");
   fakes.sarvamChatResponse(chatResponse(
-    "Aspirin (40 mg). Take one tablet twice a day after food. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
+    "Aspirin (40 mg). Take one tablet 2 times a day after food for 30 days. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
   ));
   await explainRequest(id);
 
@@ -193,7 +193,7 @@ test("speaks cached clips and includes pace and language in the cache key", asyn
     output_audio_codec: "wav",
   });
   expect(calls[0].request.text).toBe(
-    "Aspirin 40 milligram. Take one tablet twice a day after food. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
+    "Aspirin 40 milligram. Take one tablet 2 times a day after food for 30 days. खुराक स्पष्ट नहीं; कृपया फार्मासिस्ट से पुष्टि करें।",
   );
 });
 
@@ -207,7 +207,7 @@ test("does not expose explanations or synthesize audio without the device secret
 test("does not synthesize the same clip while another request holds its cache lease", async () => {
   const id = await readyPrescription();
   fakes.sarvamChatResponse(chatResponse(
-    "Aspirin 40 mg. Take one tablet twice a day after food. The dose is unclear; please confirm with your pharmacist.",
+    "Aspirin 40 mg. Take one tablet twice a day after food for 30 days. The dose is unclear; please confirm with your pharmacist.",
   ));
   await explainRequest(id);
 

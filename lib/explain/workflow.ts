@@ -68,8 +68,12 @@ async function dropFamilyAudio(old: SavedPrescription): Promise<void> {
 }
 
 /** The same medicines, explained in `language`. Audio made in another one is dropped. */
-async function explainAfresh(old: SavedPrescription, language: Language): Promise<SavedPrescription> {
-  const explanation = await explainMedicines(old.medicines, language);
+async function explainAfresh(
+  old: SavedPrescription,
+  language: Language,
+  { state }: ScanWorkflowRecord,
+): Promise<SavedPrescription> {
+  const explanation = await explainMedicines(old.medicines, language, state.paper);
   const changed = language !== old.language;
   if (changed) await dropFamilyAudio(old);
   return {
@@ -120,7 +124,7 @@ async function explainUnderLease(
       await release();
       return explanationResult(current, workflow, true);
     }
-    const updated = await explainAfresh(current, language);
+    const updated = await explainAfresh(current, language, workflow);
     const saved = await database.finishScanStep(id, leaseToken, workflow.state, updated);
     return saved ? explanationResult(updated, workflow, false) : await overtakenResult(id, workflow, language);
   } catch (error) {

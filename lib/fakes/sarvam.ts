@@ -51,6 +51,14 @@ export const fakeSarvam: SarvamService = {
     await respond("sarvam");
     return { request_id: "fake-speech", audios: [Buffer.from("fake-wav").toString("base64")] };
   },
+  async transliterate(request) {
+    record("transliterate", request);
+    return { request_id: "fake-transliteration", transliterated_text: request.input, source_language_code: request.source_language_code };
+  },
+  async translate(request) {
+    record("translate", request);
+    return { request_id: "fake-translation", translated_text: request.input, source_language_code: request.source_language_code };
+  },
   async transcribe(request) {
     record("transcribe", request);
     const response = state.sarvamTranscribeResponses.shift();

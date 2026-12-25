@@ -7,6 +7,8 @@ import type {
   SarvamService,
   SpeakRequest,
   TranscribeRequest,
+  TransliterateRequest,
+  TranslateRequest,
 } from "@/lib/services/types";
 import { attempt } from "./attempt";
 
@@ -78,6 +80,14 @@ export function answer(request: Omit<ChatRequest, "model">) {
 
 export function speak(request: Omit<SpeakRequest, "model">) {
   return attempt("speak", () => sarvam().speak({ ...request, model: MODELS.speak }, options));
+}
+
+export function transliterate(request: TransliterateRequest) {
+  return attempt("transliterate", () => sarvam().transliterate(request, options));
+}
+
+export function translate(request: TranslateRequest) {
+  return attempt("translate", () => sarvam().translate(request, options));
 }
 
 export function listen(request: Omit<TranscribeRequest, "model">) {
