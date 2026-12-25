@@ -31,6 +31,7 @@ const ENTRIES = [
   { entry: "Home: question before a prescription", shows: "Please add your prescription first." },
   { entry: "Ask by voice", shows: "Listening" },
   { entry: "Microphone off", shows: "Your microphone is off" },
+  { entry: "Send to family", shows: "Only the audio is sent, never the photo. The link closes after 48 hours." },
   { entry: "Saved prescriptions", shows: "Your prescriptions" },
   { entry: "Saved prescriptions: none", shows: "No saved prescriptions yet" },
   { entry: "Saved prescriptions: confirm delete", shows: "Delete this prescription?" },

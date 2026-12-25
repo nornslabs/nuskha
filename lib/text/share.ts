@@ -13,8 +13,11 @@ export const share = {
   linkReady: "Link ready (expires in 48 hours):",
   openWhatsApp: "Open WhatsApp message",
   separate: "Combined audio is unavailable; play or share separate clips:",
-  note: "Only the audio is sent. The link closes after 48 hours and never shows your photo, text, or names.",
   failed: "Could not prepare family audio right now. Please try again.",
   download: "Download audio",
+  retry: "Try again",
+  duration: (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+  quote: (words: string) => `“${words}…”`,
+  downloadClip: (label: string) => `Download ${label}`,
   privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
 } as const;
