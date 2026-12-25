@@ -1,6 +1,7 @@
 import { secretMatches } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
+import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string; name: string }> };
 
@@ -12,6 +13,9 @@ const notFound = () => Response.json({ error: "not_found" }, { status: 404 });
 
 /** R1.5: files are private, and reach the patient's device only through here. */
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+
   const { id, name } = await context.params;
   const secret = request.headers.get("x-prescription-secret");
   if (!secret || !FILE_NAME.test(name)) return notFound();

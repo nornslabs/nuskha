@@ -8,6 +8,8 @@ import { TEXT } from "@/lib/text";
 const LIMITS = {
   scan: { limit: 10, windowSeconds: 60 },
   ask: { limit: 10, windowSeconds: 60 },
+  // Room for one prescription's photo and clips, replayed a few times.
+  files: { limit: 60, windowSeconds: 60 },
   // A check reads from Blob, whose free plan allows 10,000 reads a month.
   health: { limit: 10, windowSeconds: 3_600 },
 } as const;
