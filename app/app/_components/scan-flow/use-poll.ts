@@ -1,8 +1,10 @@
 // Asks the server how the reading is going, until there is an answer.
 import { useEffect } from "react";
-import { getSavedPrescription } from "@/lib/saved/device-store";
+import { getSavedPrescription, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
+import { savedLanguage } from "../../_store/language";
 import * as api from "../scan-api";
+import { keepOnDevice } from "./device-copy";
 import type { Explain, FallBack } from "./use-explain";
 import type { Show } from "./view";
 
@@ -14,6 +16,7 @@ type Poll = {
   show: Show;
   explain: Explain;
   fallBack: FallBack;
+  onSaved: (items: DeviceSavedPrescription[]) => void;
 };
 
 /** After a reload the server may be out of reach: the phone's copy stands in, as from the saved list. */
@@ -23,7 +26,7 @@ function openKeptCopy({ id }: api.Scan, cause: unknown, { show, fallBack }: Pick
   fallBack(kept, cause, TEXT.app.scanUnavailable);
 }
 
-export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack }: Poll) {
+export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack, onSaved }: Poll) {
   useEffect(() => {
     if (!scan || offlineOpened) return;
     const current = scan;
@@ -34,10 +37,19 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
         try {
           const result = await api.fetchScan(current);
           if (!active) return;
-          const { status, summary, timedOut } = result;
-          show({ status, summary, timedOut });
+          const { status, summary, timedOut, explanation } = result;
 
-          if (status === "ready") return void (await explain(current));
+          if (status === "ready") {
+            const language = savedLanguage();
+            if (explanation && (!language || explanation.language === language)) {
+              onSaved(keepOnDevice(current, explanation));
+              show({ status, summary, timedOut, explanation, error: null, savedIn: null, recording: false });
+              return;
+            }
+            show({ status, summary, timedOut });
+            return void (await explain(current));
+          }
+          show({ status, summary, timedOut });
           if (status === "rejected" || status === "failed" || timedOut) return;
           await api.wait(2_000);
         } catch (cause) {
@@ -51,5 +63,5 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
     return () => {
       active = false;
     };
-  }, [scan, offlineOpened, restart, show, explain, fallBack]);
+  }, [scan, offlineOpened, restart, show, explain, fallBack, onSaved]);
 }

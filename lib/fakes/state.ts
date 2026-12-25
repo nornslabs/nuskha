@@ -1,7 +1,7 @@
 import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
 import type { Message, Prescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
-import type { SarvamService, ServiceName } from "@/lib/services/types";
+import type { SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
 
 export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
 export type SarvamCall = { operation: SarvamOperation; request: Record<string, unknown> };
@@ -28,6 +28,7 @@ const createState = () => ({
   callConsents: new Map<string, CallConsentRecord>(),
   callAttempts: new Map<string, CallAttemptRecord>(),
   dailyFamilyAlerts: new Set<string>(),
+  scanTurns: new Map<string, ScanTurnRecord[]>(),
 });
 
 // Held on globalThis because a production Next server may load this module once

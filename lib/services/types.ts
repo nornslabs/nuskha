@@ -51,6 +51,18 @@ export type RateLimit = { key: string; limit: number; windowSeconds: number };
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMs: number };
 export type SpeechCacheClaim = "claimed" | "pending" | "ready";
 
+export type ScanTurnRecord = {
+  id: string;
+  scanId: string;
+  createdAt: string;
+  questionText: string;
+  answerText: string;
+  answerAudioUrl: string | null;
+  grounded: boolean;
+};
+
+export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
+
 export type DatabaseService = Service & {
   /**
    * Creates the prescription, or replaces it and its medicines in one step. Its
@@ -102,6 +114,8 @@ export type DatabaseService = Service & {
   claimCallAttemptProcessing(attemptId: string, patch: Partial<CallAttemptRecord>): Promise<boolean>;
   hasDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<boolean>;
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
+  saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
+  listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of

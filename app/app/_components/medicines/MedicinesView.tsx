@@ -12,9 +12,7 @@ import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
 import { PaperSnippet } from "./PaperSnippet";
-import { PharmacistPrintout } from "./PharmacistPrintout";
 import { PlayActions } from "./PlayActions";
-import { StripCheckButton } from "./StripCheckButton";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
 
@@ -99,29 +97,27 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
-          <NextDoseCard medicines={shown.medicines} scan={shown.scan} demo={shown.demo} />
+          {shown.demo ? (
+            // Its sound and answers would be made up, so it offers neither.
+            <p className="text-label text-ink-secondary">{TEXT.demo.limits}</p>
+          ) : (
+            <PlayActions
+              player={own}
+              scan={shown.scan}
+              medicines={shown.medicines}
+              person={shown.person}
+              safetyLine={shown.safetyLine}
+              onPlayAll={() => play(clips.all)}
+              onSend={onSend}
+            />
+          )}
+          <NextDoseCard medicines={shown.medicines} demo={shown.demo} />
           <MedicineList
             medicines={shown.medicines}
             lang={lang}
             playingKey={heard}
             onOpen={(medicine) => sheet.show({ medicine })}
           />
-          {shown.demo ? (
-            // Its sound and answers would be made up, so it offers neither.
-            <p className="text-label text-ink-secondary">{TEXT.demo.limits}</p>
-          ) : (
-            <>
-              <PlayActions
-                player={own}
-                scan={shown.scan}
-                onPlayAll={() => play(clips.all)}
-                onPlaySlowly={() => play(clips.allSlow)}
-                onSend={onSend}
-              />
-              <StripCheckButton scan={shown.scan} />
-              <PharmacistPrintout medicines={shown.medicines} person={shown.person} safetyLine={shown.safetyLine} />
-            </>
-          )}
         </>
       )}
       <ChatTurns chat={chat} />

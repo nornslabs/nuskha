@@ -1,19 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/design/Button";
 import { buildGoogleCalendarTemplateUrl } from "@/lib/calendar/google";
 import type { Medicine } from "@/lib/records";
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
+import { TEXT } from "@/lib/text";
 import type { Scan } from "../scan-api";
 
-type NextDoseCardProps = {
-  medicines: readonly Medicine[];
-  scan?: Scan | null;
-  /** A ready-made result: its medicines go in nobody's calendar. */
-  demo?: boolean;
-};
-
-export function NextDoseCard({ medicines, scan, demo = false }: NextDoseCardProps) {
+export function GoogleCalendarTool({ medicines, scan }: { medicines: readonly Medicine[]; scan?: Scan | null }) {
   const timeline = buildDoseTimeline(medicines);
   const [calendarState, setCalendarState] = useState<{ oauthConfigured: boolean; connected: boolean }>({
     oauthConfigured: false,
@@ -41,7 +36,7 @@ export function NextDoseCard({ medicines, scan, demo = false }: NextDoseCardProp
     };
   }, [scan, timeline.slots.length]);
 
-  if (!timeline.nextDose && timeline.confirmFirst.length === 0 && timeline.asNeeded.length === 0) {
+  if (!scan || timeline.slots.length === 0 || !calendarState.oauthConfigured) {
     return null;
   }
 
@@ -73,6 +68,38 @@ export function NextDoseCard({ medicines, scan, demo = false }: NextDoseCardProp
   }
 
   return (
+    <div className="flex flex-col gap-2">
+      {calendarState.connected ? (
+        <Button variant="white" className="w-full" disabled={syncing} onClick={() => void syncAllToGoogleCalendar()}>
+          {syncing ? TEXT.medicines.calendarSyncing : TEXT.medicines.calendarSyncAll}
+        </Button>
+      ) : (
+        <a
+          href="/api/calendar/google/auth?returnTo=/app"
+          className="flex min-h-13 w-full items-center justify-center rounded-full bg-card px-6 py-2 text-body font-medium text-ink shadow-sm hover:bg-tint"
+        >
+          {TEXT.medicines.calendarConnect}
+        </a>
+      )}
+      {syncNote && <p role="status" className="text-label text-ink-secondary">{syncNote}</p>}
+    </div>
+  );
+}
+
+type NextDoseCardProps = {
+  medicines: readonly Medicine[];
+  /** A ready-made result: its medicines go in nobody's calendar. */
+  demo?: boolean;
+};
+
+export function NextDoseCard({ medicines, demo = false }: NextDoseCardProps) {
+  const timeline = buildDoseTimeline(medicines);
+
+  if (!timeline.nextDose && timeline.confirmFirst.length === 0 && timeline.asNeeded.length === 0) {
+    return null;
+  }
+
+  return (
     <section aria-label="Dose timeline" className="rounded-2xl border border-line bg-card p-3.5 text-ink">
       {timeline.nextDose && (
         <p className="text-body font-medium">{timeline.nextDose.summary}</p>
@@ -96,28 +123,6 @@ export function NextDoseCard({ medicines, scan, demo = false }: NextDoseCardProp
             </li>
           ))}
         </ul>
-      )}
-      {scan && timeline.slots.length > 0 && calendarState.oauthConfigured && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          {calendarState.connected ? (
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void syncAllToGoogleCalendar()}
-              className="text-label rounded-full border border-line px-3 py-1 font-medium hover:bg-tint disabled:opacity-50"
-            >
-              {syncing ? "Syncing…" : "Sync all to Google Calendar"}
-            </button>
-          ) : (
-            <a
-              href="/api/calendar/google/auth?returnTo=/app"
-              className="text-label rounded-full border border-line px-3 py-1 font-medium hover:bg-tint"
-            >
-              Connect Google Calendar
-            </a>
-          )}
-          {syncNote && <p role="status" className="text-label text-ink-secondary">{syncNote}</p>}
-        </div>
       )}
       {timeline.asNeeded.length > 0 && (
         <p className="text-label mt-2 text-ink-secondary">

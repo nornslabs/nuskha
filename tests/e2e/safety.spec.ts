@@ -10,6 +10,12 @@ const [aspirin] = explanation.medicines;
 
 const card = (page: Page) => page.getByRole("region", { name: "Pharmacist printout" });
 
+/** The printout sits in the Tools sheet, which has to be open to print it. */
+async function printCard(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Tools" }).click();
+  await page.emulateMedia({ media: "print" });
+}
+
 test("safety 2 and 3: the printed card carries no value that could not be read", async ({ page }) => {
   await openExplanation(page, {
     medicines: [
@@ -25,7 +31,7 @@ test("safety 2 and 3: the printed card carries no value that could not be read",
     ],
   });
 
-  await page.emulateMedia({ media: "print" });
+  await printCard(page);
 
   await expect(card(page)).toContainText("not clear");
   await expect(card(page)).not.toContainText(/Zyxal|750|7-7-7/);
@@ -35,7 +41,7 @@ test("safety 2 and 3: the printed card carries no value that could not be read",
 test("safety 5: the printed card for the pharmacist ends with the safety line", async ({ page }) => {
   await openExplanation(page);
 
-  await page.emulateMedia({ media: "print" });
+  await printCard(page);
 
   await expect(card(page)).toContainText("Aspirin");
   expect((await card(page).innerText()).trim().endsWith(explanation.safetyLine)).toBe(true);
@@ -73,7 +79,6 @@ test("safety 6: from photo to answer and family audio with taps and voice only",
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("region", { name: "Prescription questions" })).toContainText("Take it for 5 days.");
 
-  await page.goBack();
   await page.getByRole("button", { name: "Send to family" }).click();
   await page.getByRole("button", { name: "Mom" }).or(page.getByRole("radio", { name: "Mom" })).click();
   await expect(page.getByRole("link", { name: "Download audio" })).toBeVisible();

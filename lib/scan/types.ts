@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prescription } from '@/lib/records';
+import type { ScanTurnRecord } from '@/lib/services/types';
 
 export const scanWorkflowStateSchema = z.strictObject({
   firstPageOnly: z.boolean(),
@@ -29,6 +30,15 @@ export type ScanResult = {
   summary: string | null;
   medicines: Prescription['medicines'];
   timedOut: boolean;
+  turns?: ScanTurnRecord[];
+  explanation?: {
+    language: Prescription['language'];
+    summary: string;
+    safetyLine: string;
+    medicines: Prescription['medicines'];
+    notSurePrescription: boolean;
+    partial: boolean;
+  };
 };
 
 export type PreparedDocument = {

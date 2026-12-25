@@ -36,6 +36,7 @@ const SYSTEM_PROMPT = [
 
 export type AskSource = { medicine: string; originalLine: string };
 export type AskResult = {
+  turnId?: string;
   kind: "answer" | "refusal" | "clarify" | "urgent";
   text: string;
   sources: AskSource[];
@@ -229,7 +230,7 @@ function groundedAnswer(
   return { kind: "answer", text, sources, language };
 }
 
-/** Answers only from the authenticated prescription; questions are not persisted. */
+/** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */
 export async function answerQuestion(
   id: string,
   secret: string | null,
@@ -243,28 +244,38 @@ export async function answerQuestion(
   const text = question.trim();
   if (!text) throw new AskWorkflowError("invalid_audio");
 
+  let result: AskResult;
   if (isUrgent(text)) {
-    return includeSpeech(fixedResult("urgent", askCopy(language).urgent, language));
-  }
-
-  if (prescription.medicines.length > 1 && matchesAny(text, AMBIGUOUS_PATTERNS[language])) {
-    return includeSpeech(fixedResult("clarify", askCopy(language).clarify, language));
-  }
-
-  if (
+    result = await includeSpeech(fixedResult("urgent", askCopy(language).urgent, language));
+  } else if (prescription.medicines.length > 1 && matchesAny(text, AMBIGUOUS_PATTERNS[language])) {
+    result = await includeSpeech(fixedResult("clarify", askCopy(language).clarify, language));
+  } else if (
     !prescription.medicines.length ||
     matchesAny(text, NON_PRESCRIPTION_PATTERNS[language]) ||
     asksForAdvice(text)
   ) {
-    return includeSpeech(fixedResult("refusal", askCopy(language).refusal, language));
+    result = await includeSpeech(fixedResult("refusal", askCopy(language).refusal, language));
+  } else {
+    const parsed = await askModel(text, language, prescription.medicines);
+    if (parsed && parsed.action !== "answer") {
+      const kind = parsed.action === "refuse" ? "refusal" : parsed.action;
+      result = await includeSpeech(fixedResult(kind, askCopy(language)[kind], language));
+    } else {
+      const grounded = parsed && groundedAnswer(parsed, text, prescription.medicines, language);
+      result = await includeSpeech(grounded ?? fixedResult("refusal", askCopy(language).refusal, language));
+    }
   }
 
-  const parsed = await askModel(text, language, prescription.medicines);
-  if (parsed && parsed.action !== "answer") {
-    const kind = parsed.action === "refuse" ? "refusal" : parsed.action;
-    return includeSpeech(fixedResult(kind, askCopy(language)[kind], language));
-  }
+  const database = getServices().database;
+  const persisted = await database.findPrescription(id);
+  if (!persisted) return result;
 
-  const grounded = parsed && groundedAnswer(parsed, text, prescription.medicines, language);
-  return includeSpeech(grounded ?? fixedResult("refusal", askCopy(language).refusal, language));
+  const savedTurn = await database.saveScanTurn({
+    scanId: id,
+    questionText: text,
+    answerText: result.text,
+    answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,
+    grounded: result.kind !== "refusal",
+  });
+  return { ...result, turnId: savedTurn.id };
 }
