@@ -6,7 +6,16 @@ const ENTRIES = [
   { entry: "Home", shows: "Take photo" },
   { entry: "Home: language sheet", shows: "Choose explanation language" },
   { entry: "Reading", shows: "Reading the medicine lines…" },
-  { entry: "Medicines", shows: "Pantoprazole" },
+  { entry: "Medicines", shows: "For Mom" },
+  { entry: "Medicines: please confirm", shows: "30 days, please confirm" },
+  { entry: "Medicines: no boxes", shows: "Only when needed" },
+  { entry: "Medicines: none", shows: "No medicines were found." },
+  { entry: "Medicines: one", shows: "1 medicine" },
+  { entry: "Medicines: 15", shows: "15 medicines" },
+  { entry: "Medicines: Hindi", shows: "Metformin 500 mg की एक गोली सुबह और रात को, खाने के बाद, 30 दिन तक लें।" },
+  { entry: "Medicines: audio loading", shows: "Loading audio…" },
+  { entry: "Medicines: audio failed", shows: "Audio did not load. Try again." },
+  { entry: "Medicines: not sure", shows: "We are not fully sure this is a prescription. Please check the result." },
   { entry: "Settings", shows: "Speaking speed" },
   { entry: "Privacy and safety", shows: "What happens to your prescription" },
 ];
@@ -30,6 +39,6 @@ test("a screen opens from the test menu before any language is chosen", async ({
   await page.goto("/app/test");
   await page.getByRole("button", { name: "Medicines", exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: "Pantoprazole" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pantoprazole 40 mg" })).toBeVisible();
   await context.close();
 });

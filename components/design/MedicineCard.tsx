@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { classNames } from "@/lib/design/class-names";
 import { DOSE_TIMES, doseUnit, medicineLines, shownBoxes, type CardLine } from "@/lib/design/medicine-lines";
 import type { Medicine } from "@/lib/records";
@@ -11,11 +11,13 @@ export type MedicineCardProps = {
   index?: number;
   /** While this medicine's audio plays, its dots pulse. */
   playing?: boolean;
+  /** Said about this medicine, across the foot of the card. */
+  children?: ReactNode;
 };
 
 const tone = ({ warning }: CardLine, calm: string) => (warning ? "text-warning font-semibold" : calm);
 
-export function MedicineCard({ medicine, index = 0, playing = false }: MedicineCardProps) {
+export function MedicineCard({ medicine, index = 0, playing = false, children }: MedicineCardProps) {
   const { name, strength, food, days, frequency } = medicineLines(medicine);
   const boxes = shownBoxes(medicine);
   const unit = doseUnit(medicine);
@@ -46,6 +48,7 @@ export function MedicineCard({ medicine, index = 0, playing = false }: MedicineC
           ))}
         </div>
       )}
+      {children && <div className="w-full border-t border-hairline pt-3">{children}</div>}
     </article>
   );
 }

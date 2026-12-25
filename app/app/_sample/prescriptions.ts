@@ -20,7 +20,7 @@ const messages: Message[] = [
 ];
 
 function prescription(id: string, medicines: Medicine[], changes: Partial<SavedPrescription> = {}): SavedPrescription {
-  const summary = medicines.length === 1 ? "1 medicine." : `${medicines.length} medicines.`;
+  const summary = `Here is what your prescription says about ${medicines.length === 1 ? "your medicine" : "your medicines"}.`;
   return {
     id: `sample-${id}`,
     createdAt: "2026-12-25T10:30:00.000Z",

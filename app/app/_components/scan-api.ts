@@ -20,6 +20,9 @@ export type ScanResponse = {
 
 const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
 const EXPLAIN_ATTEMPTS = 90;
+const SPEECH_ATTEMPTS = 90;
+
+export type SpeechClip = "summary" | "safety" | { kind: "medicine"; index: number };
 
 export function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
@@ -94,4 +97,23 @@ export async function fetchExplanation(scan: Scan, wanted: () => boolean): Promi
   }
   if (!wanted()) return null;
   throw new Error("explanation_unavailable");
+}
+
+/** Waits for one clip's audio. Null when the caller no longer wants it. */
+export async function fetchSpeech(scan: Scan, clip: SpeechClip, pace: number, wanted: () => boolean): Promise<Blob | null> {
+  for (let attempt = 0; attempt < SPEECH_ATTEMPTS && wanted(); attempt += 1) {
+    const response = await fetch(`/api/scan/${scan.id}/speech`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+      body: JSON.stringify({ clip, pace }),
+    });
+    if (response.status === 202) {
+      await wait(1_000);
+      continue;
+    }
+    if (!response.ok) break;
+    return await response.blob();
+  }
+  if (!wanted()) return null;
+  throw new Error("speech_unavailable");
 }
