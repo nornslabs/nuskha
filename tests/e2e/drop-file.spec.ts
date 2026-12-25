@@ -7,8 +7,11 @@ test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: fa
 
 const DROP_WORDS = "or drop a photo or PDF here";
 
-/** Drags a real file from outside the browser and lets go at this point. */
-async function dropFile(page: Page, testInfo: TestInfo, name = "rx.jpg", size = 9, at = { x: 700, y: 300 }) {
+/**
+ * Drags a real file from outside the browser and lets go at this point. The point
+ * is blank space: a drop on something still rising into place arrives as a dragleave.
+ */
+async function dropFile(page: Page, testInfo: TestInfo, name = "rx.jpg", size = 9, at = { x: 700, y: 600 }) {
   const path = testInfo.outputPath(name);
   writeFileSync(path, Buffer.alloc(size, "x"));
   const session = await page.context().newCDPSession(page);
@@ -92,6 +95,8 @@ test("below 1100 wide there is no drop area, and a dropped file changes nothing"
 
 test("the drop area is reached by keyboard, shows its focus and chooses a file", async ({ page }) => {
   await page.goto("/app");
+  // Asked for early: a key press would otherwise beat the watch for the chooser.
+  const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload" }).focus();
   await page.keyboard.press("Tab");
 
@@ -100,7 +105,6 @@ test("the drop area is reached by keyboard, shows its focus and chooses a file",
   await expect(area).toHaveCSS("outline-style", "solid");
   await expect(area).toHaveCSS("outline-width", "3px");
 
-  const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
   await (await chooser).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") });
   await expect(question(page)).toBeVisible();
