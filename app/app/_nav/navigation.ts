@@ -9,6 +9,8 @@ const listeners = new Set<() => void>();
 let current: Entry | null = null;
 /** While set, Back may not go below this depth. */
 let heldDepth: number | null = null;
+/** A sheet's Back has been asked for and has not happened yet. */
+let closingSheet = false;
 
 // Next keeps its own values in history.state, so ours sit beside them.
 const stored = (): Entry | null => window.history.state?.nuskha ?? null;
@@ -17,6 +19,7 @@ const emit = () => listeners.forEach((listener) => listener());
 const rootEntry = (screen: ScreenId): Entry => ({ screen, sheet: null, data: {}, depth: 0 });
 
 function onPopState() {
+  closingSheet = false;
   const next = stored();
   const depth = next?.depth ?? 0;
   if (heldDepth !== null && depth < heldDepth) return window.history.go(heldDepth - depth);
@@ -119,7 +122,10 @@ export function useSheet(id: SheetId) {
   );
   const close = useCallback(() => {
     // Already closed, by Back: the sheet's own close event arrives afterwards.
-    if (stored()?.sheet === id) window.history.back();
+    // And asked to close twice, as after a delete, it must go back only once.
+    if (closingSheet || stored()?.sheet !== id) return;
+    closingSheet = true;
+    window.history.back();
   }, [id]);
   return { open, show, close };
 }
