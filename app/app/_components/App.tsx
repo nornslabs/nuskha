@@ -5,6 +5,7 @@ import { Haze } from "@/components/design/Haze";
 import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useKeepErrorClips } from "../_audio/error-clips";
+import { useFillSavedAudio } from "../_audio/use-fill-saved-audio";
 import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
@@ -14,7 +15,6 @@ import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
 import { PrescriptionPanel } from "./medicines/PrescriptionPanel";
 import { SideMenu } from "./SideMenu";
-import { useInstallOffer } from "./use-install-offer";
 import { useMinWidth } from "./use-min-width";
 import { useServiceWorker } from "./use-service-worker";
 
@@ -51,11 +51,9 @@ export function App({ start }: { start: ScreenId }) {
   // A first visit starts with the language, unless the test menu asked for another screen.
   const firstVisit = language === null && entry.screen !== "test-menu" && !entry.data.test;
   const screen = SCREENS.get(firstVisit ? "language" : entry.screen) ?? SCREENS.get("home")!;
-  const atHome = entry.screen === "home" && !entry.sheet && !entry.data.test && !firstVisit;
-  // A reading on its way is not finished, and a saved copy is one that was.
-  const reading = flow.uploading || (flow.scan !== null && !flow.explanation);
-  const finished = flow.explanation !== null || flow.savedItems.length > 0;
-  useInstallOffer(atHome && !reading && finished);
+  // Its own explanation on screen, not a test-menu sample.
+  const reading = entry.screen === "medicines" && !entry.data.prescription && flow.explanation !== null;
+  useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
 
   return (
     <AppContext value={{ entry, flow }}>

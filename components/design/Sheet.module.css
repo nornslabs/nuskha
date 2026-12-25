@@ -19,7 +19,7 @@
   overscroll-behavior: contain;
 }
 
-/* From 720, as `tablet:` in globals.css: centred (R8.6). */
+/* From 720, as `tablet:` in app/globals.css (see the list there): centred (R8.6). */
 @media (min-width: 45rem) {
   .sheet {
     margin: auto;

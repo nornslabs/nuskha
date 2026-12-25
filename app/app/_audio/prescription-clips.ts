@@ -1,11 +1,9 @@
 // The clips of one prescription: the summary, each medicine and the safety line.
 import { fetchSpeech, type Scan, type SpeechClip } from "../_components/scan-api";
 import { PACES, useSpeed } from "../_store/speed";
-import { clipKey, keepClip, keptClip, type Spoken } from "./saved-audio";
+import { clipKey, clipNames, keepClip, keptClip, type Spoken } from "./saved-audio";
 import { silentClip } from "./silent-clip";
 import type { Clip } from "./use-clip-player";
-
-export { clipKey };
 
 /**
  * The device's audio when it is at this speed, else the server's. Without the
@@ -32,11 +30,10 @@ export function usePrescriptionClips(scan: Scan | null, spoken: Spoken) {
     key: clipKey(name),
     load: scan ? (wanted) => load(scan, spoken, name, pace, wanted) : silentClip,
   });
-  const medicine = (index: number) => clip({ kind: "medicine", index });
 
   return {
-    medicine,
-    /** "Play all": it ends with the safety line (S6). */
-    all: [clip("summary"), ...spoken.medicines.map((_, index) => medicine(index)), clip("safety")],
+    medicine: (index: number) => clip({ kind: "medicine", index }),
+    /** "Play all". */
+    all: clipNames(spoken).map(clip),
   };
 }

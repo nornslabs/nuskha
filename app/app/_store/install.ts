@@ -75,8 +75,9 @@ export function installSnoozed(): boolean {
   let at = unsaved;
   try {
     at = Number(window.localStorage.getItem(SNOOZE_KEY)) || unsaved;
-  } catch {
+  } catch (error) {
     // Private browsing: `unsaved` holds it.
+    console.warn("Install snooze not read:", error);
   }
   return at !== null && Date.now() - at < SNOOZE_MS;
 }
@@ -85,8 +86,9 @@ export function snoozeInstall() {
   unsaved = Date.now();
   try {
     window.localStorage.setItem(SNOOZE_KEY, String(unsaved));
-  } catch {
+  } catch (error) {
     // Private browsing: `unsaved` holds it.
+    console.warn("Install snooze not kept:", error);
   }
 }
 

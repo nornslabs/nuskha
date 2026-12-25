@@ -4,6 +4,7 @@ import { LanguageControl } from "@/components/LanguageControl";
 import type { Language } from "@/lib/records";
 import { useSheet } from "../_nav/navigation";
 import { useApp } from "./app-context";
+import { useLanguageChange } from "./use-language-change";
 import { useMinWidth } from "./use-min-width";
 
 type WideLanguageProps = {
@@ -12,18 +13,14 @@ type WideLanguageProps = {
 };
 
 function Control({ choice }: WideLanguageProps) {
-  const { entry, flow } = useApp();
+  const { flow } = useApp();
   const sheet = useSheet("language");
-
-  function change(language: Language) {
-    // An explained prescription gives way to Reading while explained again, so
-    // the sheet goes first, or it would stay open over that.
-    if (flow.explanation && !entry.data.prescription) sheet.close();
-    flow.setLanguage(language);
-  }
+  const change = useLanguageChange();
 
   return (
     <LanguageControl
+      // Narrowed with the sheet open, only the sheet stays.
+      triggerClassName="max-tablet:hidden"
       value={choice?.value ?? flow.language}
       onChange={choice?.onChange ?? change}
       open={sheet.open}
@@ -33,7 +30,12 @@ function Control({ choice }: WideLanguageProps) {
   );
 }
 
-/** The language, in the top corner of a wider screen. A phone's screens do not have it. */
+/**
+ * The language, in the top corner of a wider screen. A phone's screens do not
+ * have it, but a sheet left open as the window narrows stays until closed (R8.10).
+ */
 export function WideLanguage(props: WideLanguageProps) {
-  return useMinWidth("tablet") ? <Control {...props} /> : null;
+  const wide = useMinWidth("tablet");
+  const { open } = useSheet("language");
+  return wide || open ? <Control {...props} /> : null;
 }

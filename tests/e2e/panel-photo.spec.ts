@@ -158,3 +158,83 @@ test("a full device store does not stop the prescription from being saved", asyn
   await expect(photo(page)).toHaveCount(0);
   await expect(deleted(page)).toHaveCount(0);
 });
+
+/** Sends a photo whose reading stops at `status`, only once the copy has been made. */
+async function stopsAt(page: Page, status: "rejected" | "failed" | "checking") {
+  await openExplanation(page);
+  let again = false;
+  let sent = 0;
+  // A second sending of the photo is another go at reading it, which succeeds.
+  await page.route("**/api/scan", (route) => {
+    again ||= ++sent > 1;
+    return route.fulfill({ json: { id, secret } });
+  });
+  let stop = () => {};
+  const copied = new Promise<void>((resolve) => (stop = resolve));
+  await page.route(`**/api/scan/${id}`, async (route) => {
+    if (route.request().method() === "POST") {
+      again = true;
+      return route.fulfill({ status: 202, json: {} });
+    }
+    await copied;
+    const now = again ? "ready" : status;
+    await route.fulfill({ json: { status: now, summary: null, timedOut: false, notSurePrescription: false, partial: false } });
+  });
+  const chosen = await bigPhoto(page);
+  await page.getByRole("button", { name: "New prescription" }).first().click();
+  // The one already saved is not the one under test.
+  await page.evaluate(() => localStorage.removeItem("nuskha:saved-prescriptions:v1"));
+  await (await chooseFrom(page, "Upload")).setFiles(chosen);
+  await page.getByRole("button", { name: "Use this photo" }).click();
+  await expect.poll(() => kept(page)).toEqual(["image/jpeg 1280"]);
+  stop();
+}
+
+for (const [status, wayOn] of [
+  ["rejected", async (page: Page) => {
+    await page.getByRole("button", { name: TEXT.status.notPrescription.secondary }).click();
+    await page.getByRole("button", { name: TEXT.app.confirmAndRead }).click();
+  }],
+  ["failed", async (page: Page) => {
+    await page.getByRole("button", { name: "Try again" }).click();
+  }],
+] as const) {
+  test(`a ${status} reading keeps no photo copy, until it is read after all`, async ({ page }) => {
+    await stopsAt(page, status);
+    await expect.poll(() => kept(page)).toEqual([]);
+
+    await wayOn(page);
+
+    await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
+    await expect(photo(page)).toBeVisible();
+  });
+}
+
+test("an abandoned reading keeps no photo copy", async ({ page }) => {
+  await stopsAt(page, "checking");
+
+  await page.getByRole("button", { name: TEXT.reading.cancel }).click();
+
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test("a photo copy that could not be deleted is deleted when the app is next opened", async ({ page }) => {
+  await read(page);
+  await expect(photo(page)).toBeVisible();
+  await page.route(`**/api/scan/${id}`, (route) => route.fulfill({ json: {} }));
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.delete = () => {
+      throw new DOMException("broken", "UnknownError");
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: TEXT.header.menu }).click();
+  await page.getByRole("button", { name: /^Delete/ }).first().click();
+  const failed = page.waitForEvent("console", (message) => message.text().includes("Photo copy not deleted"));
+  await page.getByRole("dialog").getByRole("button", { name: /^Delete/ }).click();
+  await failed;
+
+  await page.reload();
+
+  await expect.poll(() => kept(page)).toEqual([]);
+});

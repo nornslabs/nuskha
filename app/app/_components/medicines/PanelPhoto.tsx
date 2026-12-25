@@ -5,9 +5,12 @@ import { useEffect, useState } from "react";
 import { onPhotoChange, readPhoto } from "@/lib/saved/photo-store";
 import { TEXT } from "@/lib/text";
 
-/** The kept picture's address, "deleted" once removed for age, or null when there is none. */
-function usePhotoCopy(id: string): string | null {
-  const [copy, setCopy] = useState<{ id: string; shown: string } | null>(null);
+/** `deleted` once removed for age. */
+type PhotoCopy = { kind: "picture"; url: string } | { kind: "deleted" };
+
+/** Null when there is none. */
+function usePhotoCopy(id: string): PhotoCopy | null {
+  const [copy, setCopy] = useState<{ id: string; shown: PhotoCopy } | null>(null);
 
   useEffect(() => {
     let url: string | null = null;
@@ -19,7 +22,7 @@ function usePhotoCopy(id: string): string | null {
       if (asked !== latest) return;
       if (url) URL.revokeObjectURL(url);
       url = kept?.image ? URL.createObjectURL(kept.image) : null;
-      setCopy(kept && { id, shown: url ?? "deleted" });
+      setCopy(kept && { id, shown: url ? { kind: "picture", url } : { kind: "deleted" } });
     }
     void load();
     const stop = onPhotoChange(() => void load());
@@ -39,12 +42,12 @@ export function PanelPhoto({ id }: { id: string }) {
 
   return (
     <div className="shrink-0 overflow-hidden rounded-2xl border border-hairline bg-card">
-      {copy === "deleted" ? (
+      {copy.kind === "deleted" ? (
         <p className="px-4 py-6 text-center text-label text-ink-secondary">{TEXT.panel.photoDeleted}</p>
       ) : (
         // A picture held on the device, which next/image cannot fetch or resize.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={copy} alt={TEXT.checkPhoto.photo} className="max-h-72 w-full object-contain" />
+        <img src={copy.url} alt={TEXT.checkPhoto.photo} className="max-h-72 w-full object-contain" />
       )}
     </div>
   );

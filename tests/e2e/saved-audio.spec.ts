@@ -158,3 +158,69 @@ test("audio that cannot be fetched does not stop the prescription from being sav
   await playAll(page).click();
   await expect.poll(() => keptClips(page)).toEqual(kept());
 });
+
+/** A prescription saved by the release before audio was kept. */
+const oldCopy = (ownId: string) => ({
+  id: ownId, secret: "device-secret-for-browser-test", createdAt: new Date().toISOString(), person: null,
+  language: "en-IN", summary: explanation.summary, safetyLine: explanation.safetyLine,
+  medicines: explanation.medicines, clips: {}, messages: [],
+});
+
+/** Saved prescriptions with no audio, and a server that can speak them. Records when each clip was asked for. */
+async function hasOldCopies(page: Page, ids = [id], server = { down: false }) {
+  await page.addInitScript((saved) => {
+    window.localStorage.setItem("nuskha:saved-prescriptions:v1", JSON.stringify(saved));
+  }, ids.map(oldCopy));
+  const asked: number[] = [];
+  await page.route("**/api/scan/*/speech", (route) => {
+    asked.push(Date.now());
+    if (server.down) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    const { clip, pace } = route.request().postDataJSON();
+    return route.fulfill({ contentType: "audio/wav", body: audioOf(clip, pace) });
+  });
+  return asked;
+}
+
+test("a copy saved without audio gets it when the app is next opened", async ({ page }) => {
+  await hasOldCopies(page);
+
+  await page.goto("/app");
+
+  await expect.poll(() => keptClips(page), { timeout: 15_000 }).toEqual(kept());
+});
+
+test("audio is filled in when the connection comes back", async ({ page }) => {
+  const server = { down: true };
+  const asked = await hasOldCopies(page, [id], server);
+  await page.goto("/app");
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await page.context().setOffline(true);
+
+  server.down = false;
+  await page.context().setOffline(false);
+
+  await expect.poll(() => keptClips(page), { timeout: 15_000 }).toEqual(kept());
+});
+
+test("audio left unfinished is filled in when the prescription is opened again", async ({ page }) => {
+  const server = { down: true };
+  await openExplanation(page, { speechFails: (clip) => server.down && typeof clip !== "string" });
+  await expect.poll(() => keptClips(page)).toEqual([kept()[1], kept()[2]]);
+
+  server.down = false;
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: /1 medicine/ }).click();
+
+  await expect.poll(() => keptClips(page)).toEqual(kept());
+});
+
+test("filling many gaps stays well inside what one visitor may ask for", async ({ page }) => {
+  const asked = await hasOldCopies(page, [id, "another-prescription-for-browser-test"]);
+
+  await page.goto("/app");
+
+  await expect.poll(() => asked.length, { timeout: 25_000 }).toBe(6);
+  // At most 30 a minute of the 60 allowed, so that Play still has room.
+  const gaps = asked.slice(1).map((at, index) => at - asked[index]);
+  expect(Math.min(...gaps)).toBeGreaterThan(1_900);
+});

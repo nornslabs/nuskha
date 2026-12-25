@@ -12,8 +12,8 @@ import { useApp } from "../_components/app-context";
 import { AppNameHeader } from "../_components/AppNameHeader";
 import { ErrorAlert } from "../_components/ErrorAlert";
 import { PhotoPreview } from "../_components/PhotoPreview";
-import { usePhotoPickers } from "../_components/use-photo-pickers";
-import { replaceScreen, useSheet } from "../_nav/navigation";
+import { usePhotoPickers, type PhotoPickers } from "../_components/use-photo-pickers";
+import { closeSheetThen, replaceScreen, useSheet } from "../_nav/navigation";
 import { SampleReceipt } from "../_sample/SampleReceipt";
 import Home from "./home";
 
@@ -35,6 +35,31 @@ function Refused({ file }: { file: File | null }) {
   );
 }
 
+/** Nothing is read until this is confirmed (R3.2). */
+function ConfirmReading({ sheet, onConfirm }: { sheet: ReturnType<typeof useSheet>; onConfirm: () => void }) {
+  return (
+    <Sheet open={sheet.open} onClose={sheet.close} title={TEXT.app.confirmReadingLabel}>
+      <p>{TEXT.app.confirmReading}</p>
+      <Button onClick={onConfirm}>{TEXT.app.confirmAndRead}</Button>
+      <Button variant="text" onClick={sheet.close}>{TEXT.app.cancel}</Button>
+    </Sheet>
+  );
+}
+
+function takeAnother(pickers: PhotoPickers) {
+  return {
+    children: pickers.hasCamera ? (
+      <>
+        <Icon d={CAMERA} />
+        {TEXT.status.notPrescription.primary}
+      </>
+    ) : (
+      TEXT.checkPhoto.cameraOff.primary
+    ),
+    onClick: pickers.takePhoto,
+  };
+}
+
 export default function NotPrescription() {
   const { entry, flow } = useApp();
   const pickers = usePhotoPickers();
@@ -54,9 +79,10 @@ export default function NotPrescription() {
   const { headline, note } = refusal(summary ?? TEXT.scan.notPrescription);
 
   function readAnyway() {
-    sheet.close();
     // A sample has nothing to read.
-    if (!sample) void flow.readAnyway();
+    if (sample) return sheet.close();
+    // The sheet goes first: reading may show Offline, which its Back would undo.
+    closeSheetThen(() => void flow.readAnyway());
   }
 
   return (
@@ -73,26 +99,11 @@ export default function NotPrescription() {
         headline={headline}
         sentence={note ? `${note} ${words.sentence}` : words.sentence}
         notice={!sample && flow.error && <ErrorAlert message={flow.error} />}
-        primary={{
-          children: pickers.hasCamera ? (
-            <>
-              <Icon d={CAMERA} />
-              {words.primary}
-            </>
-          ) : (
-            TEXT.checkPhoto.cameraOff.primary
-          ),
-          onClick: pickers.takePhoto,
-        }}
+        primary={takeAnother(pickers)}
         secondary={{ children: words.secondary, onClick: () => sheet.show() }}
       />
       {pickers.inputs}
-      {/* Nothing is read until this is confirmed (R3.2). */}
-      <Sheet open={sheet.open} onClose={sheet.close} title={TEXT.app.confirmReadingLabel}>
-        <p>{TEXT.app.confirmReading}</p>
-        <Button onClick={readAnyway}>{TEXT.app.confirmAndRead}</Button>
-        <Button variant="text" onClick={sheet.close}>{TEXT.app.cancel}</Button>
-      </Sheet>
+      <ConfirmReading sheet={sheet} onConfirm={readAnyway} />
     </main>
   );
 }

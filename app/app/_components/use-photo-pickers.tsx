@@ -14,6 +14,8 @@ const FILE_TYPES = `${PHOTO_TYPES},application/pdf,.jpg,.jpeg,.png,.webp,.pdf`;
 export type PhotoPickers = {
   /** False on a computer with no webcam, where only Upload is offered (R8.8). */
   hasCamera: boolean;
+  /** The webcam view is in the way. */
+  webcamOpen: boolean;
   /** Opens the camera, or says it is off (R3.8). With none, the file chooser. */
   takePhoto: () => void;
   /** Opens the camera even when it was reported off. */
@@ -56,6 +58,7 @@ export function usePhotoPickers(): PhotoPickers {
 
   return {
     hasCamera: kind !== "none",
+    webcamOpen: webcam.open,
     takePhoto: () => (refused && kind !== "none" ? showPhoto("camera-refused") : openCamera()),
     openCamera,
     upload,

@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-/** The `tablet:` and `large:` breakpoints of globals.css, for what is drawn only when wide. */
+/** The `tablet:` and `large:` breakpoints of app/globals.css (see the list there), for what is drawn only when wide. */
 const WIDTHS = { tablet: "(min-width: 45rem)", large: "(min-width: 68.75rem)" } as const;
 
 /**

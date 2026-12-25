@@ -247,3 +247,21 @@ test("the words stay readable over the haze on wider screens", async ({ page }) 
     }
   }
 });
+
+test("an open language sheet survives narrowing to a phone, and closes cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto("/app");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+  await language(page).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(language(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+});

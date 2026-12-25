@@ -28,10 +28,16 @@
 
   /*
    * The app's two wider layouts (R8): `tablet:` from 720, with the side menu,
-   * and `large:` from 1100. Under 720 is the phone.
+   * and `large:` from 1100. Under 720 is the phone. A CSS module or a script
+   * cannot read these, so change them together with:
+   * app/app/_components/use-min-width.ts, components/design/Haze.module.css,
+   * components/design/Sheet.module.css.
    */
   --breakpoint-tablet: 45rem;
   --breakpoint-large: 68.75rem;
+
+  /* The chat column is never wider than this, 680 (R8.5). */
+  --container-chat: 42.5rem;
 
   /* The dot of the step being worked on. */
   --animate-beat: beat 0.7s ease-in-out infinite;
