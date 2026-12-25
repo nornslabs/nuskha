@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CallWorkflowError, getConsentSummary, placePatientCall, saveConsent } from "@/lib/calls/workflow";
+import { errorCode } from "@/lib/errors";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -23,6 +24,7 @@ function errorResponse(error: unknown): Response {
           : 503;
     return Response.json({ error: error.code }, { status, headers: { "Cache-Control": "no-store" } });
   }
+  console.error(`call: unavailable (${errorCode(error)})`);
   return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 }
 
