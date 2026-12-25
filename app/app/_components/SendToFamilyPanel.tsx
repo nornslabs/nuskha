@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { setSavedPerson } from "@/lib/saved/device-store";
 
@@ -90,6 +90,22 @@ export function SendToFamilyPanel({
 
   const effectivePerson = person === "Other" ? customPerson.trim() || "Other" : person;
 
+  useEffect(() => {
+    let active = true;
+    setError(null);
+    readyFileRef.current = null;
+    void loadPrebuiltFamilyAudio(id, secret, effectivePerson).then((result) => {
+      if (!active || !result) return;
+      setReadyMode(result.mode);
+      setSeparateClips(result.clips);
+      readyFileRef.current = result.file;
+      if (result.file) setDownloadFilename(result.file.name);
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, secret, effectivePerson]);
+
   function selectPreset(next: string) {
     setPerson(next);
     const label = next === "Other" ? customPerson.trim() || "Other" : next;
@@ -100,9 +116,21 @@ export function SendToFamilyPanel({
 
   async function handleShare() {
     setError(null);
+    let file = readyFileRef.current;
+    if (file && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "Nuskha prescription audio",
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+
     setPreparing(true);
     try {
-      let file = readyFileRef.current;
       if (!file) {
         const prebuilt = await loadPrebuiltFamilyAudio(id, secret, effectivePerson);
         if (prebuilt) {
@@ -123,31 +151,13 @@ export function SendToFamilyPanel({
           return;
         } catch (err) {
           if (err instanceof DOMException && err.name === "AbortError") return;
-          // Fall through to direct download / separate clips when file sharing is unsupported.
         }
       }
 
-      const response = await fetch(`/api/scan/${id}/share`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-prescription-secret": secret,
-        },
-        body: JSON.stringify({ person: effectivePerson }),
-      });
-      if (!response.ok) throw new Error("share_failed");
-      const created = (await response.json()) as ShareResponse;
-      setReadyMode(created.mode);
-      if (created.filename) setDownloadFilename(created.filename);
-      if (created.clips) setSeparateClips(created.clips);
-
-      if (file) {
-        const objectUrl = URL.createObjectURL(file);
-        const anchor = document.createElement("a");
-        anchor.href = objectUrl;
-        anchor.download = file.name || "nuskha-prescription.m4a";
-        anchor.click();
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+      if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+        setError("Direct sharing requires HTTPS (or localhost). You can download the audio below.");
+      } else {
+        setError("Your browser could not share the audio file directly. You can download it below.");
       }
     } catch {
       setError("Could not prepare family audio right now. Please try again.");
