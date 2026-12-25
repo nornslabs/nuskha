@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/design/Icon";
-import { CAMERA, MIC, MIC_OFF } from "@/components/design/icons";
+import { CAMERA, MIC, MIC_OFF, OFFLINE } from "@/components/design/icons";
 import { ReadingPhoto } from "@/components/design/ReadingPhoto";
 import { StatusIcon, StatusScreen, type StatusScreenProps } from "@/components/design/StatusScreen";
 import { StepList } from "@/components/design/StepList";
@@ -11,8 +11,6 @@ import { Section } from "../_components/Section";
 
 const { steps } = TEXT.reading;
 const { notPrescription, micOff, offline } = TEXT.status;
-
-const OFFLINE = "M3 9a13 13 0 0 1 18 0M6.5 12.5a8 8 0 0 1 11 0M10 16a3 3 0 0 1 4 0M12 19h.01M4 4l16 16";
 
 const withIcon = (d: string, label: string) => (
   <>

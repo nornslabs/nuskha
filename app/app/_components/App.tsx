@@ -8,6 +8,7 @@ import { useKeepErrorClips } from "../_audio/error-clips";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
+import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
 
 // Every file in _screens is the screen of that name. Adding one needs no change here.
@@ -24,6 +25,7 @@ export function App({ start }: { start: ScreenId }) {
   const flow = useScanFlow(FLOW_EVENTS);
   const language = useSavedLanguage();
   useApplyTextSize();
+  useOfflineScreen();
   useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
