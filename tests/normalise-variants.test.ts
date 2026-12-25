@@ -9,7 +9,7 @@ describe("common ways of writing how often", () => {
   });
 
   test.each<[string, number]>([
-    ["B.D.", 2], ["T.D.S", 3], ["daily", 1], ["1 tab daily", 1], ["2 times daily", 2], ["3 times a day", 3],
+    ["B.D.", 2], ["T.D.S", 3], ["1OD", 1], ["1BD", 2], ["daily", 1], ["1 tab daily", 1], ["2 times daily", 2], ["3 times a day", 3],
     ["thrice daily", 3], ["every 8 hours", 3], ["q12h", 2], ["6 hourly", 4],
   ])("reads %s as %i times a day", (written, times) => {
     expect(normalise(`Tab X ${written}`)).toMatchObject({ timesPerDay: times, check: false });

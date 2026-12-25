@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GET as scheduleRoute } from "@/app/api/calls/schedule/route";
 import { POST as webhookRoute } from "@/app/api/calls/webhook/route";
@@ -6,6 +7,7 @@ import { hashSecret } from "@/lib/access";
 import { runScheduledCalls } from "@/lib/calls/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
+import { placeOutboundCall } from "@/lib/sarvam/voiceAgent";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const SECRET = "patient-device-secret";
@@ -209,8 +211,10 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
     expect(validBody.outcome).toBe("family_called");
     expect(validBody.followUpAttemptId).toMatch(/^fake-attempt-/);
 
-    // Transcript was never stored (R9.12)
-    expect(JSON.stringify([...state.callAttempts.values()])).not.toContain("I stopped it");
+    // Webhook row updated with transcript and variables
+    const updatedAttempt = await fakeServices.database.findCallAttempt(attemptId);
+    expect(updatedAttempt?.transcript).toEqual(stoppedPayload.interaction_transcript);
+    expect(updatedAttempt?.variables).toEqual(stoppedPayload.final_agent_variables);
 
     // Duplicate webhook -> ignored without placing a second call (R9.8)
     const dupRes = await webhookRoute(
@@ -278,5 +282,106 @@ describe("Phase 9 daily scheduled calls (#84)", () => {
     // Different minute -> triggers 0
     const nonMatching = await runScheduledCalls(new Date("2026-12-28T05:01:00.000Z"));
     expect(nonMatching).toEqual({ triggered: 0 });
+  });
+});
+
+describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhook", () => {
+  test("placeOutboundCall returns { disabled: true } when voice env vars are missing", async () => {
+    vi.stubEnv("NUSKHA_FAKES", "0");
+    vi.stubEnv("SARVAM_VOICE_AGENTS_API_KEY", "");
+    const res = await placeOutboundCall({
+      to: "+919876543210",
+      kind: "patient",
+      scanId: "scan-1",
+      variables: { patient_name: "Mom" },
+    });
+    expect(res).toEqual({ disabled: true });
+  });
+
+  test("uses DEMO_PHONE and FAMILY_PHONE, verifies HMAC signature, and never escalates on unknown", async () => {
+    vi.stubEnv("DEMO_PHONE", "+919876543210");
+    vi.stubEnv("FAMILY_PHONE", "+919123456789");
+    vi.stubEnv("SARVAM_WEBHOOK_SECRET", "whsec-test-secret");
+    const rx = await seedReadyPrescription();
+
+    const callRes = await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.70"),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(callRes.status).toBe(200);
+    const { attemptId } = await callRes.json();
+
+    const outbound = fakes.sarvamCalls().find((c) => c.request.kind === "voice_agent_outbound");
+    expect(outbound?.request.userPhoneNumber).toBe("+919876543210");
+    expect(outbound?.request.agentVariables).toMatchObject({
+      patient_name: "Mom",
+      family_relation: "Mom",
+      escalation_armed: "true",
+    });
+
+    // Invalid HMAC signature -> 401
+    const rawUnknown = JSON.stringify({
+      attempt_id: attemptId,
+      status: "connected",
+      duration: 42,
+      output_agent_variables: { took_medicine: "unknown" },
+    });
+    const badSig = await webhookRoute(
+      new Request("http://localhost/api/calls/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sarvam-signature": "bad-sig" },
+        body: rawUnknown,
+      }),
+    );
+    expect(badSig.status).toBe(401);
+
+    // Valid HMAC with unknown -> retries patient, NEVER escalates to family
+    const sigUnknown = createHmac("sha256", "whsec-test-secret").update(rawUnknown).digest("hex");
+    const unknownRes = await webhookRoute(
+      new Request("http://localhost/api/calls/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sarvam-signature": sigUnknown },
+        body: rawUnknown,
+      }),
+    );
+    expect(unknownRes.status).toBe(200);
+    expect((await unknownRes.json()).outcome).toBe("retry_scheduled");
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(0);
+
+    // no_not_yet -> escalates to FAMILY_PHONE
+    const call2 = await (await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.71"),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    )).json();
+    const rawNotYet = JSON.stringify({
+      attempt_id: call2.attemptId,
+      status: "connected",
+      duration: 55,
+      output_agent_variables: {
+        took_medicine: "no_not_yet",
+        missed_medicines: "Telmisartan",
+        family_name: "Sagar",
+        family_relation: "Mom",
+      },
+    });
+    const sigNotYet = createHmac("sha256", "whsec-test-secret").update(rawNotYet).digest("hex");
+    const notYetRes = await webhookRoute(
+      new Request("http://localhost/api/calls/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sarvam-signature": sigNotYet },
+        body: rawNotYet,
+      }),
+    );
+    expect(notYetRes.status).toBe(200);
+    expect((await notYetRes.json()).outcome).toBe("family_called");
+    const familyCalls = fakes.sarvamCalls().filter((c) => c.request.callKind === "family");
+    expect(familyCalls).toHaveLength(1);
+    expect(familyCalls[0].request.userPhoneNumber).toBe("+919123456789");
   });
 });

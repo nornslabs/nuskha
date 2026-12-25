@@ -66,12 +66,13 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
   const food = extractedFood ?? instruction.foodTiming;
   const foodScore = confidence(annotations, "food_timing") ?? (instruction.foodTiming === null ? undefined : confidence(annotations, "original_line"));
 
+  const lineScore = confidence(annotations, "original_line");
   const medicine: Medicine = {
-    name: fieldFromText(result.name, confidence(annotations, "name")),
-    genericName: fieldFromText(result.generic_name, confidence(annotations, "generic_name")),
-    strength: fieldFromText(result.strength, confidence(annotations, "strength")),
-    form: fieldFromText(result.form, confidence(annotations, "form")),
-    dose: fieldFromText(result.dose, confidence(annotations, "dose")),
+    name: fieldFromText(result.name, confidence(annotations, "name") ?? lineScore),
+    genericName: fieldFromText(result.generic_name, confidence(annotations, "generic_name") ?? lineScore),
+    strength: fieldFromText(result.strength, confidence(annotations, "strength") ?? lineScore),
+    form: fieldFromText(result.form, confidence(annotations, "form") ?? lineScore),
+    dose: fieldFromText(result.dose, confidence(annotations, "dose") ?? lineScore),
     frequency: {
       value: frequencyValue,
       state: frequencyValue === null ? "missing" : frequencyState,
