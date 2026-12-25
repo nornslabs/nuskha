@@ -14,6 +14,7 @@ import { useDeleteEverything } from "../_components/use-delete-everything";
 import { navigate } from "../_nav/navigation";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode } from "../_store/answer-mode";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { useInstall } from "../_store/install";
 import { SPEEDS, saveSpeed, useSpeed } from "../_store/speed";
 import { saveTextSize, useSavedTextSize } from "../_store/text-size";
 
@@ -44,6 +45,7 @@ function Row({ icon, label, onClick, danger }: RowProps) {
 
 export default function Settings() {
   const deleteEverything = useDeleteEverything();
+  const { installed } = useInstall();
   const answerMode = useAnswerMode();
   const speed = useSpeed();
   const textSize = useSavedTextSize();
@@ -62,7 +64,7 @@ export default function Settings() {
           <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
           <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
           <div className="tablet:divide-y tablet:divide-hairline tablet:border-t tablet:border-hairline">
-            <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />
+            {!installed && <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />}
             <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
             <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
           </div>

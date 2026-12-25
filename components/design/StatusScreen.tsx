@@ -10,8 +10,8 @@ export type StatusScreenProps = {
   picture: ReactNode;
   headline: string;
   sentence: string;
-  /** The black button. */
-  primary: Omit<ButtonProps, "variant">;
+  /** The black button. None where there is nothing to press for it. */
+  primary?: Omit<ButtonProps, "variant">;
   /** The text-only button. */
   secondary: Omit<ButtonProps, "variant">;
   /** Above the picture, over the haze: the app name or a back button. */
@@ -43,7 +43,7 @@ export function StatusScreen(props: StatusScreenProps) {
         <Heading className={classNames("text-screen text-balance", WIDE.headline)}>{headline}</Heading>
         <p className="text-body text-ink-secondary">{sentence}</p>
         {notice}
-        <Button {...primary} variant="black" />
+        {primary && <Button {...primary} variant="black" />}
         <Button {...secondary} variant="text" />
       </div>
     </div>
