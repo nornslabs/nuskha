@@ -2,6 +2,7 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
+import { keepPhoto } from "../../_photo/keep-photo";
 import { stoppedOffline } from "../../_nav/navigation";
 import * as api from "../scan-api";
 import { BLANK_VIEW, type Show } from "./view";
@@ -55,6 +56,8 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
       const next = await api.uploadScan(file, language);
       if (generationRef.current !== asked) return;
       api.saveScan(next);
+      // Not waited for: the reading does not depend on it.
+      void keepPhoto(next.id, file);
       setScan(next);
       show({ status: "uploaded" });
     } catch {

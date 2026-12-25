@@ -5,6 +5,7 @@ import { Haze } from "@/components/design/Haze";
 import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useKeepErrorClips } from "../_audio/error-clips";
+import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
@@ -41,6 +42,7 @@ export function App({ start }: { start: ScreenId }) {
   useApplyTextSize();
   useOfflineScreen();
   useServiceWorker();
+  useRemoveDuePhotos();
   useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
