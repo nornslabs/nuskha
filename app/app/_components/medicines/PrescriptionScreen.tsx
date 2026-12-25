@@ -68,7 +68,8 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
       <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         {/* The column's 680, less the footer's padding. */}
         <div className="mx-auto max-w-[656px]">
-          <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
+          {/* From 1100 wide the panel says it instead. */}
+          <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary large:hidden">
             {shown.safetyLine || TEXT.safetyLine}
           </p>
           <Composer chat={asking} />

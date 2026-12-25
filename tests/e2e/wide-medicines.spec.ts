@@ -7,14 +7,17 @@ const TABLET = { width: 834, height: 1112 };
 test.use({ viewport: TABLET });
 
 const COLUMN = 680;
+/** The prescription panel beside the chat, from 1100. */
+const panelAt = (width: number) => (width >= 1100 ? 336 : 0);
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 const menu = (page: Page) => page.getByRole("navigation", { name: "Menu" });
 
 /** The content and the foot with the message box are one column, centred beside the side menu. */
 async function expectColumn(page: Page, width: number) {
   const side = await boxOf(menu(page).locator(".."));
-  const main = Math.min(COLUMN, width - side.width);
-  expect((await boxOf(page.locator("footer"))).width).toBe(width - side.width);
+  const area = width - side.width - panelAt(width);
+  const main = Math.min(COLUMN, area);
+  expect((await boxOf(page.locator("footer"))).width).toBe(area);
   // The foot's band is full width; what is in it keeps to the column, less the padding.
   const parts = [
     { locator: page.getByRole("main"), wide: main },
@@ -23,7 +26,7 @@ async function expectColumn(page: Page, width: number) {
   for (const { locator, wide } of parts) {
     const column = await boxOf(locator);
     expect(column.width).toBe(wide);
-    expect(column.x - side.width).toBeCloseTo(width - (column.x + column.width), 0);
+    expect(column.x - side.width).toBeCloseTo(side.width + area - (column.x + column.width), 0);
   }
 }
 
