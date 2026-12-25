@@ -260,13 +260,17 @@ cp .env.example .env.local
 | Variable | Needed for |
 |---|---|
 | `SARVAM_API_KEY` | the model APIs |
-| `NEXT_PUBLIC_SUPABASE_URL` | the database |
+| `SUPABASE_URL` | the database |
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side database access |
 | `BLOB_READ_WRITE_TOKEN` | audio clips and the share file |
 | `NEXT_PUBLIC_APP_URL` | building share links |
 | `DEMO_MODE` | `1` serves pre-computed fixtures instead of calling Sarvam |
 
-Only the two `NEXT_PUBLIC_` values are public. Everything else stays on the server.
+Only `NEXT_PUBLIC_APP_URL` is public. Everything else stays on the server.
+
+To run without any accounts, set `NUSKHA_FAKES=1`: Sarvam, the database and file storage are replaced by in-memory fakes. It is refused on the production deployment.
+
+`/health` shows whether the three services are reachable. The database check needs `supabase/migrations/20261225000000_ping.sql`; paste it into the SQL editor.
 
 **5. Run it**
 
