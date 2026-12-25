@@ -5,6 +5,7 @@ import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
 import { Message } from "@/components/design/Message";
+import type { Medicine } from "@/lib/records";
 import { comparePrescriptions } from "@/lib/scan/compare";
 import { TEXT } from "@/lib/text";
 import { useSheet } from "../../_nav/navigation";
@@ -84,6 +85,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const heard = player.status === "playing" ? player.key : null;
   const [convData, setConvData] = useState<ConversationResponse | null>(null);
   const [speakingComparison, setSpeakingComparison] = useState(false);
+  const [sheetMedicines, setSheetMedicines] = useState<readonly Medicine[] | null>(null);
   // An answer being heard, or failing, is not the prescription's audio. Nor is
   // what the open sheet plays: it says how that is getting on itself.
   const own: typeof player =
@@ -219,7 +221,10 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               medicines={shown.medicines}
               lang={lang}
               playingKey={heard}
-              onOpen={(medicine) => sheet.show({ medicine })}
+              onOpen={(medicine) => {
+                setSheetMedicines(null);
+                sheet.show({ medicine });
+              }}
             />
           </>
         )}
@@ -234,7 +239,10 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               medicines={older.medicines}
               lang={older.language.slice(0, 2)}
               playingKey={null}
-              onOpen={() => {}}
+              onOpen={(medicine) => {
+                setSheetMedicines(older.medicines);
+                sheet.show({ medicine });
+              }}
             />
             {older.turns.map((t) => (
               <div key={t.id} className="flex flex-col gap-2">
@@ -244,7 +252,15 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             ))}
           </section>
         ))}
-        <MedicineSheet medicines={shown.medicines} clip={shown.demo ? undefined : clips.medicine} open={sheet.open} onClose={sheet.close} />
+        <MedicineSheet
+          medicines={sheetMedicines ?? shown.medicines}
+          clip={sheetMedicines || shown.demo ? undefined : clips.medicine}
+          open={sheet.open}
+          onClose={() => {
+            setSheetMedicines(null);
+            sheet.close();
+          }}
+        />
       </main>
       <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <div className="mx-auto flex max-w-chat flex-col gap-2">
