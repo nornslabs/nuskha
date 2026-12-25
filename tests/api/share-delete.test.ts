@@ -181,6 +181,67 @@ describe("Phase 7 family audio, expiring share link, and confirmed delete", () =
     expect(buildFamilyIntro("அம்மா", 1, "ta-IN")).toBe("அம்மா மருந்துச் சீட்டில் ஒரு மருந்து உள்ளது.");
   });
 
+  test("combines real WAV clips into one WAV when ffmpeg is unavailable", async () => {
+    const makeWav = (pcm: number[]) => {
+      const header = Buffer.alloc(44);
+      header.write("RIFF", 0, "ascii");
+      header.writeUInt32LE(36 + pcm.length, 4);
+      header.write("WAVE", 8, "ascii");
+      header.write("fmt ", 12, "ascii");
+      header.writeUInt32LE(16, 16);
+      header.writeUInt16LE(1, 20); // PCM
+      header.writeUInt16LE(1, 22); // mono
+      header.writeUInt32LE(16000, 24);
+      header.writeUInt32LE(32000, 28);
+      header.writeUInt16LE(2, 32);
+      header.writeUInt16LE(16, 34);
+      header.write("data", 36, "ascii");
+      header.writeUInt32LE(pcm.length, 40);
+      return Buffer.concat([header, Buffer.from(pcm)]);
+    };
+
+    const med = {
+      ...aMedicine("Pantoprazole"),
+      clipPath: "prescriptions/rx-wav/clip-0.wav",
+      spokenSentence: "Pantoprazole 40 mg before food.",
+    };
+    await fakeServices.storage.save(med.clipPath, new Uint8Array(makeWav([1, 2, 3, 4])), "audio/wav");
+
+    const rx = aPrescription({
+      id: "rx-wav",
+      secretHash: hashSecret(SECRET),
+      language: "en-IN",
+      status: "ready",
+      person: "Mom",
+      medicines: [med],
+    });
+    await fakeServices.database.savePrescription(rx);
+
+    // Override fake speak to return valid WAV buffers for intro and safety line
+    const originalSpeak = fakeServices.sarvam.speak;
+    fakeServices.sarvam.speak = async (req, opts) => {
+      await originalSpeak(req, opts);
+      return { request_id: "wav", audios: [makeWav([5, 6]).toString("base64")] };
+    };
+
+    try {
+      const res = await getShareRoute(
+        new Request(`http://localhost/api/scan/${rx.id}/share?person=Mom`, {
+          headers: { "x-real-ip": "203.0.113.19", "x-prescription-secret": SECRET },
+        }),
+        { params: Promise.resolve({ id: rx.id }) },
+      );
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.mode).toBe("combined");
+      expect(body.filename).toBe("nuskha-prescription.wav");
+      expect(body.contentType).toBe("audio/wav");
+      expect(body.bytes).toBe(44 + 8); // 44-byte WAV header + 2 (intro) + 4 (med) + 2 (safety)
+    } finally {
+      fakeServices.sarvam.speak = originalSpeak;
+    }
+  });
+
   test("falls back to separate clips when audio stitching is unavailable", async () => {
     const med = { ...aMedicine("Pantoprazole"), spokenSentence: "Pantoprazole 40 mg before food." };
     const rx = aPrescription({
