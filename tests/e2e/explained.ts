@@ -97,7 +97,10 @@ export async function openExplanation(
     }
     Object.defineProperty(window, "Audio", { configurable: true, value: MockAudio });
     const sounded = ((window as unknown as { sounded: Blob[] }).sounded = [] as Blob[]);
+    const realUrl = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (blob) => {
+      // Pictures are shown for real; only audio is faked.
+      if ((blob as Blob).type.startsWith("image/")) return realUrl(blob);
       sounded.push(blob as Blob);
       return "blob:mock-audio";
     };

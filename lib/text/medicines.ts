@@ -34,6 +34,7 @@ export const panel = {
   /** Medicines the paper gives no times for (R8.4). */
   other: "Other",
   nothing: "Nothing",
+  photoDeleted: "Photo deleted for your privacy",
   // Run on after a medicine's name: "Metformin, 2 tablets, after food".
   amount: (amount: string, unit: string, plural: boolean) => `, ${amount} ${unit}${plural ? "s" : ""}`,
   also: (text: string) => `, ${text.toLowerCase()}`,
