@@ -30,7 +30,14 @@ This sheet records physical-device checks for playback and the Phase 5 timing ta
 
 ## Timing evidence
 
-Record each run in milliseconds. Add rows or attach the full run log before calculating the threshold.
+Record each run in milliseconds in a CSV with this exact header, then run `pnpm phase5:timing results.csv`. The report checks that there are exactly 100 runs, every ready-to-text time is under 1 second, every text-to-first-clip time is under 4 seconds, and at least 95 photo-to-finished-result runs are under 22 seconds.
+
+```csv
+run,device,network,ready_to_text_ms,text_to_first_clip_ms,photo_to_finished_ms
+1,"iPhone model and OS",Wi-Fi,0,0,0
+```
+
+Keep the physical-device evidence above separate from timing data; Chromium emulation does not count as iPhone or Android silent-mode evidence.
 
 | Run | Device | Network | Ready to text | Text to first clip | Photo to finished result | Pass under 22 seconds? | Notes |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- |

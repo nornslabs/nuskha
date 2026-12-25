@@ -14,6 +14,8 @@
     "test:db": "sh scripts/test-db.sh",
     "test:e2e": "playwright test",
     "trials": "tsx --env-file=.env.local --tsconfig scripts/trials/tsconfig.json scripts/trials/run.ts",
+    "phase5:copy-review": "tsx scripts/quality/phase5-copy-review.ts",
+    "phase5:timing": "tsx scripts/quality/phase5-timing.ts",
     "trials:join": "node scripts/trials/vercel-audio/deploy.mjs"
   },
   "dependencies": {
