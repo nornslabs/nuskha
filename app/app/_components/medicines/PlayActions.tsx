@@ -12,11 +12,12 @@ type PlayActionsProps = {
   player: ReturnType<typeof useClipPlayer>;
   scan?: Scan | null;
   onPlayAll: () => void;
+  onPlaySlowly?: () => void;
   onSend: () => void;
 };
 
 /** Play all and Send to family, and how the audio is getting on (R3.6). */
-export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProps) {
+export function PlayActions({ player, scan, onPlayAll, onPlaySlowly, onSend }: PlayActionsProps) {
   const words = TEXT.explanation;
   const busy = player.status === "loading" || player.status === "playing";
   const area = useRef<HTMLDivElement>(null);
@@ -77,6 +78,11 @@ export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProp
           <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
           {busy ? words.stop : words.playAll}
         </Button>
+        {onPlaySlowly && !busy && (
+          <Button variant="white" className="whitespace-nowrap" onClick={onPlaySlowly}>
+            {words.readSlowly}
+          </Button>
+        )}
         <Button variant="white" className="flex-1 whitespace-nowrap" onClick={onSend}>
           <Icon d={SEND} />
           {TEXT.medicines.sendToFamily}

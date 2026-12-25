@@ -1,0 +1,128 @@
+import extractionSchema from "@/config/extract-schema.json";
+import { secretMatches } from "@/lib/access";
+import { speechText } from "@/lib/explain/speech";
+import { jobResults, jobStatus, speak, startRead } from "@/lib/sarvam/calls";
+import { medicinesFromExtraction } from "@/lib/scan/medicine";
+import { getServices } from "@/lib/services";
+import type { SpeakRequest } from "@/lib/services/types";
+import { VOICE_BY_LANGUAGE } from "@/lib/voices";
+
+const TERMINAL_STATES = new Set(["completed", "partially_completed", "failed"]);
+const POLL_DELAY_MS = 500;
+const MAX_POLLS = 24;
+
+export type StripCheckStatus = "matched" | "not_on_prescription" | "unclear";
+
+export type StripCheckResult = {
+  status: StripCheckStatus;
+  detectedName: string | null;
+  matchedMedicine: string | null;
+  message: string;
+  audioBase64: string | null;
+};
+
+const normalizeName = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\b(tab|tablet|cap|capsule|syrup|mg|ml|mcg)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function findMatchingMedicine(detectedName: string, prescriptionNames: string[]): string | null {
+  const normDetected = normalizeName(detectedName);
+  if (!normDetected) return null;
+  const detectedTokens = normDetected.split(" ").filter((t) => t.length >= 3);
+
+  for (const candidate of prescriptionNames) {
+    const normCandidate = normalizeName(candidate);
+    if (!normCandidate) continue;
+    if (normCandidate === normDetected) return candidate;
+    if (normCandidate.includes(normDetected) || normDetected.includes(normCandidate)) return candidate;
+    const candidateTokens = normCandidate.split(" ").filter((t) => t.length >= 3);
+    if (candidateTokens.some((token) => detectedTokens.includes(token))) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Read a medicine strip photo in memory using sarvam-vision-v1, match against
+ * the authorized prescription, and speak the result via bulbul:v4-flash.
+ * Strip photos are never persisted (P1).
+ */
+export async function checkMedicineStrip(input: {
+  id: string;
+  secret: string | null;
+  photo: { data: Buffer; filename: string; contentType: string };
+}): Promise<StripCheckResult | null> {
+  const services = getServices();
+  const prescription = await services.database.findPrescription(input.id);
+  if (!prescription || !input.secret || !secretMatches(input.secret, prescription.secretHash)) {
+    return null;
+  }
+
+  const job = await startRead({
+    file: [{ data: input.photo.data, filename: input.photo.filename, contentType: input.photo.contentType }],
+    schema: JSON.stringify(extractionSchema),
+    language: prescription.language,
+    mode: "basic",
+    auto_orient: true,
+  });
+
+  let status = await jobStatus(job.job_id);
+  let polls = 0;
+  while (!TERMINAL_STATES.has(status.status) && polls < MAX_POLLS) {
+    polls += 1;
+    await new Promise((resolve) => setTimeout(resolve, POLL_DELAY_MS));
+    status = await jobStatus(job.job_id);
+  }
+
+  let detectedName: string | null = null;
+  if (status.status === "completed" || status.status === "partially_completed") {
+    const extraction = await jobResults(job.job_id);
+    const extracted = medicinesFromExtraction(extraction);
+    detectedName = extracted.map((m) => m.name.value?.trim()).find((name): name is string => Boolean(name)) ?? null;
+  }
+
+  const prescriptionNames = prescription.medicines
+    .map((m) => m.name.value?.trim())
+    .filter((name): name is string => Boolean(name));
+
+  let resultStatus: StripCheckStatus = "unclear";
+  let matchedMedicine: string | null = null;
+  let message = "I could not read the medicine name clearly on this strip. Please confirm with your pharmacist.";
+
+  if (detectedName) {
+    matchedMedicine = findMatchingMedicine(detectedName, prescriptionNames);
+    if (matchedMedicine) {
+      resultStatus = "matched";
+      message = `This matches ${matchedMedicine} on your prescription. Confirm the dose and strength with your pharmacist before taking it.`;
+    } else {
+      resultStatus = "not_on_prescription";
+      message = `${detectedName} does not match any medicine on this prescription. Please confirm with your pharmacist before taking it.`;
+    }
+  }
+
+  let audioBase64: string | null = null;
+  try {
+    const voice = VOICE_BY_LANGUAGE[prescription.language];
+    const spoken = await speak({
+      text: speechText(message),
+      language_code: prescription.language,
+      speaker: voice as SpeakRequest["speaker"],
+      output_audio_codec: "wav",
+      pace: 1,
+    });
+    audioBase64 = spoken.audios[0] ?? null;
+  } catch {
+    audioBase64 = null;
+  }
+
+  return {
+    status: resultStatus,
+    detectedName,
+    matchedMedicine,
+    message,
+    audioBase64,
+  };
+}

@@ -12,6 +12,7 @@ import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
 import { DeleteConfirm } from "../_components/DeleteConfirm";
 import { groupSaved } from "../_components/saved/group";
+import { CompareSaved } from "../_components/saved/CompareSaved";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
 import { useSavedList } from "../_components/saved/use-saved-list";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
@@ -110,6 +111,7 @@ export default function Saved() {
             onDelete={({ id }) => sheet.show({ deleting: id })}
           />
         ))}
+        <CompareSaved list={list} />
         {/* The list lives only here (R7.5). */}
         <p className="text-label text-ink-secondary">{words.deviceOnly}</p>
       </main>

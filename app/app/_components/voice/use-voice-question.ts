@@ -19,8 +19,8 @@ export function useVoiceQuestion(shown: Shown, askedFrom: ScreenId | undefined) 
   const [problem, setProblem] = useState<string | null>(null);
   const here = useRef(true);
 
-  function ask(text: string) {
-    void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text) });
+  function ask(text: string, detectedLanguage = language) {
+    void sendQuestion({ key, seed, text, language: detectedLanguage, answer: () => answerFor(shown, text, detectedLanguage) });
     if (askedFrom === "answers") goBack();
     else replaceScreen("answers");
   }
@@ -34,7 +34,7 @@ export function useVoiceQuestion(shown: Shown, askedFrom: ScreenId | undefined) 
     // Cancelled while it was being put into words.
     if (!here.current) return;
     setSending(false);
-    if ("transcript" in heard) ask(heard.transcript);
+    if ("transcript" in heard) ask(heard.transcript, heard.detectedLanguage ?? language);
     else setProblem(heard.problem);
   }
 

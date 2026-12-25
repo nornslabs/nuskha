@@ -20,6 +20,7 @@ export const medicine = {
 // Hearing a prescription.
 export const explanation = {
   playAll: "Play all",
+  readSlowly: "Read slowly",
   stop: "Stop",
   loadingAudio: "Loading audio…",
   audioFailed: "Audio did not load. Try again.",

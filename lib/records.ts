@@ -32,6 +32,15 @@ export const medicineSchema = z.object({
   days: field(z.number()),
   otherInstructions: field(z.string()),
   originalLine: field(z.string()),
+  bbox: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      width: z.number().min(0).max(1),
+      height: z.number().min(0).max(1),
+    })
+    .nullable()
+    .optional(),
   spokenSentence: z.string().nullable(),
   clipPath: z.string().nullable(),
 });
