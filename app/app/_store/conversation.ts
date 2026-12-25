@@ -12,6 +12,7 @@ export type Reply = {
   text: string;
   language: Language;
   sources: readonly Source[];
+  grounded?: boolean;
   /** Null when speech is unavailable. */
   load: Clip["load"] | null;
 };

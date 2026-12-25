@@ -8,7 +8,7 @@ const STATES = new Set(["ok", "check", "missing"]);
 // The same rule the database enforces on every value read from the paper.
 function assertFieldStates(medicine: Medicine) {
   for (const field of Object.values(medicine)) {
-    if (typeof field !== "object" || field === null) continue;
+    if (typeof field !== "object" || field === null || !("state" in field)) continue;
     if (!STATES.has(field.state)) throw new Error("fake database: invalid field state");
   }
 }
