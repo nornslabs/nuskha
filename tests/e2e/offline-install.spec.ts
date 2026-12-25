@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { savedSample } from "../../app/app/_sample/prescriptions";
-import { fakeScan, sendPhoto } from "./helpers";
+import { explanation, openExplanation } from "./explained";
+import { checking, fakeScan, sendPhoto } from "./helpers";
 
 const ON_PHONE = savedSample(new Date()).map(({ id, createdAt, person, language, medicines, safetyLine }) => ({
   id, createdAt, person, language, medicines, safetyLine,
@@ -68,6 +69,39 @@ test("Try again picks up a reading the lost connection stopped", async ({ page }
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(title(page)).toHaveText("Reading your prescription");
+});
+
+test("retrying a slow reading with no connection shows the Offline screen", async ({ page }) => {
+  await fakeScan(page);
+  await page.route("**/api/scan/uploaded-in-browser-test", (route) =>
+    route.fulfill({ json: { ...checking, status: "reading", timedOut: true } }),
+  );
+  await openHome(page);
+  await sendPhoto(page);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await loseConnection(page);
+  await page.goBack();
+
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(title(page)).toHaveText("You are offline");
+});
+
+test("another language with no connection shows the Offline screen", async ({ page }) => {
+  await openExplanation(page);
+  await page.route("**/api/scan/**", (route) => route.abort("internetdisconnected"));
+  await loseConnection(page);
+  await page.goBack();
+
+  await page.getByRole("button", { name: "Language: English" }).click();
+  await page.getByRole("dialog").getByText("हिन्दी", { exact: true }).click();
+
+  await expect(title(page)).toHaveText("You are offline");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Nothing made in English is shown in its place (R3.17).
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByText(explanation.summary)).toHaveCount(0);
 });
 
 test("Install opens from Settings, and Not now goes back", async ({ page }) => {

@@ -14,6 +14,7 @@ import { useDeleteEverything } from "../_components/use-delete-everything";
 import { navigate } from "../_nav/navigation";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode } from "../_store/answer-mode";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { useInstall } from "../_store/install";
 import { SPEEDS, saveSpeed, useSpeed } from "../_store/speed";
 import { saveTextSize, useSavedTextSize } from "../_store/text-size";
 
@@ -44,6 +45,7 @@ function Row({ icon, label, onClick, danger }: RowProps) {
 
 export default function Settings() {
   const deleteEverything = useDeleteEverything();
+  const { installed } = useInstall();
   const answerMode = useAnswerMode();
   const speed = useSpeed();
   const textSize = useSavedTextSize();
@@ -53,16 +55,19 @@ export default function Settings() {
     <>
       <Haze size="strip" />
       <BackHeader title={words.title} />
-      <main className="flex flex-1 flex-col gap-4 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-        <h1 className="sr-only">{words.title}</h1>
-        <SegmentedSwitch label={words.answers} options={ANSWER_OPTIONS} value={answerMode} onChange={saveAnswerMode} onHaze />
-        <SegmentedSwitch label={words.speed} options={SPEED_OPTIONS} value={speed} onChange={saveSpeed} />
-        <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
-        <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
-        <div>
-          <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />
-          <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
-          <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
+      <main className="flex flex-1 flex-col gap-4 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] tablet:mx-auto tablet:w-full tablet:max-w-150">
+        {/* A phone has the title in the header. */}
+        <h1 className="sr-only tablet:not-sr-only tablet:text-screen">{words.title}</h1>
+        <div data-card className="contents tablet:flex tablet:flex-col tablet:gap-4 tablet:rounded-3xl tablet:border tablet:border-hairline tablet:bg-card tablet:p-5">
+          <SegmentedSwitch label={words.answers} options={ANSWER_OPTIONS} value={answerMode} onChange={saveAnswerMode} onHaze />
+          <SegmentedSwitch label={words.speed} options={SPEED_OPTIONS} value={speed} onChange={saveSpeed} />
+          <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
+          <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
+          <div className="tablet:divide-y tablet:divide-hairline tablet:border-t tablet:border-hairline">
+            {!installed && <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />}
+            <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
+            <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
+          </div>
         </div>
       </main>
       {deleteEverything.confirm}

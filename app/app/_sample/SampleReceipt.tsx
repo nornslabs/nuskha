@@ -13,7 +13,7 @@ const RECEIPT = {
 /** The receipt drawn on Not a prescription when there is no photo of the patient's own. */
 export function SampleReceipt() {
   return (
-    <div className="text-label w-full max-w-60 rotate-2 rounded-2xl bg-card p-4">
+    <div className="text-label w-full max-w-60 tablet:max-w-75 rotate-2 rounded-2xl bg-card p-4">
       <p className="text-medicine text-center">{RECEIPT.shop}</p>
       <p className="text-center">{RECEIPT.kind}</p>
       <ul className="my-2 border-y border-dashed border-ink-secondary py-2">

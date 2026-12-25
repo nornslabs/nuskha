@@ -19,12 +19,13 @@
   overscroll-behavior: contain;
 }
 
-/* Larger screens: centred. */
-@media (min-width: 40rem) {
+/* From 720, as `tablet:` in app/globals.css (see the list there): centred (R8.6). */
+@media (min-width: 45rem) {
   .sheet {
     margin: auto;
-    max-width: 28rem;
+    max-width: 28.75rem;
     border-radius: 1.75rem;
+    box-shadow: 0 1.125rem 3rem rgb(20 21 28 / 0.18);
   }
 }
 
@@ -32,7 +33,7 @@
  * The slide, on phones that allow motion (R2.2). Position only (R2.1).
  * Longhands: the CSS minifier turns a nameless shorthand into `none`.
  */
-@media (max-width: 39.99rem) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 44.99rem) and (prefers-reduced-motion: no-preference) {
   .sheet[open] {
     animation-name: slide;
     animation-duration: 0.55s;

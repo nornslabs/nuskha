@@ -10,7 +10,7 @@ import { health } from "./health";
 import { header, home } from "./home";
 import { install } from "./install";
 import { language } from "./language";
-import { explanation, medicine, medicines } from "./medicines";
+import { explanation, medicine, medicines, panel } from "./medicines";
 import { notPrescription, notPrescriptionStatus } from "./not-prescription";
 import { offlineStatus } from "./offline";
 import { privacy } from "./privacy";
@@ -39,6 +39,7 @@ export const TEXT = {
   medicine,
   medicines,
   notPrescription,
+  panel,
   privacy,
   reading,
   saved,

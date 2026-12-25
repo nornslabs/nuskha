@@ -8,6 +8,8 @@ import {
   type DeviceSavedPrescription,
 } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
+import { keepAudio } from "../../_audio/saved-audio";
+import { stoppedOffline } from "../../_nav/navigation";
 import { savedLanguage } from "../../_store/language";
 import { PACES, savedSpeed } from "../../_store/speed";
 import { forgetPrescription } from "../forget-prescription";
@@ -56,7 +58,11 @@ export function useExplain({ show, generationRef, onSaved }: Needs) {
       if (!result || !wanted()) return;
       onSaved(keepOnDevice(current, result));
       show({ recording: true });
-      await api.recordSummary(current, PACES[savedSpeed()], wanted);
+      // The speed chosen now is the one the saved copy plays at without a connection.
+      const pace = PACES[savedSpeed()];
+      const summary = await api.recordSummary(current, pace, wanted);
+      // Not waited for, and not stopped by leaving: it is for the saved copy.
+      void keepAudio(current, result, pace, summary);
       if (wanted()) show({ explanation: result, recording: false });
     } catch (cause) {
       if (wanted()) fallBack(kept, cause, TEXT.app.retryExplanation);
@@ -88,6 +94,9 @@ export function useExplainAgain({ chosenLanguage, scan, view, show, generationRe
     // Still being read: it will be explained in the new language when it gets there.
     if (!scan || status !== "ready" || explanation?.language === chosenLanguage) return;
     generationRef.current += 1;
+    // Says so when there is no connection (R8.17). It is still asked for, so
+    // that nothing in the old language stays on screen (R3.17).
+    stoppedOffline();
     startTransition(() => {
       show({ explanation: null, recording: false });
       void explain(scan);

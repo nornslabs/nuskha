@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.stubEnv("NUSKHA_FAKES", "1");
   vi.stubEnv("DEMO_MODE", "0");
   vi.stubEnv("CALLING_ENABLED", "1");
+  vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "family-app-id");
   vi.stubEnv("CRON_SECRET", "cron-secret");
   vi.useFakeTimers();
   // 10:30 IST (05:00 UTC), inside 8 AM - 9 PM window
@@ -382,5 +383,140 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     const familyCalls = fakes.sarvamCalls().filter((c) => c.request.callKind === "family");
     expect(familyCalls).toHaveLength(1);
     expect(familyCalls[0].request.userPhoneNumber).toBe("+919123456789");
+  });
+
+  test("places separate family call with distinct script and number, and escalates on 'no'", async () => {
+    vi.stubEnv("SARVAM_VOICE_AGENT_APP_ID", "patient-app-id");
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "family-app-id");
+    vi.stubEnv("DEMO_PHONE", "+919876543210");
+    vi.stubEnv("FAMILY_PHONE", "+919123456789");
+    const rx = await seedReadyPrescription();
+
+    // Separate patient call button -> patient script + patient number
+    const patientRes = await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.72"),
+        body: JSON.stringify({ kind: "patient" }),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(patientRes.status).toBe(200);
+    const { attemptId: patientAttemptId } = await patientRes.json();
+
+    // Separate family call button -> family script + family number
+    const familyRes = await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.73"),
+        body: JSON.stringify({ kind: "family" }),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(familyRes.status).toBe(200);
+
+    const calls = fakes.sarvamCalls().filter((c) => c.request.kind === "voice_agent_outbound");
+    expect(calls[0].request).toMatchObject({
+      callKind: "patient",
+      appId: "patient-app-id",
+      userPhoneNumber: "+919876543210",
+    });
+    expect(calls[1].request).toMatchObject({
+      callKind: "family",
+      appId: "family-app-id",
+      userPhoneNumber: "+919123456789",
+    });
+
+    // Patient call ends with "no" on a fresh scan -> server places second call to family with required variables
+    const rx2 = await seedReadyPrescription();
+    const patient2Res = await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx2.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.75"),
+        body: JSON.stringify({ kind: "patient" }),
+      }),
+      { params: Promise.resolve({ id: rx2.id }) },
+    );
+    const { attemptId: patient2AttemptId } = await patient2Res.json();
+    const attempt = (await fakeServices.database.findCallAttempt(patient2AttemptId))!;
+    const noRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: patient2AttemptId,
+          status: "connected",
+          output_agent_variables: { took_medicine: "no", missed_medicines: "Telmisartan" },
+        }),
+      }),
+    );
+    expect(noRes.status).toBe(200);
+    expect((await noRes.json()).outcome).toBe("family_called");
+
+    const allFamilyCalls = fakes.sarvamCalls().filter((c) => c.request.callKind === "family");
+    expect(allFamilyCalls).toHaveLength(2);
+    expect(allFamilyCalls[1].request).toMatchObject({
+      appId: "family-app-id",
+      userPhoneNumber: "+919123456789",
+    });
+    expect(allFamilyCalls[1].request.agentVariables).toMatchObject({
+      escalation_reason: "no_not_yet",
+      missed_medicines: "Telmisartan",
+      family_relation: "Mom",
+    });
+    expect(allFamilyCalls[1].request.agentVariables).toHaveProperty("audio_link");
+
+    // Redelivered webhook with same attempt_id -> idempotent duplicate, no second family call
+    const dupNoRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: patient2AttemptId,
+          status: "connected",
+          output_agent_variables: { took_medicine: "no", missed_medicines: "Telmisartan" },
+        }),
+      }),
+    );
+    expect(dupNoRes.status).toBe(200);
+    expect(await dupNoRes.json()).toEqual({ outcome: "duplicate" });
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(2);
+
+    // Cooldown: another patient call same day with mentions_side_effect=true -> skipped because family attempt exists today
+    const call3 = await (await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx2.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.74"),
+      }),
+      { params: Promise.resolve({ id: rx2.id }) },
+    )).json();
+    const attempt3 = (await fakeServices.database.findCallAttempt(call3.attemptId))!;
+    const cooldownRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt3.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: call3.attemptId,
+          status: "connected",
+          output_agent_variables: { took_medicine: "yes", mentions_side_effect: true },
+        }),
+      }),
+    );
+    expect(cooldownRes.status).toBe(200);
+    expect(await cooldownRes.json()).toEqual({ outcome: "daily_limit_skipped" });
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(2);
+  });
+
+  test("returns { disabled: true } for family call when SARVAM_FAMILY_VOICE_AGENT_APP_ID is unset", async () => {
+    vi.stubEnv("SARVAM_VOICE_AGENT_APP_ID", "patient-app-id");
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "");
+    const res = await placeOutboundCall({
+      to: "+919123456789",
+      kind: "family",
+      scanId: "scan-1",
+      variables: { escalation_reason: "no_not_yet" },
+    });
+    expect(res).toEqual({ disabled: true });
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(0);
   });
 });

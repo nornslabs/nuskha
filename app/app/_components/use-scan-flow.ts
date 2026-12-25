@@ -4,7 +4,10 @@ import { startTransition, useEffect, useRef, useState, type Dispatch, type RefOb
 import type { Language } from "@/lib/records";
 import { getSavedPrescription, listSavedPrescriptions, type DeviceSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
+import { stoppedOffline } from "../_nav/navigation";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { dropPhotoCopy } from "../_photo/keep-photo";
+import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
 import { flushPendingDeletes } from "./scan-flow/pending-deletes";
 import { useExplain, useExplainAgain, type Explain } from "./scan-flow/use-explain";
@@ -61,15 +64,17 @@ type Recovery = {
   show: Show;
   explain: Explain;
   restartPolling: () => void;
+  keepPhotoAgain: (id: string) => void;
 };
 
 /** The ways on from a reading that stopped. */
-function recovery({ scan, offlineOpened, show, explain, restartPolling }: Recovery) {
+function recovery({ scan, offlineOpened, show, explain, restartPolling, keepPhotoAgain }: Recovery) {
   async function retry() {
-    if (!scan) return;
+    if (!scan || stoppedOffline()) return;
     show({ error: null });
     try {
       await api.continueScan(scan, { retry: true });
+      keepPhotoAgain(scan.id);
       show({ timedOut: false });
       restartPolling();
     } catch {
@@ -78,10 +83,11 @@ function recovery({ scan, offlineOpened, show, explain, restartPolling }: Recove
   }
 
   async function readAnyway() {
-    if (!scan) return;
+    if (!scan || stoppedOffline()) return;
     show({ error: null });
     try {
       await api.continueScan(scan, { confirmed: true });
+      keepPhotoAgain(scan.id);
       show({ status: "reading" });
       restartPolling();
     } catch {
@@ -91,6 +97,7 @@ function recovery({ scan, offlineOpened, show, explain, restartPolling }: Recove
 
   /** Picks up again after the server could not be reached or the explanation failed. */
   function resume() {
+    if (stoppedOffline()) return;
     show({ error: null });
     // A saved one is not polled, so only its explanation is asked for again.
     if (offlineOpened && scan) void explain(scan);
@@ -104,6 +111,8 @@ function recovery({ scan, offlineOpened, show, explain, restartPolling }: Recove
 function useStartOver(generationRef: RefObject<number>, show: Show, clear: () => void) {
   return function startOver() {
     generationRef.current += 1;
+    const left = api.savedScan();
+    if (left) void dropPhotoCopy(left.id);
     api.forgetScan();
     clear();
     show(BLANK_VIEW);
@@ -125,7 +134,8 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
   useScanPoll({ scan, offlineOpened: view.offlineOpened, restart, show, explain, fallBack, onSaved: setSavedItems });
-  const { uploading, photo, choose, upload, dropPhoto } = useUpload({ language, show, setScan, generationRef, onStart });
+  const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({ language, show, setScan, generationRef, onStart });
+  useDropRefusedCopy(scan?.id ?? null, view.status);
   const startOver = useStartOver(generationRef, show, () => {
     setScan(null);
     dropPhoto();
@@ -136,6 +146,6 @@ export function useScanFlow({ onStart }: ScanFlowEvents) {
   return {
     ...view, scan, language, uploading, photo, savedItems,
     setLanguage: saveLanguage, choose, upload, startOver, ...saved,
-    ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling }),
+    ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling, keepPhotoAgain }),
   };
 }

@@ -116,6 +116,7 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
+  hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of
    * `windowSeconds`, counted across every server instance. A refusal takes none.

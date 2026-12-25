@@ -277,4 +277,19 @@ export const fakeDatabase: DatabaseService = {
     const turns = state.scanTurns.get(scanId) ?? [];
     return structuredClone([...turns].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   },
+
+  async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
+    await respond("database");
+    for (const attempt of state.callAttempts.values()) {
+      if (
+        attempt.prescriptionId === prescriptionId &&
+        attempt.kind === "family" &&
+        attempt.createdAt >= startIso &&
+        attempt.createdAt < endIso
+      ) {
+        return true;
+      }
+    }
+    return false;
+  },
 };

@@ -10,6 +10,7 @@ import { goToStart, navigate, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
+import { useLanguageChange } from "../use-language-change";
 import { Composer } from "./Composer";
 import { fromReal, fromSample, type Shown } from "./shown";
 import { useConversation, type Conversation } from "./use-conversation";
@@ -23,10 +24,45 @@ type FrameProps = {
   onAsk?: () => void;
 };
 
-function Frame({ shown, Body, onAsk }: FrameProps) {
+/** Under a long list it stays at the bottom of the screen. Its band is full width. */
+function Foot({ shown, chat }: { shown: Shown; chat: Conversation }) {
+  return (
+    <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+      {/* The chat column, less the footer's padding. */}
+      <div className="mx-auto max-w-[calc(var(--container-chat)-1.5rem)]">
+        {/* From 1100 wide the panel says it instead. */}
+        <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary large:hidden">
+          {shown.safetyLine || TEXT.safetyLine}
+        </p>
+        <Composer chat={chat} />
+      </div>
+    </footer>
+  );
+}
+
+function Header({ shown, onNewPrescription }: { shown: Shown; onNewPrescription: () => void }) {
   const { entry, flow } = useApp();
   const sheet = useSheet("language");
-  const sample = entry.data.prescription;
+  const change = useLanguageChange();
+
+  return (
+    <AppHeader
+      title={shown.person ?? TEXT.appName}
+      language={{
+        value: entry.data.prescription?.language ?? flow.language,
+        onChange: change,
+        open: sheet.open,
+        onOpen: () => sheet.show(),
+        onClose: sheet.close,
+      }}
+      onNewPrescription={onNewPrescription}
+      onMenu={() => navigate("saved")}
+    />
+  );
+}
+
+function Frame({ shown, Body, onAsk }: FrameProps) {
+  const { flow } = useApp();
   const chat = useConversation(shown);
   const asking: Conversation = {
     ...chat,
@@ -44,30 +80,12 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
   return (
     <>
       <Haze size="strip" />
-      <AppHeader
-        title={shown.person ?? TEXT.appName}
-        language={{
-          value: sample?.language ?? flow.language,
-          onChange: (next) => {
-            // A real one gives way to Reading while explained again, so its sheet goes first.
-            if (!sample) sheet.close();
-            flow.setLanguage(next);
-          },
-          open: sheet.open,
-          onOpen: () => sheet.show(),
-          onClose: sheet.close,
-        }}
-        onNewPrescription={startOver}
-        onMenu={() => navigate("saved")}
-      />
-      <Body shown={shown} chat={chat} startOver={startOver} />
-      {/* Under a long list it stays at the bottom of the screen. */}
-      <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-        <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
-          {shown.safetyLine || TEXT.safetyLine}
-        </p>
-        <Composer chat={asking} />
-      </footer>
+      <Header shown={shown} onNewPrescription={startOver} />
+      {/* The chat column (R8.5). A phone has no box of its own for it. */}
+      <div className="contents tablet:mx-auto tablet:flex tablet:w-full tablet:max-w-chat tablet:flex-1 tablet:flex-col">
+        <Body shown={shown} chat={chat} startOver={startOver} />
+      </div>
+      <Foot shown={shown} chat={asking} />
     </>
   );
 }

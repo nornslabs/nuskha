@@ -81,6 +81,7 @@ export function useConversation(shown: Shown) {
   }
 
   return {
+    key,
     turns: stored.turns,
     pending,
     send,

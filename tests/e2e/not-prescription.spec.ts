@@ -136,3 +136,20 @@ test("everything fits a 360-wide phone at Large text", async ({ page }) => {
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(360);
 });
+
+test("reading anyway with no connection shows the Offline screen", async ({ page }) => {
+  const confirmations = await refused(page);
+  await expect(readAnyway(page)).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(title(page)).toHaveText("You are offline");
+  await page.goBack();
+
+  await readAnyway(page).click();
+  await page.getByRole("dialog", { name: "Confirm reading" }).getByRole("button", { name: "Confirm and read" }).click();
+
+  await expect(title(page)).toHaveText("You are offline");
+  expect(confirmations).toEqual([]);
+  await page.goBack();
+  await expect(readAnyway(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

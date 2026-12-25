@@ -50,11 +50,15 @@ export function PlayActions({ player, scan, medicines = [], person, onPlayAll, o
 
   async function triggerCall() {
     if (!scan) return;
-    setCallNote("Calling your phone…");
+    setCallNote(TEXT.medicines.call.calling);
     try {
       const res = await fetch(`/api/scan/${scan.id}/call`, {
         method: "POST",
-        headers: { "x-prescription-secret": scan.secret },
+        headers: {
+          "content-type": "application/json",
+          "x-prescription-secret": scan.secret,
+        },
+        body: JSON.stringify({ kind: "patient" }),
       });
       const data = (await res.json().catch(() => null)) as { disabled?: boolean; error?: string } | null;
       if (data?.disabled) {
@@ -63,12 +67,12 @@ export function PlayActions({ player, scan, medicines = [], person, onPlayAll, o
         return;
       }
       if (!res.ok) {
-        setCallNote("Could not place call just now.");
+        setCallNote(TEXT.medicines.call.failed);
         return;
       }
-      setCallNote("Call placed. Answer your phone.");
+      setCallNote(TEXT.medicines.call.placed);
     } catch {
-      setCallNote("Could not place call just now.");
+      setCallNote(TEXT.medicines.call.failed);
     }
   }
 
@@ -98,7 +102,7 @@ export function PlayActions({ player, scan, medicines = [], person, onPlayAll, o
         <div className="flex flex-col gap-3">
           {callingEnabled && (
             <Button variant="white" className="w-full" onClick={() => void triggerCall()}>
-              {TEXT.medicines.callMe}
+              {TEXT.medicines.call.button}
             </Button>
           )}
           {callNote && <p role="status" className="text-label">{callNote}</p>}

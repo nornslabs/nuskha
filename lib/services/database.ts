@@ -374,4 +374,17 @@ export const supabaseDatabase: DatabaseService = {
     check("list scan turns", result);
     return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
   },
+
+  async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
+    const result = await createAdminClient()
+      .from("call_attempts")
+      .select("attempt_id")
+      .eq("prescription_id", prescriptionId)
+      .eq("kind", "family")
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .limit(1);
+    check("check family call attempt cooldown", result);
+    return (result.data?.length ?? 0) > 0;
+  },
 };
