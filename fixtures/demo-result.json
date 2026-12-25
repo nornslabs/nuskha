@@ -42,7 +42,10 @@
         ],
         "state": "ok"
       },
-      "whenNeeded": false,
+      "whenNeeded": {
+        "value": false,
+        "state": "ok"
+      },
       "foodTiming": {
         "value": "After food",
         "state": "ok"
@@ -55,7 +58,10 @@
         "value": null,
         "state": "missing"
       },
-      "originalLine": "Cap. Amoxicillin 500 mg 1-0-1 PC x 5 days",
+      "originalLine": {
+        "value": "Cap. Amoxicillin 500 mg 1-0-1 PC x 5 days",
+        "state": "ok"
+      },
       "spokenSentence": "Amoxicillin 500 mg capsule: morning and night, after food, for 5 days.",
       "clipPath": null
     },
@@ -96,7 +102,10 @@
         ],
         "state": "ok"
       },
-      "whenNeeded": false,
+      "whenNeeded": {
+        "value": false,
+        "state": "ok"
+      },
       "foodTiming": {
         "value": "Before food",
         "state": "ok"
@@ -109,7 +118,10 @@
         "value": null,
         "state": "missing"
       },
-      "originalLine": "Tab. Pantoprazole 40 mg 1-0-0 BF x 5 days",
+      "originalLine": {
+        "value": "Tab. Pantoprazole 40 mg 1-0-0 BF x 5 days",
+        "state": "ok"
+      },
       "spokenSentence": "Pantoprazole 40 mg tablet: in the morning, before food, for 5 days.",
       "clipPath": null
     }

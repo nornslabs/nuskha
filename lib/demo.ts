@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import sample from "@/fixtures/demo-result.json";
-import type { SavedPrescription } from "@/lib/records";
+import { savedPrescriptionSchema } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 
 /** What the app sends to try the built-in sample: nothing of the visitor's own. */
@@ -18,12 +18,14 @@ export async function asksForSample(request: Request): Promise<boolean> {
 }
 
 // The sample has no device secret or photo, so it has no fields for them.
-export type SamplePrescription = Omit<SavedPrescription, "secretHash" | "photoPath">;
+const samplePrescriptionSchema = savedPrescriptionSchema.omit({
+  secretHash: true,
+  photoPath: true,
+});
 
 /** R1.13: the ready-made result, with no call to Sarvam. */
 export function sampleResponse(): Response {
-  // Imported JSON widens states and boxes to plain strings and arrays.
-  const prescription = sample as unknown as SamplePrescription;
+  const prescription = samplePrescriptionSchema.parse(sample);
   return Response.json({ demo: true, label: TEXT.demoLabel, prescription });
 }
 

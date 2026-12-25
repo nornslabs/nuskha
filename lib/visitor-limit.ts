@@ -1,15 +1,19 @@
 import "server-only";
-import { hashSecret } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
+import { takeInstanceRateLimit } from "@/lib/instance-limit";
 import { getServices } from "@/lib/services";
+import type { RateLimit } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
+import { hmacVisitorNetwork } from "@/lib/visitor-key";
 
 /** R1.12: what one visitor may do in any window. */
 const LIMITS = {
   scan: { limit: 10, windowSeconds: 60 },
   ask: { limit: 10, windowSeconds: 60 },
+  // Room for one prescription's photo and clips, replayed a few times.
+  files: { limit: 60, windowSeconds: 60 },
   // A check reads from Blob, whose free plan allows 10,000 reads a month.
-  health: { limit: 10, windowSeconds: 3_600 },
+  health: { limit: 30, windowSeconds: 3_600 },
 } as const;
 
 type Action = keyof typeof LIMITS;
@@ -20,12 +24,13 @@ function visitorAddress(headers: Pick<Headers, "get">): string {
   return headers.get("x-real-ip") || forwarded || "unknown";
 }
 
-/** Counted in the database, so the limit holds across server instances. */
-function takeVisitorSlot(headers: Pick<Headers, "get">, action: Action) {
-  // Hashed, so that no address is saved (P4).
-  const key = `visitor:${action}:${hashSecret(visitorAddress(headers))}`;
-  return getServices().database.takeRateLimit({ key, ...LIMITS[action] });
+function visitorLimit(headers: Pick<Headers, "get">, action: Action): RateLimit {
+  const key = `visitor:${action}:${hmacVisitorNetwork(visitorAddress(headers))}`;
+  return { key, ...LIMITS[action] };
 }
+
+/** Counted in the database, so the limit holds across server instances. */
+const takeSharedSlot = (limit: RateLimit) => getServices().database.takeRateLimit(limit);
 
 function tooManyRequests(retryAfterMs: number): Response {
   return Response.json(
@@ -43,7 +48,7 @@ const logUnavailable = (error: unknown) =>
  */
 export async function refuseVisitor(request: Request, action: Action): Promise<Response | null> {
   try {
-    const slot = await takeVisitorSlot(request.headers, action);
+    const slot = await takeSharedSlot(visitorLimit(request.headers, action));
     return slot.allowed ? null : tooManyRequests(slot.retryAfterMs);
   } catch (error) {
     logUnavailable(error);
@@ -52,15 +57,15 @@ export async function refuseVisitor(request: Request, action: Action): Promise<R
 }
 
 /**
- * As `refuseVisitor`, for the health check, which is let through when the limit
- * cannot be checked: it is how an operator learns that the database is down.
+ * As `refuseVisitor`, for the health check, which must still run when the shared
+ * limit cannot be checked: it is how an operator learns that the database is
+ * down. Each instance then keeps its own count.
  */
 export async function refuseHealthCheck(headers: Pick<Headers, "get">): Promise<Response | null> {
-  try {
-    const slot = await takeVisitorSlot(headers, "health");
-    return slot.allowed ? null : tooManyRequests(slot.retryAfterMs);
-  } catch (error) {
+  const limit = visitorLimit(headers, "health");
+  const slot = await takeSharedSlot(limit).catch((error: unknown) => {
     logUnavailable(error);
-    return null;
-  }
+    return takeInstanceRateLimit(limit);
+  });
+  return slot.allowed ? null : tooManyRequests(slot.retryAfterMs);
 }

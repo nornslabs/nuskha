@@ -64,3 +64,13 @@ test.each(["database", "storage"] as const)(
     expect(vi.mocked(console.error).mock.calls.flat().join(" ")).not.toContain("sk_live_123");
   },
 );
+
+test("limits how often one visitor may fetch files, before reading anything", async () => {
+  for (let i = 0; i < 60; i += 1) expect((await get(id, "photo.jpg")).status).toBe(200);
+  fakes.fail("storage");
+
+  const response = await get(id, "photo.jpg");
+
+  expect(response.status).toBe(429);
+  expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+});

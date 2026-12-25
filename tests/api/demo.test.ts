@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { POST } from "@/app/api/scan/route";
+import sample from "@/fixtures/demo-result.json";
 import { fakes } from "@/lib/fakes";
 
 const SAFETY_LINE =
@@ -25,6 +26,15 @@ test("returns a ready-made result for the built-in sample, marked Demo", async (
   expect(prescription).toMatchObject({ status: "ready", safetyLine: SAFETY_LINE });
   expect(prescription.medicines.length).toBeGreaterThan(0);
   expect(fakes.sarvamCalls()).toEqual([]);
+});
+
+test("gives every value read from the paper a state, the when-needed flag and line included", async () => {
+  const { prescription } = await (await askForSample()).json();
+
+  for (const medicine of prescription.medicines) {
+    expect(medicine.whenNeeded).toEqual({ value: false, state: "ok" });
+    expect(medicine.originalLine).toEqual({ value: expect.any(String), state: "ok" });
+  }
 });
 
 const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "mine.jpg", { type: "image/jpeg" });
@@ -65,4 +75,21 @@ test("limits the sample like any other scan", async () => {
   for (let i = 0; i < 10; i += 1) await askForSample();
 
   expect((await askForSample()).status).toBe(429);
+});
+
+test("does not serve a ready-made result that is not the expected shape", async () => {
+  vi.resetModules();
+  vi.doMock("@/fixtures/demo-result.json", () => ({
+    default: { ...sample, medicines: [{ name: "Amoxicillin" }] },
+  }));
+  const route = await import("@/app/api/scan/route");
+
+  const request = new Request("http://localhost/api/scan", {
+    method: "POST",
+    body: JSON.stringify({ sample: true }),
+    headers: { "content-type": "application/json" },
+  });
+
+  await expect(route.POST(request)).rejects.toThrow();
+  vi.doUnmock("@/fixtures/demo-result.json");
 });

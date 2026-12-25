@@ -11,11 +11,11 @@ export function aMedicine(name: string): Medicine {
     frequency: { value: "1-0-1", state: "ok" },
     timesPerDay: { value: 2, state: "ok" },
     boxes: { value: [0.5, 0, 0.5], state: "ok" },
-    whenNeeded: false,
+    whenNeeded: { value: false, state: "ok" },
     foodTiming: { value: "after", state: "ok" },
     days: { value: 30, state: "ok" },
     otherInstructions: { value: null, state: "missing" },
-    originalLine: `${name} 1-0-1 PC x 30 days`,
+    originalLine: { value: `${name} 1-0-1 PC x 30 days`, state: "ok" },
     spokenSentence: null,
     clipPath: null,
   };

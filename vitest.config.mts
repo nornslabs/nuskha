@@ -19,5 +19,7 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    // Everything the server and screens run, whether or not a test loads it.
+    coverage: { include: ["app/**/*.{ts,tsx}", "components/**/*.tsx", "lib/**/*.ts"] },
   },
 });

@@ -17,7 +17,7 @@ export class SarvamError extends Error {
 
   constructor(operation: string, error: unknown) {
     const { statusCode, body, requestId } = error instanceof SarvamAIError ? error : ({} as Partial<SarvamAIError>);
-    const code = errorCode(error, statusCode, body);
+    const code = sarvamErrorCode(error, statusCode, body);
     super(`sarvam ${operation} failed (${code})`);
     this.name = "SarvamError";
     this.status = statusCode;
@@ -45,7 +45,7 @@ async function takeSlot(operation: string, limit: RateLimit) {
 }
 
 // Speech and chat report `{ error: { code } }`, Document AI reports `{ code }`.
-function errorCode(error: unknown, status: number | undefined, body: unknown): string {
+function sarvamErrorCode(error: unknown, status: number | undefined, body: unknown): string {
   const { code, error: nested } = (body ?? {}) as { code?: unknown; error?: { code?: unknown } };
   const reported = nested?.code ?? code;
   if (typeof reported === "string" && /^[\w.-]{1,64}$/.test(reported)) return reported;

@@ -1,9 +1,10 @@
 import "server-only";
+import { z } from "zod";
 import { createAdminClient } from "@/lib/db";
-import type { Medicine, Message, SavedPrescription, ShareLink } from "@/lib/records";
+import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
+import { PING_TIMEOUT_MS } from "./timeouts";
 import type { DatabaseService } from "./types";
 
-const PING_TIMEOUT_MS = 5_000;
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,13 +17,11 @@ const renameKeys = (record: object, rename: (key: string) => string): Row =>
   Object.fromEntries(Object.entries(record).map(([key, value]) => [rename(key), value]));
 const toRow = (record: object) =>
   renameKeys(record, (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
-const fromRow = <T>(row: Row) =>
-  renameKeys(row, (key) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())) as T;
+const camelKeys = (row: Row) =>
+  renameKeys(row, (key) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()));
 
 const omit = (row: Row, ...keys: string[]): Row =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-
-const isoTime = (value: unknown) => new Date(value as string).toISOString();
 
 /** P4: the database's message can quote the data, so only its code travels on. */
 function check(operation: string, { error, status }: { error: { code?: string } | null; status: number }) {
@@ -30,17 +29,29 @@ function check(operation: string, { error, status }: { error: { code?: string } 
   throw Object.assign(new Error(`database ${operation} failed`), { code: error.code || status });
 }
 
-function toSavedPrescription(row: Row): SavedPrescription {
-  return {
-    ...fromRow<SavedPrescription>(omit(row, "medicines", "messages")),
-    createdAt: isoTime(row.created_at),
-    medicines: (row.medicines as Row[]).map((medicine) =>
-      fromRow<Medicine>(omit(medicine, "prescription_id", "position")),
-    ),
-    messages: (row.messages as Row[]).map((message) =>
-      fromRow<Message>(omit(message, "id", "prescription_id")),
-    ),
-  };
+/** What the database sends back is checked, never assumed. P4: nothing of it is quoted. */
+function parse<T extends z.ZodType>(operation: string, schema: T, data: unknown): z.infer<T> {
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  throw Object.assign(new Error(`database ${operation} failed`), { code: "unexpected_shape" });
+}
+
+// Milliseconds until a rate limit slot frees up; 0 means one was taken.
+const waitSchema = z.number().int().nonnegative();
+const rowSchema = z.record(z.string(), z.unknown());
+const prescriptionRowSchema = z.looseObject({
+  medicines: z.array(rowSchema),
+  messages: z.array(rowSchema),
+});
+
+// The schemas drop the columns that only join and order the rows.
+function toSavedPrescription(data: unknown): SavedPrescription {
+  const row = parse("find prescription", prescriptionRowSchema, data);
+  return parse("find prescription", savedPrescriptionSchema, {
+    ...camelKeys(row),
+    medicines: row.medicines.map(camelKeys),
+    messages: row.messages.map(camelKeys),
+  });
 }
 
 export const supabaseDatabase: DatabaseService = {
@@ -48,15 +59,14 @@ export const supabaseDatabase: DatabaseService = {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
   },
 
-    async takeRateLimit({ key, limit, windowSeconds }) {
-      const { data, error, status } = await createAdminClient()
-        .rpc("take_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })
-        .abortSignal(AbortSignal.timeout(DATABASE_TIMEOUT_MS));
-      check("rate limit", { error, status });
-      // Milliseconds until a slot frees up; 0 means one was taken.
-      const waitMs = Number(data);
-      return waitMs === 0 ? { allowed: true } : { allowed: false, retryAfterMs: waitMs };
-    },
+  async takeRateLimit({ key, limit, windowSeconds }) {
+    const { data, error, status } = await createAdminClient()
+      .rpc("take_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })
+      .abortSignal(AbortSignal.timeout(DATABASE_TIMEOUT_MS));
+    check("rate limit", { error, status });
+    const waitMs = parse("rate limit", waitSchema, data);
+    return waitMs === 0 ? { allowed: true } : { allowed: false, retryAfterMs: waitMs };
+  },
 
   async savePrescription(prescription) {
     const { medicines } = prescription;
@@ -108,6 +118,6 @@ export const supabaseDatabase: DatabaseService = {
       .maybeSingle();
     check("find share link", result);
     if (!result.data) return null;
-    return { ...fromRow<ShareLink>(result.data), expiresAt: isoTime(result.data.expires_at) };
+    return parse("find share link", shareLinkSchema, camelKeys(result.data));
   },
 };

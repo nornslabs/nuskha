@@ -30,11 +30,11 @@ create table public.medicines (
   frequency public.paper_field not null,
   times_per_day public.paper_field not null,
   boxes public.paper_field not null,
-  when_needed boolean not null,
+  when_needed public.paper_field not null,
   food_timing public.paper_field not null,
   days public.paper_field not null,
   other_instructions public.paper_field not null,
-  original_line text not null,
+  original_line public.paper_field not null,
   spoken_sentence text,
   clip_path text,
   primary key (prescription_id, position)

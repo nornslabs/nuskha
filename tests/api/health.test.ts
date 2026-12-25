@@ -4,7 +4,8 @@ import { fakes } from "@/lib/fakes";
 
 const SECRET_DETAIL = "403 from https://db.internal with key sk_live_123";
 
-const get = () => GET(new Request("http://localhost/api/health"));
+const get = (ip = "203.0.113.7") =>
+  GET(new Request("http://localhost/api/health", { headers: { "x-real-ip": ip } }));
 
 beforeEach(() => {
   vi.stubEnv("NUSKHA_FAKES", "1");
@@ -65,7 +66,7 @@ test("gives up on a service that never answers", async () => {
 
 // Each check spends Blob quota, so one visitor gets few of them.
 test("refuses a visitor who keeps asking, without checking the services", async () => {
-  for (let i = 0; i < 10; i += 1) expect((await get()).status).toBe(200);
+  for (let i = 0; i < 30; i += 1) expect((await get()).status).toBe(200);
   fakes.fail("storage");
 
   const response = await get();
@@ -76,4 +77,21 @@ test("refuses a visitor who keeps asking, without checking the services", async 
     error: "rate_limited",
     message: "You have made too many requests. Please wait a little and try again.",
   });
+});
+
+// Without the database there is no shared count, so each instance keeps its own.
+test("still limits a visitor when the limit cannot be checked", async () => {
+  vi.useFakeTimers();
+  fakes.fail("database");
+  // 503 is the health report itself: the check ran and found the database down.
+  for (let i = 0; i < 30; i += 1) expect((await get("198.51.100.20")).status).toBe(503);
+
+  const response = await get("198.51.100.20");
+
+  expect(response.status).toBe(429);
+  expect(response.headers.get("Retry-After")).toBe("3600");
+  expect((await get("198.51.100.21")).status).toBe(503);
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  expect((await get("198.51.100.20")).status).toBe(503);
+  vi.useRealTimers();
 });

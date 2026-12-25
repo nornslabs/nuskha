@@ -1,10 +1,10 @@
 import "server-only";
 import { BlobNotFoundError, get, head, put } from "@vercel/blob";
+import { PING_TIMEOUT_MS } from "./timeouts";
 import type { StorageService } from "./types";
 
 // Never written: asking for it costs one cheap read and proves the token works.
 const PING_PATH = "health/ping";
-const PING_TIMEOUT_MS = 5_000;
 // Covers the whole download, not only the first byte.
 const TRANSFER_TIMEOUT_MS = 30_000;
 

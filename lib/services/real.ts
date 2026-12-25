@@ -2,9 +2,8 @@ import "server-only";
 import { createSarvamClient } from "@/lib/sarvam/client";
 import { supabaseDatabase } from "./database";
 import { blobStorage } from "./storage";
+import { PING_TIMEOUT_MS } from "./timeouts";
 import type { CallOptions, ChatResponse, Services } from "./types";
-
-const PING_TIMEOUT_MS = 5_000;
 
 const sarvam = () => createSarvamClient();
 // The client already has retries off; the timeout is the caller's to choose.

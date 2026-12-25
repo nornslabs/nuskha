@@ -222,14 +222,14 @@ All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `
 | `BLOB_READ_WRITE_TOKEN` | private file storage |
 | `NEXT_PUBLIC_APP_URL` | share links (nothing reads it yet) |
 | `DEMO_MODE` | `1` lets `POST /api/scan` with JSON `{"sample": true}` return the built-in sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
-| `NUSKHA_FAKES` | `1` runs on the fakes. Refused on the Vercel production deployment |
+| `NUSKHA_FAKES` | `1` runs on the fakes. Refused on every Vercel deployment, production and preview |
 
 ### What you can open
 
 - `/app` (`/` redirects there): the empty app shell.
 - `/health` and `GET /api/health`: whether Sarvam, the database and file storage are reachable. The database check needs the migrations.
 
-Each visitor is limited to 10 scans a minute, 10 questions a minute and 10 health checks an hour (`lib/visitor-limit.ts`), counted in the database. If the limit cannot be checked, scans and questions are refused; the health check still runs.
+Each visitor is limited to 10 scans a minute, 10 questions a minute, 60 file downloads a minute and 30 health checks an hour (`lib/visitor-limit.ts`), counted in the database. A visitor is an IPv4 address or an IPv6 /64, stored only as an HMAC keyed by the service-role key. If the limit cannot be checked, scans, questions and file downloads are refused; the health check still runs, limited by each server instance on its own.
 
 ### Commands
 
@@ -239,6 +239,7 @@ pnpm start        # serve the build
 pnpm lint
 pnpm typecheck
 pnpm test         # Vitest, on fakes
+pnpm test:coverage   # the same, with a coverage report
 pnpm test:db      # the migrations on a throwaway Postgres (needs Docker)
 pnpm exec playwright install chromium   # once, before the browser tests
 pnpm test:e2e     # Playwright, on fakes; builds and starts the app on port 3100

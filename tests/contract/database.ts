@@ -80,13 +80,13 @@ export function databaseContract(database: () => DatabaseService) {
     test("changing a record after saving or reading it changes nothing stored", async () => {
       const prescription = aPrescription({ medicines: [aMedicine("Stored")] });
       await database().savePrescription(prescription);
-      prescription.medicines[0].originalLine = "changed";
+      prescription.medicines[0].originalLine.value = "changed";
       const read = await database().findPrescription(prescription.id);
-      read!.medicines[0].originalLine = "changed";
+      read!.medicines[0].originalLine.value = "changed";
 
       const again = await database().findPrescription(prescription.id);
 
-      expect(again!.medicines[0].originalLine).toBe("Stored 1-0-1 PC x 30 days");
+      expect(again!.medicines[0].originalLine.value).toBe("Stored 1-0-1 PC x 30 days");
     });
   });
 
