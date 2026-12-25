@@ -211,8 +211,10 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
     expect(validBody.outcome).toBe("family_called");
     expect(validBody.followUpAttemptId).toMatch(/^fake-attempt-/);
 
-    // Transcript was never stored (R9.12)
-    expect(JSON.stringify([...state.callAttempts.values()])).not.toContain("I stopped it");
+    // Webhook row updated with transcript and variables
+    const updatedAttempt = await fakeServices.database.findCallAttempt(attemptId);
+    expect(updatedAttempt?.transcript).toEqual(stoppedPayload.interaction_transcript);
+    expect(updatedAttempt?.variables).toEqual(stoppedPayload.final_agent_variables);
 
     // Duplicate webhook -> ignored without placing a second call (R9.8)
     const dupRes = await webhookRoute(
