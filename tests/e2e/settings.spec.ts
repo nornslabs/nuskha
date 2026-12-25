@@ -31,7 +31,7 @@ async function readyPrescription(page: Page) {
   await page.route("**/api/scan/rx", (route) => route.fulfill({ json: { status: "ready", summary: null, timedOut: false } }));
   await page.route("**/api/scan/rx/explain", (route) =>
     route.fulfill({
-      json: { id: "rx", status: "ready", summary: "Your prescription.", safetyLine: "Safety.", medicines: [metformin] },
+      json: { id: "rx", status: "ready", language: "en-IN", summary: "Your prescription.", safetyLine: "Safety.", medicines: [metformin] },
     }),
   );
   await page.route("**/api/scan/rx/speech", (route) => {

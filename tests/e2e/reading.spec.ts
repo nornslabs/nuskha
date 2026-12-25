@@ -10,7 +10,7 @@ const LABELS = ["It is a prescription", "Reading the medicines", "Writing in sim
 const steps = (page: Page, states: readonly string[]) =>
   expect(page.getByRole("main").getByRole("listitem")).toHaveText(LABELS.map((label, i) => `${label}, ${states[i]}`));
 
-const explanation = { summary: "A summary.", safetyLine: "", medicines: [pantoprazole], notSurePrescription: false, partial: false };
+const explanation = { language: "en-IN", summary: "A summary.", safetyLine: "", medicines: [pantoprazole], notSurePrescription: false, partial: false };
 
 /** A request that stays unanswered until the test answers it. */
 function held() {

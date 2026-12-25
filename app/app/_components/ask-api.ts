@@ -1,0 +1,45 @@
+// Asking about a prescription: a typed question, or a recording to put into words.
+import type { Language } from "@/lib/records";
+import { TEXT } from "@/lib/text";
+import type { Scan } from "./scan-api";
+
+export type Source = { medicine: string; originalLine: string };
+
+export type Answer = {
+  kind: "answer" | "refusal" | "clarify" | "urgent";
+  text: string;
+  sources: Source[];
+  language: Language;
+  /** A WAV in base64. Null when speech is unavailable. */
+  audio: string | null;
+};
+
+export async function askQuestion(scan: Scan, question: string): Promise<Answer> {
+  const response = await fetch("/api/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+    body: JSON.stringify({ id: scan.id, question }),
+  });
+  const result = await response.json() as Answer & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? "ask_unavailable");
+  return result;
+}
+
+/** The words heard, or what to tell the patient instead. */
+export async function transcribeRecording(scan: Scan, audio: Blob): Promise<{ transcript: string } | { problem: string }> {
+  const form = new FormData();
+  form.set("id", scan.id);
+  form.set("audio", audio, "question-audio");
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "x-prescription-secret": scan.secret },
+      body: form,
+    });
+    const result = await response.json() as { transcript?: string; message?: string };
+    if (response.ok && result.transcript) return { transcript: result.transcript };
+    return { problem: result.message ?? TEXT.voice.unavailable };
+  } catch {
+    return { problem: TEXT.voice.unavailable };
+  }
+}

@@ -30,6 +30,15 @@ test("shows one card per medicine with its explanation, Play all, Send to family
   await expect(page.getByRole("contentinfo")).toContainText(SAFETY_LINE);
 });
 
+test("the message box is the design's height, with 44 px buttons", async ({ page }) => {
+  await openState(page, "Medicines");
+
+  const box = await page.locator("form").boundingBox();
+  const mic = await page.getByRole("button", { name: "Speak" }).boundingBox();
+  expect(box!.height).toBe(54);
+  expect(mic!.height).toBe(44);
+});
+
 test("says Please confirm on an unclear field (R3.3)", async ({ page }) => {
   await openState(page, "Medicines: please confirm");
 

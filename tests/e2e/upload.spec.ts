@@ -71,7 +71,7 @@ test("an explanation that arrives after starting over is not shown for the next 
     if (asked > 1) return route.fulfill({ status: 202, json: {} });
     await held;
     await route.fulfill({
-      json: { summary: "Old summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
+      json: { language: "en-IN", summary: "Old summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
     });
   });
   await page.goto("/app");
@@ -104,7 +104,7 @@ test("speech that arrives after starting over is not played", async ({ page }) =
   await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "ready" } }));
   await page.route(`**/api/scan/${scan.id}/explain`, (route) =>
     route.fulfill({
-      json: { summary: "A summary.", safetyLine: "", medicines: [aMedicine], notSurePrescription: false, partial: false },
+      json: { language: "en-IN", summary: "A summary.", safetyLine: "", medicines: [aMedicine], notSurePrescription: false, partial: false },
     }),
   );
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
