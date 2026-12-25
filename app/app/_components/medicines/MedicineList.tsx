@@ -1,7 +1,7 @@
 import { MedicineCard } from "@/components/design/MedicineCard";
 import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
-import { clipKey } from "../../_audio/prescription-clips";
+import { clipKey } from "../../_audio/saved-audio";
 
 type MedicineListProps = {
   medicines: readonly Medicine[];

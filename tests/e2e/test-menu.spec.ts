@@ -29,6 +29,7 @@ const ENTRIES = [
   { entry: "Answers", shows: "Can I take two tablets?" },
   { entry: "Answers: Hindi", shows: "आपके पर्चे में यह जानकारी नहीं है। कृपया अपने फार्मासिस्ट से पूछें।" },
   { entry: "Home: question before a prescription", shows: "Please add your prescription first." },
+  { entry: "Answers: S7 refusal (off-paper question)", shows: "Can I take this with alcohol?" },
   { entry: "Ask by voice", shows: "Listening" },
   { entry: "Microphone off", shows: "Your microphone is off" },
   { entry: "Send to family", shows: "Only the audio is sent. Your photo is never sent." },

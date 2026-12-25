@@ -75,7 +75,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const { play } = player;
   const lang = shown.language.slice(0, 2);
   const sheet = useSheet("medicine");
-  const clips = usePrescriptionClips(shown.scan, shown.medicines.length);
+  const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
   // An answer being heard, or failing, is not the prescription's audio. Nor is
   // what the open sheet plays: it says how that is getting on itself.

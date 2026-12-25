@@ -7,6 +7,7 @@ import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { Source } from "../_components/ask-api";
 import type { Clip } from "../_audio/use-clip-player";
+import { keepDraft } from "./draft";
 
 export type Reply = {
   text: string;
@@ -84,6 +85,8 @@ export async function sendQuestion({ key, seed, text, language, answer }: Questi
     });
   } catch (error) {
     if (!conversations.has(key)) return;
+    // The connection went while it was on its way: back in the box, to send again (R8.17).
+    if (!navigator.onLine) keepDraft(key, question);
     const missing = error instanceof Error && error.message === "not_found";
     update(key, () => ({ pending: false, error: missing ? TEXT.chat.addFirst : TEXT.chat.failed }));
   }

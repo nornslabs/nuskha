@@ -1,6 +1,7 @@
 "use client";
 
 import type { Language } from "@/lib/records";
+import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
 import { Button } from "./design/Button";
 import { ChoiceChips } from "./design/ChoiceChips";
@@ -17,15 +18,17 @@ export type LanguageControlProps = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
+  /** For where the button shows. The sheet is not affected. */
+  triggerClassName?: string;
 };
 
 /** The chosen language, and a sheet to choose another. */
-export function LanguageControl({ value, onChange, open, onOpen, onClose }: LanguageControlProps) {
+export function LanguageControl({ value, onChange, open, onOpen, onClose, triggerClassName }: LanguageControlProps) {
   const name = TEXT.app.languages[value];
 
   return (
     <>
-      <Button variant="text" className="gap-1! px-2!" aria-label={TEXT.header.language(name)} onClick={onOpen}>
+      <Button variant="text" className={classNames("gap-1! px-2!", triggerClassName)} aria-label={TEXT.header.language(name)} onClick={onOpen}>
         {name}
         <Icon d={CHEVRON} />
       </Button>

@@ -20,7 +20,7 @@ export type ScreenId =
   | "test-menu";
 
 /** The sheets that slide over a screen. */
-export type SheetId = "language" | "medicine" | "share" | "delete" | "read-anyway";
+export type SheetId = "language" | "medicine" | "share" | "delete" | "read-anyway" | "camera";
 
 /**
  * What a screen is shown with, kept in the history entry, so it must be plain

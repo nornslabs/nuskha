@@ -6,6 +6,13 @@ export const checkPhoto = {
   again: "Take again",
   photo: "Your prescription photo",
   pdf: "PDF file",
+  // R8.8
+  webcam: {
+    title: "Take a photo of the page",
+    view: "What the camera sees",
+    shoot: "Take the photo",
+    failed: "The camera did not start. Close this and try again, or upload a photo.",
+  },
   // R3.8
   cameraOff: {
     headline: "The camera is off",
