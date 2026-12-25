@@ -1,0 +1,47 @@
+/* A phone: full width, fixed to the bottom, tall content scrolls inside. */
+.sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 1.75rem 1.75rem 0 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--color-page);
+  color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop {
+  background: rgb(20 21 28 / 0.32);
+  /* Makes the backdrop a scroll container, so the page behind stays put. */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Larger screens: centred. */
+@media (min-width: 40rem) {
+  .sheet {
+    margin: auto;
+    max-width: 28rem;
+    border-radius: 1.75rem;
+  }
+}
+
+/*
+ * The slide, on phones that allow motion (R2.2). Position only (R2.1).
+ * Longhands: the CSS minifier turns a nameless shorthand into `none`.
+ */
+@media (max-width: 39.99rem) and (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation-name: slide;
+    animation-duration: 0.3s;
+    animation-timing-function: ease-out;
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: 0 100%;
+  }
+}

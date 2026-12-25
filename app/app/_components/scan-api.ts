@@ -1,0 +1,97 @@
+import type { Language, Medicine } from "@/lib/records";
+
+export type Scan = { id: string; secret: string };
+
+export type Explanation = {
+  summary: string;
+  safetyLine: string;
+  medicines: Medicine[];
+  notSurePrescription: boolean;
+  partial: boolean;
+};
+
+export type ScanResponse = {
+  status: "uploaded" | "checking" | "rejected" | "reading" | "ready" | "failed";
+  summary: string | null;
+  timedOut: boolean;
+  notSurePrescription: boolean;
+  partial: boolean;
+};
+
+const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
+const EXPLAIN_ATTEMPTS = 90;
+
+export function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+export function savedScan(): Scan | null {
+  try {
+    const value = window.localStorage.getItem(DEVICE_SCAN_KEY);
+    if (!value) return null;
+    const saved = JSON.parse(value) as Partial<Scan>;
+    if (typeof saved.id === "string" && typeof saved.secret === "string") {
+      return { id: saved.id, secret: saved.secret };
+    }
+  } catch {
+    // Unreadable, so it is removed below.
+  }
+  forgetScan();
+  return null;
+}
+
+export function saveScan(scan: Scan) {
+  window.localStorage.setItem(DEVICE_SCAN_KEY, JSON.stringify(scan));
+}
+
+export function forgetScan() {
+  window.localStorage.removeItem(DEVICE_SCAN_KEY);
+}
+
+export async function uploadScan(file: File, language: Language): Promise<Scan> {
+  const form = new FormData();
+  form.set("file", file);
+  form.set("language", language);
+  const response = await fetch("/api/scan", { method: "POST", body: form });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? "upload_failed");
+  return { id: result.id as string, secret: result.secret as string };
+}
+
+export async function fetchScan(scan: Scan): Promise<ScanResponse> {
+  const response = await fetch(`/api/scan/${scan.id}`, {
+    headers: { "x-prescription-secret": scan.secret },
+    cache: "no-store",
+  });
+  if (response.status === 404) throw new Error("scan_not_found");
+  if (!response.ok) throw new Error("scan_unavailable");
+  return await response.json() as ScanResponse;
+}
+
+/** Asks the server to retry, or to read a refused photo anyway. */
+export async function continueScan(scan: Scan, body: { retry: true } | { confirmed: true }): Promise<void> {
+  const response = await fetch(`/api/scan/${scan.id}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("scan_not_continued");
+}
+
+/** Waits for the explanation. Null when the caller no longer wants it. */
+export async function fetchExplanation(scan: Scan, wanted: () => boolean): Promise<Explanation | null> {
+  for (let attempt = 0; attempt < EXPLAIN_ATTEMPTS && wanted(); attempt += 1) {
+    const response = await fetch(`/api/scan/${scan.id}/explain`, {
+      method: "POST",
+      headers: { "x-prescription-secret": scan.secret },
+    });
+    if (response.status === 202) {
+      await wait(1_000);
+      continue;
+    }
+    if (!response.ok) break;
+    return await response.json() as Explanation;
+  }
+  if (!wanted()) return null;
+  throw new Error("explanation_unavailable");
+}

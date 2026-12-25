@@ -1,0 +1,52 @@
+/*
+ * Cards rise in turn, then their dots pop. Nothing starts invisible, so motion
+ * never delays information (R2.3). Both animate only from their first frame, so
+ * the unanimated style, which reduced motion shows, is the finished one (R2.2).
+ * Longhands: the CSS minifier turns a nameless shorthand into `none`.
+ */
+.card {
+  animation-name: rise;
+  animation-duration: 0.6s;
+  animation-timing-function: ease-out;
+  animation-delay: calc(var(--card-index) * 0.13s);
+  animation-fill-mode: backwards;
+}
+
+.pop {
+  animation-name: pop;
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1);
+  /* After its card has risen. */
+  animation-delay: calc(var(--card-index, 0) * 0.13s + 0.6s);
+  animation-fill-mode: backwards;
+}
+
+.pulse {
+  animation-name: pulse;
+  animation-duration: 1.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* R2.4: nothing is drawn while the page is hidden. */
+.pulse[data-paused] {
+  animation-play-state: paused;
+}
+
+@keyframes rise {
+  from {
+    translate: 0 16px;
+    opacity: 0.4;
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0.6;
+  }
+}
+@keyframes pulse {
+  50% {
+    scale: 1.18;
+    opacity: 0.75;
+  }
+}

@@ -1,0 +1,75 @@
+import type { Timing } from "@/lib/normalise";
+import type { Field, Medicine } from "@/lib/records";
+import { TEXT } from "@/lib/text";
+
+// What a medicine card says, worked out from a saved record (S1: never guess).
+
+const WORDS = TEXT.medicine;
+const FRACTIONS: Record<number, string> = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+
+export const DOSE_TIMES = ["morning", "noon", "night"] as const;
+export type DoseTime = (typeof DOSE_TIMES)[number];
+export type DoseUnit = keyof typeof TEXT.medicine.units;
+
+/** One line of the card. `warning` marks a value that is not certain. */
+export type CardLine = { text: string; warning: boolean };
+
+function line<T>(name: string, { value, state }: Field<T>, format: (value: T) => string): CardLine {
+  // Only an empty value marked missing was not on the paper. Any other state
+  // means something was written there, even if it could not be read.
+  if (value === null && state === "missing") return { text: WORDS.notWritten(name), warning: true };
+  if (value === null || state === "missing") return { text: WORDS.unclear(name), warning: true };
+  if (state === "check") return { text: WORDS.confirm(format(value)), warning: true };
+  return { text: format(value), warning: false };
+}
+
+const asWritten = (value: string) => value;
+// Records keep food timing as free text; only the two known timings are reworded.
+const FOOD_WORDS = new Map<string, string>(Object.entries(WORDS.food satisfies Record<Timing, string>));
+const foodWords = (value: string) => FOOD_WORDS.get(value) ?? value;
+
+/** The morning, noon and night amounts, or null when boxes must not be drawn. */
+export function shownBoxes({ boxes, whenNeeded }: Medicine) {
+  return whenNeeded.value || boxes.state === "missing" ? null : boxes.value;
+}
+
+/** Said instead of the boxes: the paper gives no times, or they are not understood. */
+function frequencyLine({ frequency, timesPerDay, whenNeeded }: Medicine): CardLine {
+  const name = WORDS.fields.frequency;
+  if (frequency.state === "missing") return line(name, frequency, asWritten);
+  if (whenNeeded.value) return line(name, whenNeeded, () => WORDS.whenNeeded);
+  if (timesPerDay.state === "ok" && timesPerDay.value !== null) return line(name, timesPerDay, WORDS.timesPerDay);
+  // Anything else is shown as written, to be confirmed.
+  return line(name, { value: frequency.value, state: "check" }, asWritten);
+}
+
+export function medicineLines(medicine: Medicine) {
+  const { fields } = WORDS;
+  const boxes = shownBoxes(medicine);
+  return {
+    name: line(fields.name, medicine.name, asWritten),
+    strength: line(fields.strength, medicine.strength, asWritten),
+    food: line(fields.food, medicine.foodTiming, foodWords),
+    days: line(fields.days, medicine.days, WORDS.days),
+    // With boxes, a line is only needed to ask for them to be confirmed.
+    frequency: !boxes
+      ? frequencyLine(medicine)
+      : medicine.boxes.state === "check"
+        ? line(fields.frequency, medicine.frequency, asWritten)
+        : null,
+  };
+}
+
+/** The word for one dose. Only a form clearly read from the paper is named. */
+export function doseUnit({ form }: Medicine): DoseUnit {
+  const written = form.state === "ok" ? form.value?.toLowerCase().replace(/\.$/, "") : undefined;
+  if (written === "tab" || written === "tablet" || written === "tablets") return "tablet";
+  if (written === "cap" || written === "capsule" || written === "capsules") return "capsule";
+  return "dose";
+}
+
+export function formatAmount(amount: number) {
+  const whole = Math.floor(amount);
+  const fraction = FRACTIONS[amount - whole];
+  return fraction ? `${whole || ""}${fraction}` : String(amount);
+}

@@ -1,9 +1,8 @@
-import { confidenceState, type ConfidenceState } from "@/lib/confidence";
-import type { Medicine } from "@/lib/records";
+import { confidenceState } from "@/lib/confidence";
+import type { Field, Medicine } from "@/lib/records";
 import { normalise } from "@/lib/normalise";
 
 type RecordValue = Record<string, unknown>;
-type Field<T> = { value: T | null; state: ConfidenceState };
 
 function record(value: unknown): RecordValue {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};

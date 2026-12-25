@@ -1,6 +1,8 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/design/Button";
+import { classNames } from "@/lib/design/class-names";
 import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 
@@ -17,6 +19,10 @@ type Props = {
 };
 
 const PACE_KEY = "nuskha.speech.pace";
+
+function cardLook(playing: boolean): string {
+  return classNames("rounded-2xl border p-4", playing ? "border-coral bg-tint" : "border-hairline bg-card");
+}
 
 function label(field: Medicine["name"]): string {
   if (field.state === "missing" || !field.value) return TEXT.explanation.notClear;
@@ -67,7 +73,10 @@ export default function ExplanationPlayer(props: Props) {
     }
     if (!response?.ok) throw new Error("speech_unavailable");
 
-    const objectUrl = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    // Stopped or left while the audio was on its way.
+    if (sequenceRef.current !== sequence) return;
+    const objectUrl = URL.createObjectURL(blob);
     const audio = new Audio(objectUrl);
     audio.setAttribute("playsinline", "");
     audio.playbackRate = 1;
@@ -135,27 +144,23 @@ export default function ExplanationPlayer(props: Props) {
   return (
     <section className="flex flex-col gap-4" aria-label={TEXT.explanation.prescriptionExplanation}>
       {props.notSurePrescription && (
-        <p role="status" className="rounded-xl border border-amber-500 p-3">
+        <p role="status" className="rounded-2xl border border-warning bg-card p-3 text-warning">
           {TEXT.scan.notSureBanner}
         </p>
       )}
       {props.partial && (
-        <p role="status" className="rounded-xl border border-amber-500 p-3">
+        <p role="status" className="rounded-2xl border border-warning bg-card p-3 text-warning">
           {TEXT.scan.partialRead}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void playAll()} className="rounded-full bg-rose-700 px-5 py-3 font-semibold text-white">
-          {TEXT.explanation.playAll}
-        </button>
+        <Button onClick={() => void playAll()}>{TEXT.explanation.playAll}</Button>
         {active && (
-          <button type="button" onClick={stopAudio} className="rounded-full border px-4 py-3 font-semibold">
-            {TEXT.explanation.stop}
-          </button>
+          <Button variant="white" onClick={stopAudio}>{TEXT.explanation.stop}</Button>
         )}
         <label className="flex items-center gap-2 text-sm">
           {TEXT.explanation.speakingSpeed}
-          <select aria-label={TEXT.explanation.speedLabel} value={pace} onChange={(event) => changePace(Number(event.target.value))} className="rounded-lg border bg-white px-2 py-2 text-base">
+          <select aria-label={TEXT.explanation.speedLabel} value={pace} onChange={(event) => changePace(Number(event.target.value))} className="rounded-lg border border-hairline bg-card px-2 py-2 text-base">
             <option value={0.75}>{TEXT.explanation.slow}</option>
             <option value={1}>{TEXT.explanation.normal}</option>
             <option value={1.25}>{TEXT.explanation.fast}</option>
@@ -163,7 +168,7 @@ export default function ExplanationPlayer(props: Props) {
         </label>
       </div>
 
-      <article className={`rounded-2xl border p-4 ${active === "summary" ? "border-rose-700 bg-rose-50" : ""}`}>
+      <article className={cardLook(active === "summary")}>
         <h2 className="font-semibold">{TEXT.explanation.summary}</h2>
         <p className="mt-2">{props.summary}</p>
         <ClipButton label={TEXT.explanation.playSummary} active={active === "summary"} failed={failed === "summary"} onClick={() => void playOne("summary", "summary")} />
@@ -172,7 +177,7 @@ export default function ExplanationPlayer(props: Props) {
       {props.medicines.map((medicine, index) => {
         const key = `medicine-${index}`;
         return (
-          <article key={`${medicine.name.value ?? "medicine"}-${index}`} className={`rounded-2xl border p-4 ${active === key ? "border-rose-700 bg-rose-50" : ""}`}>
+          <article key={`${medicine.name.value ?? "medicine"}-${index}`} className={cardLook(active === key)}>
             <h2 className="text-lg font-semibold">{label(medicine.name)}</h2>
             {medicine.strength.value && <p>{medicine.strength.value}{medicine.strength.state === "check" ? ` · ${TEXT.explanation.pleaseConfirm}` : ""}</p>}
             <p className="mt-3">{medicine.spokenSentence ?? TEXT.explanation.notReady}</p>
@@ -181,7 +186,7 @@ export default function ExplanationPlayer(props: Props) {
         );
       })}
 
-      <article className={`rounded-2xl border p-4 ${active === "safety" ? "border-rose-700 bg-rose-50" : ""}`}>
+      <article className={cardLook(active === "safety")}>
         <h2 className="font-semibold">{TEXT.explanation.safety}</h2>
         <p className="mt-2">{props.safetyLine}</p>
         <ClipButton label={TEXT.explanation.playSafety} active={active === "safety"} failed={failed === "safety"} onClick={() => void playOne("safety", "safety")} />
@@ -193,9 +198,9 @@ export default function ExplanationPlayer(props: Props) {
 function ClipButton(props: { label: string; active: boolean; failed: boolean; onClick: () => void }) {
   return (
     <div className="mt-3 flex items-center gap-3">
-      <button type="button" aria-pressed={props.active} onClick={props.onClick} className="rounded-full border px-4 py-2 font-medium">
+      <Button variant="white" aria-pressed={props.active} onClick={props.onClick}>
         {props.failed ? TEXT.explanation.retryAudio : props.active ? TEXT.explanation.playing : props.label}
-      </button>
+      </Button>
       {props.failed && <span role="status">{TEXT.explanation.audioFailed}</span>}
     </div>
   );
