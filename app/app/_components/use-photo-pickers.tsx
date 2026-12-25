@@ -1,33 +1,45 @@
 "use client";
 
 import { useRef, type ChangeEvent, type ReactNode } from "react";
-import { showPhoto } from "../_nav/navigation";
+import { closeSheetThen, showPhoto, useSheet } from "../_nav/navigation";
 import { useApp } from "./app-context";
 import { useCameraRefused } from "./use-camera-refused";
 import type { PhotoSource } from "./use-scan-flow";
+import { useCameraKind } from "./webcam/use-camera-kind";
+import { WebcamSheet } from "./webcam/WebcamSheet";
 
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 const FILE_TYPES = `${PHOTO_TYPES},application/pdf,.jpg,.jpeg,.png,.webp,.pdf`;
 
 export type PhotoPickers = {
-  /** Opens the camera, or says it is off (R3.8). */
+  /** False on a computer with no webcam, where only Upload is offered (R8.8). */
+  hasCamera: boolean;
+  /** Opens the camera, or says it is off (R3.8). With none, the file chooser. */
   takePhoto: () => void;
   /** Opens the camera even when it was reported off. */
   openCamera: () => void;
   upload: () => void;
   /** Takes a file from anywhere: refused with a message, or shown on Check the photo. */
   take: (file: File, source: PhotoSource) => void;
-  /** The hidden file inputs, to be rendered by the screen. */
+  /** The hidden file inputs and the webcam view, to be rendered by the screen. */
   inputs: ReactNode;
 };
 
-/** The camera, the file chooser and dropped files. An accepted file goes to Check the photo. */
+/** The camera or webcam, the file chooser and dropped files. An accepted file goes to Check the photo. */
 export function usePhotoPickers(): PhotoPickers {
   const { flow } = useApp();
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const refused = useCameraRefused();
-  const openCamera = () => camera.current?.click();
+  const kind = useCameraKind();
+  const webcam = useSheet("camera");
+  const upload = () => files.current?.click();
+
+  function openCamera() {
+    if (kind === "webcam") webcam.show();
+    else if (kind === "none") upload();
+    else camera.current?.click();
+  }
 
   function take(file: File, source: PhotoSource) {
     if (flow.choose(file, source)) showPhoto();
@@ -43,14 +55,21 @@ export function usePhotoPickers(): PhotoPickers {
   }
 
   return {
-    takePhoto: () => (refused ? showPhoto("camera-refused") : openCamera()),
+    hasCamera: kind !== "none",
+    takePhoto: () => (refused && kind !== "none" ? showPhoto("camera-refused") : openCamera()),
     openCamera,
-    upload: () => files.current?.click(),
+    upload,
     take,
     inputs: (
       <>
         <input ref={camera} type="file" accept={PHOTO_TYPES} capture="environment" onChange={picked("camera")} hidden />
         <input ref={files} type="file" accept={FILE_TYPES} onChange={picked("files")} hidden />
+        <WebcamSheet
+          open={webcam.open}
+          onClose={webcam.close}
+          onPhoto={(file) => closeSheetThen(() => take(file, "camera"))}
+          onRefused={() => closeSheetThen(() => showPhoto("camera-refused"))}
+        />
       </>
     ),
   };

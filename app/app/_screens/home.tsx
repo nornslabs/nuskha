@@ -16,8 +16,9 @@ export default function Home() {
   const sheet = useSheet("language");
   const pickers = usePhotoPickers();
   // R8.7. An open sheet is in the way, so nothing is taken from behind it.
+  const webcam = useSheet("camera");
   const large = useMinWidth("large");
-  useFileDrop(large && !sheet.open, (file) => pickers.take(file, "files"));
+  useFileDrop(large && !sheet.open && !webcam.open, (file) => pickers.take(file, "files"));
 
   function startOver() {
     flow.startOver();

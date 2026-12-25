@@ -74,11 +74,13 @@ export default function NotPrescription() {
         sentence={note ? `${note} ${words.sentence}` : words.sentence}
         notice={!sample && flow.error && <ErrorAlert message={flow.error} />}
         primary={{
-          children: (
+          children: pickers.hasCamera ? (
             <>
               <Icon d={CAMERA} />
               {words.primary}
             </>
+          ) : (
+            TEXT.checkPhoto.cameraOff.primary
           ),
           onClick: pickers.takePhoto,
         }}
