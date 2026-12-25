@@ -1,3 +1,4 @@
+import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
 import { Icon } from "./design/Icon";
 import { IconButton } from "./design/IconButton";
@@ -13,20 +14,25 @@ type AppHeaderProps = {
   onNewPrescription: () => void;
   /** Opens the saved prescriptions. */
   onMenu?: () => void;
+  /** The side menu already says the title, so wider screens leave it out. */
+  titleInMenu?: boolean;
 };
 
-/** Menu, the screen's title, the language and a new prescription. Sits on the haze, so ink only. */
-export function AppHeader({ title, language, onNewPrescription, onMenu }: AppHeaderProps) {
+/**
+ * Menu, the screen's title, the language and a new prescription. Sits on the
+ * haze, so ink only. From 720 wide the side menu has both buttons.
+ */
+export function AppHeader({ title, language, onNewPrescription, onMenu, titleInMenu }: AppHeaderProps) {
   const words = TEXT.header;
 
   return (
-    <header className="flex items-center px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
-      <IconButton variant="text" label={words.menu} onClick={onMenu}>
+    <header className="flex items-center px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1 tablet:px-5 tablet:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+      <IconButton variant="text" className="tablet:hidden" label={words.menu} onClick={onMenu}>
         <Icon d={MENU} />
       </IconButton>
-      <span className="min-w-0 flex-1 truncate text-medicine">{title}</span>
+      <span className={classNames("min-w-0 flex-1 truncate text-medicine", titleInMenu && "tablet:invisible")}>{title}</span>
       {language && <LanguageControl {...language} />}
-      <IconButton variant="text" label={words.newPrescription} onClick={onNewPrescription}>
+      <IconButton variant="text" className="tablet:hidden" label={words.newPrescription} onClick={onNewPrescription}>
         <Icon d={NEW} />
       </IconButton>
     </header>

@@ -13,7 +13,7 @@ export function savedSummary({ medicines }: SavedItem["prescription"]) {
 }
 
 /** "M" for Mom, but "Me" in full. */
-const initial = (name: string) => (name === "Me" ? name : name.charAt(0));
+export const savedInitial = (name: string) => (name === "Me" ? name : name.charAt(0));
 
 /** One saved prescription. Pressing it opens its medicines. */
 export function SavedRow({ item, onOpen }: { item: SavedItem; onOpen: () => void }) {
@@ -22,7 +22,7 @@ export function SavedRow({ item, onOpen }: { item: SavedItem; onOpen: () => void
   return (
     <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-3 text-left">
       <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-tint text-medicine text-coral-text">
-        {initial(name)}
+        {savedInitial(name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
         <span className="min-w-0">

@@ -14,6 +14,13 @@
 .most {
   --u: min(1px, 100dvh / 844);
 }
+/* From 1100 wide the colour stays to the right, so words on the left are clean (R8.9). */
+@media (min-width: 68.75rem) {
+  .top {
+    left: 30%;
+    mask-image: linear-gradient(to right, transparent, #000 35%);
+  }
+}
 /* Status screens: the whole shape fits inside the box above the words. */
 .fill {
   container-type: size;
