@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pantoprazole } from "../../app/app/_sample/medicines";
 import { checking, fakeScan, scan, sendPhoto } from "./helpers";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -9,7 +10,7 @@ const LABELS = ["It is a prescription", "Reading the medicines", "Writing in sim
 const steps = (page: Page, states: readonly string[]) =>
   expect(page.getByRole("main").getByRole("listitem")).toHaveText(LABELS.map((label, i) => `${label}, ${states[i]}`));
 
-const explanation = { summary: "A summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false };
+const explanation = { summary: "A summary.", safetyLine: "", medicines: [pantoprazole], notSurePrescription: false, partial: false };
 
 /** A request that stays unanswered until the test answers it. */
 function held() {

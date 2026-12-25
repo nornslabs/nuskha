@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { metformin } from "../../app/app/_sample/medicines";
 import { expectReadableOverHaze } from "./contrast";
 
 async function openFromMenu(page: Page, entry: "Settings" | "Privacy and safety") {
@@ -30,7 +31,7 @@ async function readyPrescription(page: Page) {
   await page.route("**/api/scan/rx", (route) => route.fulfill({ json: { status: "ready", summary: null, timedOut: false } }));
   await page.route("**/api/scan/rx/explain", (route) =>
     route.fulfill({
-      json: { id: "rx", status: "ready", summary: "Your prescription.", safetyLine: "Safety.", medicines: [] },
+      json: { id: "rx", status: "ready", summary: "Your prescription.", safetyLine: "Safety.", medicines: [metformin] },
     }),
   );
   await page.route("**/api/scan/rx/speech", (route) => {

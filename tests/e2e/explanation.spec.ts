@@ -30,23 +30,39 @@ const explanation = {
   }],
 };
 
-async function openExplanation(page: Page) {
-  await page.addInitScript(({ storageKey, value }) => {
+/**
+ * A stand-in for the phone's audio. A clip ends by itself after `clipMs`, or
+ * never when null. `window.sounding` counts the clips heard at this moment.
+ */
+async function openExplanation(page: Page, { clipMs = 0 as number | null, pace = 1 } = {}) {
+  await page.addInitScript(({ storageKey, value, clipMs, pace }) => {
     window.localStorage.setItem(storageKey, JSON.stringify(value));
+    window.localStorage.setItem("nuskha.speech.pace", String(pace));
+    const heard = window as unknown as { sounding: number };
+    heard.sounding = 0;
     class MockAudio extends EventTarget {
-      playbackRate = 1;
+      private on = false;
       setAttribute() {}
       play() {
-        window.dispatchEvent(new Event("nuskha:audio-play"));
-        window.setTimeout(() => this.dispatchEvent(new Event("ended")), 0);
+        this.on = true;
+        heard.sounding += 1;
+        if (clipMs !== null) {
+          window.setTimeout(() => {
+            this.pause();
+            this.dispatchEvent(new Event("ended"));
+          }, clipMs);
+        }
         return Promise.resolve();
       }
-      pause() {}
+      pause() {
+        if (this.on) heard.sounding -= 1;
+        this.on = false;
+      }
     }
     Object.defineProperty(window, "Audio", { configurable: true, value: MockAudio });
     URL.createObjectURL = () => "blob:mock-audio";
     URL.revokeObjectURL = () => {};
-  }, { storageKey: "nuskha.active-scan.v1", value: { id, secret } });
+  }, { storageKey: "nuskha.active-scan.v1", value: { id, secret }, clipMs, pace });
 
   await page.route(`**/api/scan/${id}`, async (route) => {
     await route.fulfill({ json: { status: "ready", summary: null, timedOut: false, notSurePrescription: false, partial: false } });
@@ -62,23 +78,35 @@ async function openExplanation(page: Page) {
   });
 
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "Aspirin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
   // The reading ends by having the summary recorded. Tests look at what Play asks for.
   speechRequests.length = 0;
   return speechRequests;
 }
 
-test("shows explanation text without playing or requesting any medicine audio", async ({ page }) => {
+const sounding = (page: Page) => page.evaluate(() => (window as unknown as { sounding: number }).sounding);
+const card = (page: Page) => page.getByRole("main").getByRole("article");
+
+test("shows the real result on the Medicines screen before requesting any audio", async ({ page }) => {
   const speechRequests = await openExplanation(page);
 
-  await expect(page.getByText(explanation.medicines[0].spokenSentence)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 medicine");
+  await expect(card(page)).toContainText(explanation.medicines[0].spokenSentence);
+  await expect(card(page)).toContainText("2 times a day");
   await expect(page.getByText(explanation.summary)).toBeVisible();
   expect(speechRequests).toEqual([]);
 });
 
-test("plays summary, medicines, and safety in order at the selected pace", async ({ page }) => {
-  const speechRequests = await openExplanation(page);
-  await page.getByLabel("Speaking speed").selectOption("1.25");
+test("Back leaves Medicines for Home, not for the reading steps", async ({ page }) => {
+  await openExplanation(page);
+
+  await page.goBack();
+
+  await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+});
+
+test("plays summary, medicines, and safety line in order at the saved speed", async ({ page }) => {
+  const speechRequests = await openExplanation(page, { pace: 1.25 });
   await page.getByRole("button", { name: "Play all" }).click();
 
   await expect.poll(() => speechRequests.length).toBe(3);
@@ -87,20 +115,53 @@ test("plays summary, medicines, and safety in order at the selected pace", async
     { clip: { kind: "medicine", index: 0 }, pace: 1.25 },
     { clip: "safety", pace: 1.25 },
   ]);
+  await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
 });
 
-test("keeps explanation text visible and offers a retry when speech fails", async ({ page }) => {
+test("only one clip plays at a time, and Stop silences it", async ({ page }) => {
+  await openExplanation(page, { clipMs: null });
+
+  await page.getByRole("button", { name: "Play all" }).click();
+  await expect.poll(() => sounding(page)).toBe(1);
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect.poll(() => sounding(page)).toBe(0);
+  await page.getByRole("button", { name: "Play all" }).click();
+
+  await expect.poll(() => sounding(page)).toBe(1);
+});
+
+test("picks out the card being heard", async ({ page }) => {
+  await openExplanation(page, { clipMs: 700 });
+  await page.getByRole("button", { name: "Play all" }).click();
+
+  await expect(card(page)).toHaveAttribute("data-playing", "true");
+  await expect(card(page)).not.toHaveAttribute("data-playing");
+});
+
+test("audio stops when the screen is left", async ({ page }) => {
+  await openExplanation(page, { clipMs: null });
+  await page.getByRole("button", { name: "Play all" }).click();
+  await expect.poll(() => sounding(page)).toBe(1);
+
+  await page.goBack();
+
+  await expect.poll(() => sounding(page)).toBe(0);
+});
+
+test("keeps explanation text visible and retries from the clip that failed", async ({ page }) => {
   await openExplanation(page);
-  let attempts = 0;
+  const clips: unknown[] = [];
   await page.unroute(`**/api/scan/${id}/speech`);
   await page.route(`**/api/scan/${id}/speech`, async (route) => {
-    attempts += 1;
-    await route.fulfill({ status: attempts === 1 ? 503 : 200, contentType: "audio/wav", body: "fake-wav" });
+    clips.push(route.request().postDataJSON().clip);
+    await route.fulfill({ status: clips.length === 2 ? 503 : 200, contentType: "audio/wav", body: "fake-wav" });
   });
-  await page.getByRole("button", { name: "Play Aspirin" }).click();
+  await page.getByRole("button", { name: "Play all" }).click();
 
-  await expect(page.getByText(explanation.medicines[0].spokenSentence)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry audio" })).toBeVisible();
+  await expect(page.getByText("Audio did not load. Try again.")).toBeVisible();
+  await expect(card(page)).toContainText(explanation.medicines[0].spokenSentence);
   await page.getByRole("button", { name: "Retry audio" }).click();
-  await expect.poll(() => attempts).toBe(2);
+
+  const medicine = { kind: "medicine", index: 0 };
+  await expect.poll(() => clips).toEqual(["summary", medicine, medicine, "safety"]);
 });

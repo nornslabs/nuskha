@@ -7,10 +7,10 @@ import { PhotoPreview } from "./PhotoPreview";
 import type { ScanFlow } from "./use-scan-flow";
 
 /** The four steps. The one under way comes from what the server has done so far. */
-function readingSteps({ status, recording }: ScanFlow): Step[] {
+function readingSteps({ status, recording, explanation }: ScanFlow): Step[] {
   const { gate, read, write, record } = TEXT.reading.steps;
   const written = status === "ready" || status === ("explaining" as string);
-  const now = recording ? 3 : written ? 2 : status === "reading" ? 1 : 0;
+  const now = explanation ? 4 : recording ? 3 : written ? 2 : status === "reading" ? 1 : 0;
   return [gate, read, write, record].map((label, index) => ({
     label,
     state: index < now ? "done" : index === now ? "now" : "waiting",

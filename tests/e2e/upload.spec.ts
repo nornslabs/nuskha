@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pantoprazole as aMedicine } from "../../app/app/_sample/medicines";
 import { checking, chooseFrom, fakeScan, picture, scan, sendPhoto } from "./helpers";
 
 test("Take photo asks for the camera and uploads the picture", async ({ page }) => {
@@ -103,7 +104,7 @@ test("speech that arrives after starting over is not played", async ({ page }) =
   await page.route(`**/api/scan/${scan.id}`, (route) => route.fulfill({ json: { ...checking, status: "ready" } }));
   await page.route(`**/api/scan/${scan.id}/explain`, (route) =>
     route.fulfill({
-      json: { summary: "A summary.", safetyLine: "", medicines: [], notSurePrescription: false, partial: false },
+      json: { summary: "A summary.", safetyLine: "", medicines: [aMedicine], notSurePrescription: false, partial: false },
     }),
   );
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
@@ -115,9 +116,9 @@ test("speech that arrives after starting over is not played", async ({ page }) =
   });
   await page.goto("/app");
   await sendPhoto(page);
-  await expect(page.getByRole("button", { name: "Play summary" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
   const asked = page.waitForRequest(`**/api/scan/${scan.id}/speech`);
-  await page.getByRole("button", { name: "Play summary" }).click();
+  await page.getByRole("button", { name: "Play all" }).click();
   await asked;
 
   await page.getByRole("button", { name: "New prescription" }).click();

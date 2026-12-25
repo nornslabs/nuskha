@@ -64,6 +64,11 @@ export function navigate(screen: ScreenId, data?: ScreenData, sheet: SheetId | n
   push({ screen, sheet }, data);
 }
 
+/** Shows another screen in place of this one, so Back skips the one replaced. */
+export function replaceScreen(screen: ScreenId) {
+  replace({ screen });
+}
+
 /** Back to the first screen: Home, or the test menu. */
 export function goToStart() {
   heldDepth = null;
@@ -79,7 +84,7 @@ export function goBack() {
 export function goToReading() {
   const screen = stored()?.screen ?? "home";
   // Replaced, so Back from a finished reading does not return to the photo.
-  if (screen === "check-photo") replace({ screen: "reading" });
+  if (screen === "check-photo") replaceScreen("reading");
   else if (screen === "home" && window.location.pathname === "/app") navigate("reading");
 }
 
