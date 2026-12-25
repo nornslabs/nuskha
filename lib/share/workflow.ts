@@ -153,36 +153,19 @@ export async function prepareFamilyAudio(
 
   const key = personCacheKey(nextPerson);
   const audioPath = `prescriptions/${id}/share-${key}.m4a`;
-  const separateCachePath = `prescriptions/${id}/share-${key}.clips.json`;
 
-  const existingM4a = await storage.read(audioPath);
-  if (existingM4a) {
-    const bytes = (await readStreamBytes(existingM4a.body)).byteLength;
-    const isWav = existingM4a.contentType === "audio/wav";
+  const existingCombined = await storage.read(audioPath);
+  if (existingCombined) {
+    const bytes = (await readStreamBytes(existingCombined.body)).byteLength;
+    const isWav = existingCombined.contentType === "audio/wav";
     return {
       mode: "combined",
       filename: isWav ? "nuskha-prescription.wav" : SHARE_FILENAME,
-      contentType: existingM4a.contentType || "audio/mp4",
+      contentType: existingCombined.contentType || "audio/mp4",
       audioPath,
       person: nextPerson,
       bytes,
     };
-  }
-
-  const existingSeparate = await storage.read(separateCachePath);
-  if (existingSeparate) {
-    try {
-      const clips = JSON.parse((await readStreamBytes(existingSeparate.body)).toString("utf8")) as SeparateClip[];
-      return {
-        mode: "separate",
-        filename: SHARE_FILENAME,
-        audioPath,
-        person: nextPerson,
-        clips,
-      };
-    } catch {
-      // Rebuild if cache entry is unreadable.
-    }
   }
 
   const introText = buildFamilyIntro(nextPerson, prescription.medicines.length, prescription.language);
@@ -233,9 +216,6 @@ export async function prepareFamilyAudio(
       audioBase64: c.wav.toString("base64"),
       contentType: "audio/wav",
     }));
-    await storage
-      .save(separateCachePath, new Uint8Array(Buffer.from(JSON.stringify(separateClips), "utf8")), "application/json", { ttlDays: 2 })
-      .catch(() => {});
     return {
       mode: "separate",
       filename: SHARE_FILENAME,
