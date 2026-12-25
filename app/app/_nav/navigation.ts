@@ -79,8 +79,16 @@ export function showOffline() {
   if (stored()?.screen !== "offline") navigate("offline");
 }
 
+/** For what needs a connection: true when there is none, and Offline is shown (R8.17). */
+export function stoppedOffline() {
+  if (navigator.onLine) return false;
+  showOffline();
+  return true;
+}
+
 /** Opens Ask by voice, remembering the screen it was asked from. */
 export function askByVoice() {
+  if (stoppedOffline()) return;
   navigate("voice", { askedFrom: stored()?.screen ?? "home" });
 }
 

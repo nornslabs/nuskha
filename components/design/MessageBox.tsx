@@ -9,12 +9,14 @@ import { IconButton } from "./IconButton";
 import { ADD, ARROW_UP, MIC } from "./icons";
 
 export type MessageBoxProps = {
-  /** Called with the typed message, trimmed and never empty. */
-  onSend: (message: string) => void;
+  /** Called with the typed message, trimmed and never empty. False keeps it in the box. */
+  onSend: (message: string) => void | boolean;
   onAdd: () => void;
   onMic: () => void;
   /** What is already typed, such as a question kept from before. */
   initialText?: string;
+  /** Told of every change to what is typed. */
+  onType?: (text: string) => void;
   disabled?: boolean;
 };
 
@@ -49,16 +51,20 @@ function MicOrSend({ typed, onMic, disabled }: { typed: boolean; onMic: () => vo
 }
 
 /** Add, type, and speak or send. */
-export function MessageBox({ onSend, onAdd, onMic, initialText = "", disabled = false }: MessageBoxProps) {
+export function MessageBox({ onSend, onAdd, onMic, initialText = "", onType, disabled = false }: MessageBoxProps) {
   const [text, setText] = useState(initialText);
   const message = text.trim();
   const words = TEXT.conversation;
 
+  function type(next: string) {
+    setText(next);
+    onType?.(next);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!message || disabled) return;
-    onSend(message);
-    setText("");
+    if (onSend(message) !== false) type("");
   }
 
   return (
@@ -70,7 +76,7 @@ export function MessageBox({ onSend, onAdd, onMic, initialText = "", disabled = 
       <textarea
         rows={1}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => type(event.target.value)}
         onKeyDown={sendOnEnter}
         disabled={disabled}
         aria-label={words.placeholder}

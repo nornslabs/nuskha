@@ -133,14 +133,16 @@ test("Listen plays the chosen language's recording, even with the connection gon
     if (request.url().includes("/speech")) spoken.push(request.url());
   });
   const kept = page.waitForResponse("**/audio/errors/upload-failed.hi-IN.mp3");
+  await page.route("**/api/scan", (route) => route.abort());
   await page.goto("/app");
   await (await kept).finished();
+  await sendPhoto(page);
+  await expect(title(page)).toHaveText("Your photo was not sent");
 
   await context.setOffline(true);
-  // The Offline screen comes first; Back returns to Home, still offline.
+  // The Offline screen comes first; Back returns, still offline.
   await expect(title(page)).toHaveText("You are offline");
   await button(page, "Back").click();
-  await sendPhoto(page);
   await expect(title(page)).toHaveText("Your photo was not sent");
   await expect(page.locator("html")).not.toHaveAttribute("data-played");
   await button(page, "Listen").click();

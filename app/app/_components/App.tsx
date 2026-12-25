@@ -12,6 +12,7 @@ import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
 import { SideMenu } from "./SideMenu";
 import { useMinWidth } from "./use-min-width";
+import { useServiceWorker } from "./use-service-worker";
 
 // Every file in _screens is the screen of that name. Adding one needs no change here.
 const files = import.meta.glob<{ default: ComponentType }>("../_screens/*.tsx", { eager: true });
@@ -33,6 +34,7 @@ export function App({ start }: { start: ScreenId }) {
   const wide = useMinWidth("tablet");
   useApplyTextSize();
   useOfflineScreen();
+  useServiceWorker();
   useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
