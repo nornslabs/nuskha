@@ -31,6 +31,23 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     else dialog.close();
   }, [open]);
 
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    let closedByPopState = false;
+    window.history.pushState({ ...(window.history.state ?? {}), nuskhaSheet: true }, "");
+    const onPopState = () => {
+      closedByPopState = true;
+      onClose();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      if (!closedByPopState && window.history.state?.nuskhaSheet) {
+        window.history.back();
+      }
+    };
+  }, [open, onClose]);
+
   return (
     <dialog
       ref={ref}
