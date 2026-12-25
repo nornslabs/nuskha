@@ -3,11 +3,13 @@
 import { useEffect } from "react";
 import { Button } from "@/components/design/Button";
 import { TEXT } from "@/lib/text";
+import { useSheet } from "../../_nav/navigation";
 import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { ChatTurns } from "./ChatTurns";
 import { MedicineList } from "./MedicineList";
+import { MedicineSheet } from "./MedicineSheet";
 import { PaperSnippet } from "./PaperSnippet";
 import { PlayActions } from "./PlayActions";
 import type { Shown } from "./shown";
@@ -69,10 +71,13 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const player = useClipPlayer();
   const { play } = player;
   const lang = shown.language.slice(0, 2);
+  const sheet = useSheet("medicine");
   const clips = usePrescriptionClips(shown.scan, shown.medicines.length);
   const heard = player.status === "playing" ? player.key : null;
-  // An answer being heard, or failing, is not the prescription's audio.
-  const own: typeof player = isAnswerKey(player.key) ? { ...player, key: null, status: "idle" } : player;
+  // An answer being heard, or failing, is not the prescription's audio. Nor is
+  // what the open sheet plays: it says how that is getting on itself.
+  const own: typeof player =
+    sheet.open || isAnswerKey(player.key) ? { ...player, key: null, status: "idle" } : player;
 
   useEffect(() => {
     const load = testAudio(variant);
@@ -91,11 +96,17 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
-          <MedicineList medicines={shown.medicines} lang={lang} playingKey={heard} />
+          <MedicineList
+            medicines={shown.medicines}
+            lang={lang}
+            playingKey={heard}
+            onOpen={(medicine) => sheet.show({ medicine })}
+          />
           <PlayActions player={own} onPlayAll={() => play(clips.all)} onSend={onSend} />
         </>
       )}
       <ChatTurns chat={chat} />
+      <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
     </main>
   );
 }
