@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAbsent, isUnclear } from "@/lib/field-state";
 import type { Language, Medicine } from "@/lib/records";
 import { explain } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
@@ -117,16 +118,18 @@ function safeText(output: Explanation, medicines: Medicine[], language: Language
     if (item.name !== (medicine.name.value ?? "") || sentenceCount(item.sentence) > 3) return false;
     if (item.name && !containsValue(item.sentence, item.name)) return false;
 
-    const uncertain = [medicine.name, medicine.strength, medicine.form, medicine.dose, medicine.frequency, medicine.foodTiming, medicine.days, medicine.otherInstructions]
-      .some((field) => field.state !== "ok");
-    const hasUncertainty = UNCLEAR_WORDS[language].some((word) => item.sentence.toLocaleLowerCase().includes(word.toLocaleLowerCase()));
-    if (uncertain && !hasUncertainty) return false;
-
-    const uncertainValues = [medicine.name, medicine.strength, medicine.form, medicine.dose, medicine.frequency, medicine.foodTiming, medicine.days, medicine.otherInstructions]
-      .filter((field) => field.state !== "ok" && field.value !== null)
-      .map((field) => String(field.value));
-    return !uncertainValues.some((value) => containsValue(item.sentence, value) && !hasUncertainty);
+    const details = [medicine.name, medicine.strength, medicine.form, medicine.dose, medicine.frequency, medicine.foodTiming, medicine.days, medicine.otherInstructions];
+    const needsWarning = details.some(isUnclear) || isAbsent(medicine.frequency) || isAbsent(medicine.days);
+    const hasWarning = UNCLEAR_WORDS[language].some((word) => item.sentence.toLocaleLowerCase().includes(word.toLocaleLowerCase()));
+    return !needsWarning || hasWarning;
   });
+}
+
+/** The model is not shown details the paper never had, so it cannot warn about them. */
+function writtenDetails(medicine: Medicine): Partial<Medicine> {
+  return Object.fromEntries(Object.entries(medicine).filter(([key, value]) =>
+    key === "frequency" || key === "days" || value === null || typeof value !== "object" || !isAbsent(value),
+  ));
 }
 
 function parseResponse(content: string | null | undefined): Explanation | null {
@@ -149,7 +152,7 @@ export async function explainMedicines(medicines: Medicine[], language: Language
         { role: "system", content: SYSTEM_PROMPTS.explain },
         {
           role: "user",
-          content: JSON.stringify({ language, medicines, validationReason: reason || undefined }),
+          content: JSON.stringify({ language, medicines: medicines.map(writtenDetails), validationReason: reason || undefined }),
         },
       ],
       temperature: 0.2,

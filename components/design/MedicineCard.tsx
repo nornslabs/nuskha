@@ -26,7 +26,7 @@ export function MedicineCard({ medicine, index = 0, playing = false, onOpen, chi
   const title = (
     <>
       {name.text}
-      {!strength.warning && <span className="font-normal whitespace-nowrap text-ink-secondary"> {strength.text}</span>}
+      {strength && !strength.warning && <span className="font-normal whitespace-nowrap text-ink-secondary"> {strength.text}</span>}
     </>
   );
 
@@ -54,8 +54,8 @@ export function MedicineCard({ medicine, index = 0, playing = false, onOpen, chi
             title
           )}
         </h3>
-        {strength.warning && <p className={classNames("text-label", tone(strength, ""))}>{strength.text}</p>}
-        <p className={classNames("text-label", tone(food, "text-ink-secondary"))}>{food.text}</p>
+        {strength?.warning && <p className={classNames("text-label", tone(strength, ""))}>{strength.text}</p>}
+        {food && <p className={classNames("text-label", tone(food, "text-ink-secondary"))}>{food.text}</p>}
         <p className={classNames("text-label", tone(days, "font-semibold"))}>{days.text}</p>
         {frequency && <p className={classNames("text-body", tone(frequency, "font-semibold"))}>{frequency.text}</p>}
       </div>

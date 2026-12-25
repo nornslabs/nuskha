@@ -22,7 +22,7 @@ The patient photographs the prescription. Nuskha says, in their language, what t
 ## Implementation Decisions
 
 ### Safety rules
-- **S1. Never guess.** A missing or unclear value is stated as such.
+- **S1. Never guess.** An unclear value (written, but not read with confidence) is stated as such. How often and how many days are also stated when not written; any other detail that is not on the paper is left out.
 - **S2. Only the paper.** Every fact shown or spoken comes from the prescription.
 - **S3. No advice.** Never suggest starting, stopping, doubling or swapping a medicine.
 - **S4. No purpose.** Do not say what a medicine is for unless the paper says it.
@@ -49,6 +49,7 @@ Scores are not probabilities and are never shown as percentages.
 | `HS`, bedtime | Night only |
 | `OD`, `BD`, `TDS`, "twice daily" | "2 times a day" as text, no boxes (the paper gives no times) |
 | `SOS`, "if needed" | "Only when needed", no boxes, no daily count |
+| `every 8 hours`, `daily`, `3 times a day` | The count as text, no boxes |
 | Four-part patterns, alternate days, anything else | The written text, marked `check` |
 
 ### Words we use

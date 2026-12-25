@@ -34,7 +34,7 @@ test("a card opens its medicine: times, food, days and the line on the paper; Ba
 test("states what is unclear or missing", async ({ page }) => {
   const sheet = await openCard(page, "Medicines", "Telmisartan 40 mg");
 
-  await expect(row(page, "Food")).toHaveText("Food timing not written, ask");
+  await expect(row(page, "Food")).toHaveCount(0);
   await expect(row(page, "How long")).toHaveText("Days unclear, ask");
   await expect(row(page, "On the paper")).toHaveText("Telmisartan 40 mg 1-0-0 x ~~, please confirm");
   await expect(sheet).toContainText("40 mg tablet");

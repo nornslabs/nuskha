@@ -1,6 +1,6 @@
 import { confidenceState } from "@/lib/confidence";
 import type { Field, Medicine } from "@/lib/records";
-import { normalise } from "@/lib/normalise";
+import { canonicalInstruction, normalise } from "@/lib/normalise";
 
 type RecordValue = Record<string, unknown>;
 
@@ -32,7 +32,7 @@ function parsedDays(value: string | null): number | null {
 
 function frequencyFromLine(value: string | null): string | null {
   if (!value) return null;
-  const match = /\b(?:\d+(?:\/\d+)?-\d+(?:\/\d+)?-\d+(?:\/\d+)?(?:-\d+(?:\/\d+)?)?|OD|BD|BID|TDS|TID|QID|HS|SOS|PRN)\b/i.exec(value);
+  const match = /\b(?:\d+(?:\/\d+)?-\d+(?:\/\d+)?-\d+(?:\/\d+)?(?:-\d+(?:\/\d+)?)?|OD|BD|BID|TDS|TID|QID|HS|SOS|PRN)\b/i.exec(canonicalInstruction(value));
   return match?.[0] ?? null;
 }
 

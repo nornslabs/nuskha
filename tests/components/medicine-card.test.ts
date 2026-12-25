@@ -84,12 +84,10 @@ describe("medicine card", () => {
 
   test("states what is unclear or not written instead of guessing", () => {
     const { words } = card({
-      strength: notWritten,
       foodTiming: { value: "Before", state: "check" },
       days: { value: 15, state: "missing" },
     });
 
-    expect(words).toContain("Strength not written, ask");
     expect(words).toContain("Before food, please confirm");
     expect(words).toContain("Days unclear, ask");
     expect(words.join()).not.toContain("15");
@@ -107,6 +105,14 @@ describe("medicine card", () => {
     expect(card({ boxes: notWritten, frequency: unreadable, timesPerDay: unreadable }).words).toContain(
       "How often unclear, ask",
     );
+  });
+
+  test("leaves out a strength or food timing that is not on the paper", () => {
+    const words = card({ strength: notWritten, foodTiming: notWritten }).words.join();
+
+    expect(words).not.toContain("Strength");
+    expect(words).not.toContain("Food");
+    expect(words).not.toContain("not written");
   });
 
   test("asks about a name it cannot read", () => {
