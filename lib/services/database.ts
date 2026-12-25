@@ -2,9 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
+import { PING_TIMEOUT_MS } from "./timeouts";
 import type { DatabaseService } from "./types";
 
-const PING_TIMEOUT_MS = 5_000;
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
