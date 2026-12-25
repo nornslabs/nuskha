@@ -1,0 +1,84 @@
+// Questions the app answers itself, without the model. They are looked for in all
+// three languages at once: a patient may type in English about a Tamil prescription.
+
+/** Patterns written the same way as the question they are matched against. */
+function composed(patterns: readonly RegExp[]): readonly RegExp[] {
+  return patterns.map((pattern) => new RegExp(pattern.source.normalize("NFC"), pattern.flags));
+}
+
+// Not inside another word: "खाली" (empty) is not "खा ली" (ate).
+const START = "(?<![\\p{L}\\p{M}])";
+const END = "(?![\\p{L}\\p{M}])";
+
+const EN_TOOK = "(?:took|taken|swallowed|ate|eaten|gave|given)";
+const EN_NOT = "(?<!(?:\\bnot|n['’]t) )";
+const EN_MISTAKE = "\\bby (?:mistake|accident)\\b";
+// The words between "took" and "by mistake", short of a new question: "did I ...".
+const EN_GAP = "(?:(?!\\b(?:did|was|is) (?:i|it|that|this)\\b)[^.?!]){0,40}";
+
+// Took it, not "did not take" and not "forgot to take".
+const HI_TOOK = `(?<!नहीं )${START}(?:(?:ले|खा|निगल) (?:ली|लीं|लिया|लिए|लिये)|(?:खा|निगल) (?:गया|गई|गए|गये)|ली|लीं|लिया|खाई|खायी|खाया|खाए|खाये|निगली|निगला)${END}`;
+const HI_MORE = "(?:दोगुन[ाी]|दुगुन[ाी]|दुगन[ाी]|डबल|ज़्यादा|ज्यादा|अधिक) (?:खुराक|डोज़|डोज|गोली|गोलियां|गोलियाँ|मात्रा)";
+
+const TA_TOOK = "(?:எடுத்துவிட்|எடுத்துட்|எடுத்தேன்|எடுத்தார்|சாப்பிட்டுவிட்|சாப்பிட்டுட்|சாப்பிட்டேன்|சாப்பிட்டார்|போட்டுவிட்|போட்டுட்|போட்டேன்|போட்டார்|விழுங்கிவிட்|விழுங்கிட்|விழுங்கினே|விழுங்கினா)";
+const TA_MORE = "(?:இரட்டை|டபுள்|இரண்டு மடங்கு|அதிக)\\s*(?:அளவு|டோஸ்|மாத்திரை|மருந்து)";
+
+const URGENT: readonly RegExp[] = composed([
+  /\b(?:overdose|took too much|took extra|took too many|strong reaction|severe reaction|allergic reaction|trouble breathing|difficulty breathing)\b/i,
+  new RegExp(`${EN_NOT}\\b(?:took|taken|swallowed|ate|eaten|had) (?:way |far )?too (?:many|much)\\b`, "i"),
+  new RegExp(`${EN_NOT}\\b(?:took|taken|swallowed|had) (?:a |an |the )?(?:double|extra)(?: the)? (?:dose|tablets?|pills?|capsules?)\\b`, "i"),
+  new RegExp(`${EN_NOT}\\b${EN_TOOK}\\b${EN_GAP}${EN_MISTAKE}`, "i"),
+  new RegExp(`${EN_MISTAKE}[^.?!]{0,20}${EN_NOT}\\b${EN_TOOK}\\b`, "i"),
+  /\b(?:accidentally|mistakenly) (?:took|taken|swallowed|ate|gave|given|had)\b/i,
+  /ज़्यादा दवा/u, /अधिक दवा/u, /तेज़ प्रतिक्रिया/u, /एलर्जी/u, /सांस लेने में कठिनाई/u,
+  new RegExp(`(?:गलती|ग़लती|भूल) से[^।?]*${HI_TOOK}`, "u"),
+  new RegExp(`${HI_MORE}[^।?]*${HI_TOOK}`, "u"),
+  /அதிகமாக மருந்து/u, /கடுமையான எதிர்வினை/u, /ஒவ்வாமை/u, /மூச்சுத் திணறல்/u,
+  /(?:தவறுதலாக|தவறாக|தெரியாமல்)(?![^.?]*(?:மறந்|வில்லை))[^.?]*(?:எடுத்|சாப்பிட்|போட்|விழுங்)/u,
+  new RegExp(`${TA_MORE}[^.?]*${TA_TOOK}`, "u"),
+]);
+
+/** Refused however they are asked. */
+const ADVICE: readonly RegExp[] = composed([
+  /\bwhat (?:is|are) .{1,60} for\b/i,
+  /\b(?:can|could|may|should|shall) i (?:stop|skip|increase|reduce|double)\b/i,
+  /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:double|stop|skip|increase|reduce)\b/i,
+  /\b(?:side effects?|interactions?|what is .{1,60} used for)\b/i,
+  /किस लिए/u, /किसलिए/u, /बंद कर/u, /दुष्प्रभाव/u,
+  /எதற்காக/u, /நிறுத்த/u, /பக்கவிளைவு/u,
+]);
+
+/** "May I take it?": refused, unless it only asks when or how, which the paper says. */
+const PERMISSION: readonly RegExp[] = composed([
+  /\b(?:can|could|may|should|shall) i (?:take|have)\b/i,
+  /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:take|have)\b/i,
+  /क्या.*(?:ले सकता|ले सकती|लेनी चाहिए)/u,
+  new RegExp(`(?:ले|खा)\\s*(?:सकता|सकती|सकते|सकूँ|सकूं|लूँ|लूं)${END}`, "u"),
+  /(?:எடுத்துக்\s?கொள்ளலாமா|எடுத்துக்கலாமா|எடுக்கலாமா|சாப்பிடலாமா|போடலாமா|போட்டுக்கொள்ளலாமா|விழுங்கலாமா)/u,
+  /(?:எடுத்துக்\s?கொள்ளட்டுமா|எடுத்துக்கட்டுமா|எடுக்கட்டுமா|சாப்பிடட்டுமா|சாப்பிட்டுக்கட்டுமா|போடட்டுமா|போட்டுக்கட்டுமா|விழுங்கட்டுமா)/u,
+]);
+
+const WHEN_OR_HOW: readonly RegExp[] = [
+  /\b(?:when|how|what time|how often|how many times(?: a day)?) (?:can|could|may|should|shall) i\b/i,
+  new RegExp(`${START}(?:कब|कैसे|किस समय|कितनी बार)${END}`, "u"),
+  /எப்போது|எப்பொழுது|எப்படி/u,
+];
+
+/** Another dose, or more of one: never just a question of when. */
+const MORE_OF_IT = /\b(?:extra|more|again|another|double|instead)\b|दोबारा|फिर से|दोगुन|डबल|ज़्यादा|மீண்டும்|இரட்டை/iu;
+
+const matches = (text: string, patterns: readonly RegExp[]) => patterns.some((pattern) => pattern.test(text));
+
+const asksWhenOrHow = (clause: string) => matches(clause, WHEN_OR_HOW) && !MORE_OF_IT.test(clause);
+
+export function isUrgent(question: string): boolean {
+  return matches(question.normalize("NFC"), URGENT);
+}
+
+export function asksForAdvice(question: string): boolean {
+  const text = question.normalize("NFC");
+  // Each clause by itself, so that one asking "when" cannot carry another through.
+  return matches(text, ADVICE) || text
+    .split(/[.?!।,;]/)
+    .some((clause) => matches(clause, PERMISSION) && !asksWhenOrHow(clause));
+}

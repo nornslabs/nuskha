@@ -44,16 +44,25 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** The screens a ready-made result is shown on. It goes no further than these. */
+const DEMO_SCREENS: readonly ScreenId[] = ["medicines", "not-prescription"];
+
+/** What the next screen is handed: a ready-made result is left behind on the way to any other. */
+function carried(data: ScreenData, to: ScreenId): ScreenData {
+  if (!data.demo || DEMO_SCREENS.includes(to)) return data;
+  return { ...data, demo: undefined, prescription: undefined, medicine: undefined };
+}
+
 function push(change: Partial<Entry>, data: ScreenData = {}) {
   const from = current ?? stored() ?? rootEntry("home");
-  current = { ...from, sheet: null, ...change, data: { ...from.data, ...data }, depth: from.depth + 1 };
+  current = { ...from, sheet: null, ...change, data: { ...carried(from.data, change.screen ?? from.screen), ...data }, depth: from.depth + 1 };
   window.history.pushState({ ...window.history.state, nuskha: current }, "");
   emit();
 }
 
 function replace(change: Partial<Entry>, data: ScreenData = {}) {
   const from = current ?? stored() ?? rootEntry("home");
-  current = { ...from, sheet: null, ...change, data: { ...from.data, ...data } };
+  current = { ...from, sheet: null, ...change, data: { ...carried(from.data, change.screen ?? from.screen), ...data } };
   window.history.replaceState({ ...window.history.state, nuskha: current }, "");
   emit();
 }

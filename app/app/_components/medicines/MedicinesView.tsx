@@ -97,15 +97,21 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
-          <PlayActions
-            player={own}
-            scan={shown.scan}
-            medicines={shown.medicines}
-            person={shown.person}
-            onPlayAll={() => play(clips.all)}
-            onSend={onSend}
-          />
-          <NextDoseCard medicines={shown.medicines} />
+          {shown.demo ? (
+            // Its sound and answers would be made up, so it offers neither.
+            <p className="text-label text-ink-secondary">{TEXT.demo.limits}</p>
+          ) : (
+            <PlayActions
+              player={own}
+              scan={shown.scan}
+              medicines={shown.medicines}
+              person={shown.person}
+              safetyLine={shown.safetyLine}
+              onPlayAll={() => play(clips.all)}
+              onSend={onSend}
+            />
+          )}
+          <NextDoseCard medicines={shown.medicines} demo={shown.demo} />
           <MedicineList
             medicines={shown.medicines}
             lang={lang}
@@ -115,7 +121,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         </>
       )}
       <ChatTurns chat={chat} />
-      <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
+      <MedicineSheet medicines={shown.medicines} clip={shown.demo ? undefined : clips.medicine} open={sheet.open} onClose={sheet.close} />
     </main>
   );
 }

@@ -32,6 +32,40 @@ describe("POST /api/scan/[id]/strip-check (#110)", () => {
     vi.unstubAllEnvs();
   });
 
+  const sure = { medicines: [{ name: { confidence: 0.9 } }] };
+
+  async function checkStrip(name: string, confidence: number) {
+    vi.spyOn(fakeServices.sarvam, "jobResults").mockResolvedValue({
+      result: { medicines: [{ name }] },
+      annotations: { medicines: [{ name: { confidence } }] },
+    } as unknown as Awaited<ReturnType<typeof fakeServices.sarvam.jobResults>>);
+    const file = new File([new Uint8Array([1])], "strip.jpg", { type: "image/jpeg" });
+    return (await postStripCheck(makeStripRequest(file), { params: Promise.resolve({ id: scanId }) })).json();
+  }
+
+  async function prescriptionNameIs(state: "check" | "missing") {
+    await fakeServices.database.savePrescription({
+      ...aPrescription({ id: scanId, secretHash: hashSecret(secret), language: "en-IN" }),
+      medicines: [{ ...aMedicine("Telma 40"), name: { value: "Telma 40", state } }],
+    });
+  }
+
+  it.each(["check", "missing"] as const)("never calls a name read as %s on the paper a match, or a mismatch", async (state) => {
+    await prescriptionNameIs(state);
+
+    for (const onStrip of ["Telma 40", "Metformin 500"]) {
+      const body = await checkStrip(onStrip, 0.9);
+      expect(body).toMatchObject({ status: "unclear", matchedMedicine: null });
+    }
+  });
+
+  it.each([0.5, 0.2])("says nothing of a name read on the strip with a score of %s", async (confidence) => {
+    const body = await checkStrip("Telma 40", confidence);
+
+    expect(body).toMatchObject({ status: "unclear", detectedName: null, matchedMedicine: null });
+    expect(body.message).not.toContain("Telma");
+  });
+
   function makeStripRequest(file: File | null, headerSecret = secret) {
     const formData = new FormData();
     if (file) formData.append("photo", file);
@@ -60,6 +94,7 @@ describe("POST /api/scan/[id]/strip-check (#110)", () => {
     const saveSpy = vi.spyOn(fakeServices.storage, "save");
     vi.spyOn(fakeServices.sarvam, "jobResults").mockResolvedValue({
       result: { medicines: [{ name: "Telma 40 mg Tablet" }] },
+      annotations: sure,
     } as unknown as Awaited<ReturnType<typeof fakeServices.sarvam.jobResults>>);
 
     const file = new File([new Uint8Array([1, 2, 3, 4])], "strip.jpg", { type: "image/jpeg" });
@@ -75,6 +110,7 @@ describe("POST /api/scan/[id]/strip-check (#110)", () => {
   it("reports not_on_prescription when a different medicine is read", async () => {
     vi.spyOn(fakeServices.sarvam, "jobResults").mockResolvedValue({
       result: { medicines: [{ name: "Metformin 500" }] },
+      annotations: sure,
     } as unknown as Awaited<ReturnType<typeof fakeServices.sarvam.jobResults>>);
 
     const file = new File([new Uint8Array([1, 2, 3, 4])], "strip.jpg", { type: "image/jpeg" });

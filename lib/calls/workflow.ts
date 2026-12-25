@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
+import { readableMedicine } from "@/lib/readable";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAgent";
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
@@ -183,6 +184,13 @@ function buildFactualFamilyMessage(person: string | null, medicine: string, take
   return `${who} said they have not taken ${medicine} today. You can call them now.`;
 }
 
+/** Every medicine's sentence for a call. One not explained yet is left for the pharmacist. */
+function sentencesToSay(medicines: SavedPrescription["medicines"]): string {
+  return medicines
+    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+    .join(" ");
+}
+
 async function placeOutbound(input: {
   prescription: SavedPrescription;
   phone: string;
@@ -219,9 +227,7 @@ export async function placePatientCall(
     throw new CallWorkflowError("no_consent");
   }
 
-  const medicineSentences = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
-    .join(" ");
+  const medicineSentences = sentencesToSay(prescription.medicines);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
     (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
@@ -580,9 +586,7 @@ export async function resolveInboundCall(
     }
   }
 
-  const medicines = prescription.medicines
-    .map((m) => m.spokenSentence ?? `${m.name.value ?? "Medicine"}: please confirm with your pharmacist.`)
-    .join(" ");
+  const medicines = sentencesToSay(prescription.medicines);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   return {

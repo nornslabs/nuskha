@@ -80,12 +80,13 @@ function periodsFromFrequency(raw: string): PeriodSelection | null {
     return periods.length ? { periods } : null;
   }
   if (/\bHS\b|BEDTIME/.test(norm)) return { periods: ["night"], bedtime: true };
-  if (/\b(TDS|TID)\b/.test(norm)) return { periods: ["morning", "noon", "night"] };
-  if (/\b(BD|BID)\b/.test(norm)) return { periods: ["morning", "night"] };
-  if (/\bOD\b/.test(norm)) return { periods: ["morning"] };
   return null;
 }
 
+/**
+ * Only times written on the paper place a medicine: boxes, a three-part pattern or
+ * bedtime. "BD" or "3 times a day" say how often and not when (S1, R3.4).
+ */
 function resolveMedicineSchedule(medicine: Medicine): PeriodSelection | null {
   if (medicine.whenNeeded.state === "ok" && medicine.whenNeeded.value === true) {
     return { periods: [], asNeeded: true };
@@ -96,17 +97,13 @@ function resolveMedicineSchedule(medicine: Medicine): PeriodSelection | null {
     if (m > 0) periods.push("morning");
     if (n > 0) periods.push("noon");
     if (e > 0) periods.push("night");
-    if (periods.length > 0) return { periods };
+    if (periods.length > 0) {
+      const bedtime = /\bHS\b|BEDTIME/i.test(medicine.frequency.value ?? "");
+      return { periods, ...(bedtime ? { bedtime } : {}) };
+    }
   }
   if (medicine.frequency.state === "ok" && medicine.frequency.value) {
-    const parsed = periodsFromFrequency(medicine.frequency.value);
-    if (parsed) return parsed;
-  }
-  if (medicine.timesPerDay.state === "ok" && medicine.timesPerDay.value) {
-    const count = medicine.timesPerDay.value;
-    if (count === 1) return { periods: ["morning"] };
-    if (count === 2) return { periods: ["morning", "night"] };
-    if (count >= 3) return { periods: ["morning", "noon", "night"] };
+    return periodsFromFrequency(medicine.frequency.value);
   }
   return null;
 }
@@ -130,7 +127,9 @@ export function buildDoseTimeline(medicines: readonly Medicine[], now: Date = ne
   for (const medicine of medicines) {
     const name = medicine.name.state === "ok" ? medicine.name.value?.trim() : null;
     if (!name) {
-      confirmFirst.push(medicine.name.value?.trim() || "Unclear medicine");
+      // A name that could not be read at all is not shown as a guess (S1).
+      const doubted = medicine.name.state === "missing" ? null : medicine.name.value?.trim();
+      confirmFirst.push(doubted || "Unclear medicine");
       continue;
     }
 

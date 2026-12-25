@@ -18,12 +18,13 @@ type PlayActionsProps = {
   scan?: Scan | null;
   medicines?: readonly Medicine[];
   person?: string | null;
+  safetyLine: string;
   onPlayAll: () => void;
   onSend: () => void;
 };
 
 /** Play all, Send to family, and a Tools sheet for secondary actions (R3.6). */
-export function PlayActions({ player, scan, medicines = [], person, onPlayAll, onSend }: PlayActionsProps) {
+export function PlayActions({ player, scan, medicines = [], person, safetyLine, onPlayAll, onSend }: PlayActionsProps) {
   const words = TEXT.explanation;
   const busy = player.status === "loading" || player.status === "playing";
   const area = useRef<HTMLDivElement>(null);
@@ -108,7 +109,7 @@ export function PlayActions({ player, scan, medicines = [], person, onPlayAll, o
           {callNote && <p role="status" className="text-label">{callNote}</p>}
           <GoogleCalendarTool medicines={medicines} scan={scan ?? null} />
           <StripCheckButton scan={scan ?? null} />
-          <PharmacistPrintout medicines={medicines} person={person} />
+          <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
         </div>
       </Sheet>
       <p role="status" className="text-label">

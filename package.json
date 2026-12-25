@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "safety": "vitest run tests/safety --reporter=verbose && playwright test tests/e2e/safety.spec.ts --reporter=list",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:db": "sh scripts/test-db.sh",
@@ -18,6 +19,7 @@
     "trials": "tsx --env-file=.env.local --tsconfig scripts/trials/tsconfig.json scripts/trials/run.ts",
     "phase5:copy-review": "tsx scripts/quality/phase5-copy-review.ts",
     "phase5:timing": "tsx scripts/quality/phase5-timing.ts",
+    "eval": "tsx --env-file=.env.local --tsconfig scripts/trials/tsconfig.json eval/run-eval.ts",
     "audio:errors": "tsx --env-file=.env.local --tsconfig scripts/trials/tsconfig.json scripts/audio/record-errors.ts",
     "trials:join": "node scripts/trials/vercel-audio/deploy.mjs"
   },

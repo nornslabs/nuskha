@@ -145,9 +145,15 @@ All calls go through `lib/sarvam/calls.ts`, which names the model on every call 
 
 ## Evaluation
 
-Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured, and `eval/` holds placeholders only.
+Planned in [phase 10](docs/specs/10-quality-and-launch.md). Nothing has been measured yet. `pnpm eval` reads the test photos kept on a team member's machine through the app and prints the reading, gate and speed tables. See [`eval/README.md`](eval/README.md).
 
-The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too. Ten safety tests in the spec must all pass before launch.
+The test set is 15–20 real prescriptions (with written consent, at least three languages and two handwriting styles), plus pharmacy bills, lab reports, blank or blurred photos and one unreadable dose. Each medicine line is scored for name, strength, times a day, food and days as Correct, Said "not clear" or Wrong. The gate and speed are measured too.
+
+Ten safety tests must all pass before launch. One command runs them; it exits non-zero if any fails. See [`eval/safety-cases.md`](eval/safety-cases.md) for what each one checks.
+
+```bash
+pnpm safety   # fakes only, no Sarvam credits; needs `pnpm exec playwright install chromium` once
+```
 
 ## Privacy
 
@@ -224,8 +230,26 @@ All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side database access |
 | `BLOB_READ_WRITE_TOKEN` | private file storage |
 | `NEXT_PUBLIC_APP_URL` | share links (nothing reads it yet) |
-| `DEMO_MODE` | `1` lets `POST /api/scan` with JSON `{"sample": true}` return the built-in sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
+| `DEMO_MODE` | `1` turns on [demo mode](#demo-mode) |
 | `NUSKHA_FAKES` | `1` runs on the fakes. Refused on every Vercel deployment, production and preview |
+
+### Demo mode
+
+With `DEMO_MODE=1`, Home offers three results marked "Demo". All three are ready-made: hand-written files in `fixtures/`, not read from a photo and not produced by any model.
+
+| Choice | Shows | File |
+|---|---|---|
+| Clear one | two medicines, nothing to check | `demo-result.json` |
+| Unclear field | two medicines, one with its number of days not clear | `demo-unclear.json` |
+| Pharmacy bill | a bill stopped before reading, with a drawn receipt and no medicines | `demo-rejection.json` |
+
+They are in English, make no Sarvam call, have no sound and take no questions, and are not saved. A visitor's own photo never gets one. The app asks `GET /api/demo` whether demo mode is on, and `POST /api/scan` with JSON `{"sample": "clear" | "unclear" | "bill"}` for a result.
+
+To turn it on in the live deployment:
+
+1. In the Vercel project, under Settings, Environment Variables, set `DEMO_MODE` to `1` for Production. No other variable is needed for it, but the per-visitor limit on these requests is counted in the database, so `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must be set and the migrations applied. `NUSKHA_FAKES` must stay unset.
+2. Redeploy, as a changed variable only reaches new deployments.
+3. Check: `curl https://<live-host>/api/demo` answers `{"demo":true}`, and on a phone each of the three choices on Home opens its result marked "Demo".
 
 ### What you can open
 
@@ -246,6 +270,7 @@ pnpm test:coverage   # the same, with a coverage report
 pnpm test:db      # the migrations on a throwaway Postgres (needs Docker)
 pnpm exec playwright install chromium   # once, before the browser tests
 pnpm test:e2e     # Playwright, on fakes; builds and starts the app on port 3100
+pnpm eval         # the evaluation (real services, spends credits)
 ```
 
 ### Trials
@@ -270,8 +295,8 @@ config/         extract schema and classify categories (placeholders)
 supabase/       migrations
 scripts/        database test runner and trials
 tests/          api/, scripts/, contract/, db/ (Vitest), e2e/ (Playwright)
-eval/           evaluation data and script (placeholders)
-fixtures/       demo result (the demo rejection is a placeholder)
+eval/           the evaluation command and its label format
+fixtures/       the three ready-made demo results
 docs/           specs, design screenshots, trials, agent notes
 skills/         repo skills for coding agents
 ```
@@ -280,34 +305,11 @@ Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md)
 
 ## Status
 
-**Built (phase 1):** the empty app shell, the health page, the demo sample through the API, per-visitor limits, the Sarvam call layer, the database tables and private file storage, and test harnesses on fakes.
+**Built (phase 1):** the empty app shell, the health page, the demo sample through the API (now three, on Home; see Demo mode), per-visitor limits, the Sarvam call layer, the database tables and private file storage, and test harnesses on fakes.
 
 **Not built:** scanning, explanation, speech, questions, saving, sharing and deletion. Their routes answer `501`, and the trials have not been run.
 
 The core flow is the priority: gate, read, explain, speak, share. The reminder call is a stretch.
-
-## Evaluation accuracy
-
-Measured with `npx tsx eval/run-eval.ts` against synthetic, de-identified prescription cases (`eval/ground-truth.csv`, `eval/gate-cases.csv`; no real patient data committed per P6).
-
-### Field accuracy (20 synthetic de-identified prescriptions)
-
-| Field | Correct | Total | Accuracy |
-| --- | ---: | ---: | ---: |
-| `name` | 20 | 20 | 100.0% |
-| `strength` | 20 | 20 | 100.0% |
-| `frequency` | 20 | 20 | 100.0% |
-| `foodTiming` | 20 | 20 | 100.0% |
-| `days` | 20 | 20 | 100.0% |
-
-### Gate accuracy (8 cases)
-
-| Metric | Value |
-| --- | ---: |
-| Cases | 8 |
-| Precision | 100.0% |
-| Recall | 100.0% |
-| Overall accuracy | 100.0% |
 
 ## Disclaimer
 

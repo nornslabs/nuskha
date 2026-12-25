@@ -1,6 +1,7 @@
-import { confidenceState } from "@/lib/confidence";
+import { confidenceState, type ConfidenceState } from "@/lib/confidence";
 import type { Field, Medicine } from "@/lib/records";
 import { canonicalInstruction, normalise } from "@/lib/normalise";
+import { isCommand } from "@/lib/readable";
 
 type RecordValue = Record<string, unknown>;
 
@@ -19,6 +20,11 @@ function confidence(annotations: RecordValue, key: string): number | undefined {
 
 function field<T>(value: T | null, score: number | undefined): Field<T> {
   return { value, state: value === null ? "missing" : confidenceState(score) };
+}
+
+/** To be confirmed, unless it was read so poorly that it is not clear at all. */
+function doubted(score: number | undefined): ConfidenceState {
+  return confidenceState(score) === "missing" ? "missing" : "check";
 }
 
 function fieldFromText(value: unknown, score: number | undefined): Field<string> {
@@ -105,13 +111,17 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
   const writtenFrequency = stringValue(result.frequency);
   const writtenFoodTiming = stringValue(result.food_timing);
   const writtenDays = stringValue(result.days);
-  const instructionText = originalLine ?? [writtenFrequency, writtenFoodTiming, writtenDays].filter(Boolean).join(" ");
+  // Shorthand is not taken from a line that also gives a model orders.
+  const instructionLine = originalLine && !isCommand(originalLine) ? originalLine : null;
+  const instructionText = instructionLine ?? [writtenFrequency, writtenFoodTiming, writtenDays].filter(Boolean).join(" ");
   const instruction = normalise(instructionText);
 
   const frequencyScore = confidence(annotations, "frequency") ?? confidence(annotations, "original_line");
-  const frequencyValue = writtenFrequency ?? frequencyFromLine(originalLine);
-  const frequencyState = instruction.check && frequencyValue ? "check" : field(frequencyValue, frequencyScore).state;
-  const derivedScore = frequencyScore;
+  const frequencyValue = writtenFrequency ?? frequencyFromLine(instructionLine);
+  /** The state of the frequency, and of what is worked out from it. */
+  const instructionState = (value: unknown): ConfidenceState =>
+    instruction.check && frequencyValue ? doubted(frequencyScore) : field(value, frequencyScore).state;
+  const whenNeeded = instruction.whenNeeded || instruction.timesPerDay !== null ? instruction.whenNeeded : null;
 
   const extractedDays = parsedDays(writtenDays);
   const lineDays = instruction.days;
@@ -132,27 +142,15 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
     dose: fieldFromText(result.dose, confidence(annotations, "dose") ?? lineScore),
     frequency: {
       value: frequencyValue,
-      state: frequencyValue === null ? "missing" : frequencyState,
+      state: frequencyValue === null ? "missing" : instructionState(frequencyValue),
     },
-    timesPerDay: {
-      value: instruction.timesPerDay,
-      state: instruction.check && frequencyValue ? "check" : field(instruction.timesPerDay, derivedScore).state,
-    },
-    boxes: {
-      value: instruction.boxes,
-      state: instruction.check && frequencyValue ? "check" : field(instruction.boxes, derivedScore).state,
-    },
-    whenNeeded: {
-      value: instruction.whenNeeded || instruction.timesPerDay !== null ? instruction.whenNeeded : null,
-      state: instruction.check && frequencyValue ? "check" : field(
-        instruction.whenNeeded || instruction.timesPerDay !== null ? instruction.whenNeeded : null,
-        derivedScore,
-      ).state,
-    },
+    timesPerDay: { value: instruction.timesPerDay, state: instructionState(instruction.timesPerDay) },
+    boxes: { value: instruction.boxes, state: instructionState(instruction.boxes) },
+    whenNeeded: { value: whenNeeded, state: instructionState(whenNeeded) },
     foodTiming: field(food, foodScore),
     days: {
       value: daysValue,
-      state: rawDaysUnparsed ? "check" : field(daysValue, daysScore).state,
+      state: rawDaysUnparsed ? doubted(daysScore) : field(daysValue, daysScore).state,
     },
     otherInstructions: fieldFromText(result.other_instructions, confidence(annotations, "other_instructions")),
     originalLine: fieldFromText(originalLine, confidence(annotations, "original_line")),
