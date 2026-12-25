@@ -12,9 +12,7 @@ import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
 import { PaperSnippet } from "./PaperSnippet";
-import { PharmacistPrintout } from "./PharmacistPrintout";
 import { PlayActions } from "./PlayActions";
-import { StripCheckButton } from "./StripCheckButton";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
 
@@ -99,6 +97,14 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
+          <PlayActions
+            player={own}
+            scan={shown.scan}
+            medicines={shown.medicines}
+            person={shown.person}
+            onPlayAll={() => play(clips.all)}
+            onSend={onSend}
+          />
           <NextDoseCard medicines={shown.medicines} scan={shown.scan} />
           <MedicineList
             medicines={shown.medicines}
@@ -106,15 +112,6 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             playingKey={heard}
             onOpen={(medicine) => sheet.show({ medicine })}
           />
-          <PlayActions
-            player={own}
-            scan={shown.scan}
-            onPlayAll={() => play(clips.all)}
-            onPlaySlowly={() => play(clips.allSlow)}
-            onSend={onSend}
-          />
-          <StripCheckButton scan={shown.scan} />
-          <PharmacistPrintout medicines={shown.medicines} person={shown.person} />
         </>
       )}
       <ChatTurns chat={chat} />

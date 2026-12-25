@@ -36,4 +36,6 @@ export const medicines = {
   unsureLine: ", please confirm",
   noneHint: "Take another photo and check that every medicine line can be seen.",
   sendToFamily: "Send to family",
+  tools: "Tools",
+  callMe: "Call me",
 } as const;

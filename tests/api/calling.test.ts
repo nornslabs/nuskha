@@ -6,7 +6,6 @@ import { GET as getCallRoute, POST as placeCallRoute, PUT as putConsentRoute } f
 import { hashSecret } from "@/lib/access";
 import { runScheduledCalls } from "@/lib/calls/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
-import { state } from "@/lib/fakes/state";
 import { placeOutboundCall } from "@/lib/sarvam/voiceAgent";
 import { aMedicine, aPrescription } from "../contract/records";
 

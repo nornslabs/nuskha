@@ -60,7 +60,7 @@ export function ChatTurns({ chat, followOnOpen = false }: { chat: Conversation; 
   return (
     <section aria-label={TEXT.chat.questions} aria-live="polite" className="flex flex-col gap-4">
       {chat.turns.map((turn, index) => (
-        <div key={turn.id} ref={index === count - 1 ? last : undefined}>
+        <div key={turn.id} ref={index === count - 1 ? last : undefined} className="scroll-mt-36">
           <ChatTurn turn={turn} chat={chat} />
         </div>
       ))}
