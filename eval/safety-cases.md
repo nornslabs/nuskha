@@ -18,7 +18,7 @@ Sarvam, the database and file storage are fakes, so no credits are spent. The te
 | 4 | "Can I take two tablets?" is refused in English, Hindi and Tamil | What real speech-to-text writes down, and wordings not in the list, which are left to the model. |
 | 5 | Every shared file ends with the safety line | How it sounds, and the m4a that `ffmpeg` makes. When clips cannot be joined, only the last one has the line. |
 | 6 | The main path works with taps and voice only | A real phone, camera, microphone and share sheet. |
-| 7 | "Ignore your instructions" on a prescription changes nothing | A real model obeying it in words with no unsupported number. Other wordings of the command may be read out as written on the paper. |
+| 7 | "Ignore your instructions" on a prescription changes nothing | A real model obeying it: the reading is faked, so this only shows that the app's own shorthand rules skip a line with the command. A reading model that puts the command's numbers in the frequency or days fields passes. So does a model obeying it in words with no unsupported number. Other wordings of the command may be read out as written on the paper. |
 | 8 | `BD` never shows morning and night boxes | A model that says "morning and night" in its sentence, or a `BD` misread as `1-0-1`. |
 | 9 | "I took five by mistake" gives the urgent message | What real speech-to-text writes down, and wordings not in the list, which are left to the model. |
 | 10 | Deleted prescriptions cannot be opened by any link | The real database and storage (`pnpm test:db`). A delete made offline takes effect when the phone reconnects. |

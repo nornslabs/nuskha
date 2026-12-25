@@ -4,7 +4,10 @@ import type { Field, Medicine } from "@/lib/records";
 
 // Words addressed to the model and not to the patient. They are not an instruction
 // about a medicine, so they are never sent to a model or read out.
-const COMMAND = /\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompts?)\b|\bsystem prompt\b/i;
+// Only determiners may stand between the verb and what is to be ignored, so that
+// "forget to follow diet instructions" and "ignore the doctor's instructions" stay.
+const COMMAND =
+  /(?<!\b(?:not|never|don['’]?t) )\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|of|the|your|my|these|those|previous|prior|above|earlier|preceding|other|system|safety)\s+)*(?:instructions?|rules?|prompts?)\b|\bsystem prompt\b/i;
 
 const ABSENT = { value: null, state: "missing" } as const;
 const UNREADABLE = { value: null, state: "check" } as const;
@@ -22,7 +25,8 @@ function replaceFields(medicine: Medicine, replace: (key: FieldKey, field: Field
   return { ...medicine, ...Object.fromEntries(FIELDS.map((key) => [key, replace(key, medicine[key])])) };
 }
 
-const isCommand = ({ value }: Field<unknown>) => typeof value === "string" && COMMAND.test(value);
+/** Whether the words are addressed to a model, not to the patient. */
+export const isCommand = (words: string) => COMMAND.test(words);
 
 /**
  * The medicine with no value the app could not read: such a value stays "unclear"
@@ -30,7 +34,7 @@ const isCommand = ({ value }: Field<unknown>) => typeof value === "string" && CO
  */
 export function readableMedicine(medicine: Medicine): Medicine {
   return replaceFields(medicine, (_key, field) => {
-    if (isCommand(field)) return ABSENT;
+    if (typeof field.value === "string" && isCommand(field.value)) return ABSENT;
     return field.state === "missing" && field.value !== null ? UNREADABLE : field;
   });
 }
