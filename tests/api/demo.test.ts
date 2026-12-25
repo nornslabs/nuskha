@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { POST } from "@/app/api/scan/route";
+import sample from "@/fixtures/demo-result.json";
 import { fakes } from "@/lib/fakes";
 
 const SAFETY_LINE =
@@ -74,4 +75,21 @@ test("limits the sample like any other scan", async () => {
   for (let i = 0; i < 10; i += 1) await askForSample();
 
   expect((await askForSample()).status).toBe(429);
+});
+
+test("does not serve a ready-made result that is not the expected shape", async () => {
+  vi.resetModules();
+  vi.doMock("@/fixtures/demo-result.json", () => ({
+    default: { ...sample, medicines: [{ name: "Amoxicillin" }] },
+  }));
+  const route = await import("@/app/api/scan/route");
+
+  const request = new Request("http://localhost/api/scan", {
+    method: "POST",
+    body: JSON.stringify({ sample: true }),
+    headers: { "content-type": "application/json" },
+  });
+
+  await expect(route.POST(request)).rejects.toThrow();
+  vi.doUnmock("@/fixtures/demo-result.json");
 });
