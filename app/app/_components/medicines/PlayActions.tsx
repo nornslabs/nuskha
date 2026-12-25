@@ -42,7 +42,7 @@ export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProp
 
   async function triggerCall() {
     if (!scan) return;
-    setCallNote("Calling your phone…");
+    setCallNote(TEXT.medicines.call.calling);
     try {
       const res = await fetch(`/api/scan/${scan.id}/call`, {
         method: "POST",
@@ -55,12 +55,12 @@ export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProp
         return;
       }
       if (!res.ok) {
-        setCallNote(data?.error === "outside_hours" ? "Calls are placed between 8 AM and 9 PM." : "Could not place call just now.");
+        setCallNote(data?.error === "outside_hours" ? TEXT.medicines.call.outsideHours : TEXT.medicines.call.failed);
         return;
       }
-      setCallNote("Call placed. Answer your phone.");
+      setCallNote(TEXT.medicines.call.placed);
     } catch {
-      setCallNote("Could not place call just now.");
+      setCallNote(TEXT.medicines.call.failed);
     }
   }
 
@@ -84,7 +84,7 @@ export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProp
       </div>
       {callingEnabled && (
         <Button variant="white" className="w-full" onClick={() => void triggerCall()}>
-          Call me
+          {TEXT.medicines.call.button}
         </Button>
       )}
       {callNote && <p role="status" className="text-label">{callNote}</p>}

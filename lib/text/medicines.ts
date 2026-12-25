@@ -48,4 +48,11 @@ export const medicines = {
   unsureLine: ", please confirm",
   noneHint: "Take another photo and check that every medicine line can be seen.",
   sendToFamily: "Send to family",
+  call: {
+    button: "Call me",
+    calling: "Calling your phone…",
+    placed: "Call placed. Answer your phone.",
+    outsideHours: "Calls are placed between 8 AM and 9 PM.",
+    failed: "Could not place call just now.",
+  },
 } as const;
