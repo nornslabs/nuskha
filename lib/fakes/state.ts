@@ -1,4 +1,5 @@
 import type { Message, Prescription, ShareLink } from "@/lib/records";
+import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import type { SarvamService, ServiceName } from "@/lib/services/types";
 
 export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
@@ -9,11 +10,15 @@ const createState = () => ({
   hanging: new Set<ServiceName>(),
   sarvamCalls: [] as SarvamCall[],
   sarvamFailures: new Map<SarvamOperation, Error[]>(),
+  sarvamJobStatuses: new Map<string, string>(),
+  sarvamJobResults: new Map<string, unknown>(),
   // Rate limit key to the times its slots expire.
   rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),
   messages: new Map<string, Message[]>(),
   shareLinks: new Map<string, ShareLink>(),
+  scanWorkflows: new Map<string, ScanWorkflowRecord>(),
+  scanLeases: new Map<string, { token: string; expiresAt: number }>(),
   files: new Map<string, { data: Uint8Array<ArrayBuffer>; contentType: string }>(),
 });
 

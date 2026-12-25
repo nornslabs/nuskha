@@ -1,0 +1,38 @@
+import { z } from "zod";
+import type { Prescription } from '@/lib/records';
+
+export const scanWorkflowStateSchema = z.strictObject({
+  firstPageOnly: z.boolean(),
+  gateJobId: z.string().nullable(),
+  readJobId: z.string().nullable(),
+  gateRequestKey: z.string(),
+  readRequestKey: z.string(),
+  confirmedReadAnyway: z.boolean(),
+  partial: z.boolean(),
+  lastProgressAt: z.iso.datetime({ offset: true }),
+});
+
+export type ScanWorkflowState = z.infer<typeof scanWorkflowStateSchema>;
+
+export type ScanWorkflowRecord = {
+  prescriptionId: string;
+  state: ScanWorkflowState;
+};
+
+export type ScanResult = {
+  id: string;
+  secret?: string;
+  status: Prescription['status'];
+  notSurePrescription: boolean;
+  firstPageOnly: boolean;
+  partial: boolean;
+  summary: string | null;
+  medicines: Prescription['medicines'];
+  timedOut: boolean;
+};
+
+export type PreparedDocument = {
+  data: Uint8Array<ArrayBuffer>;
+  contentType: 'image/jpeg' | 'application/pdf';
+  firstPageOnly: boolean;
+};

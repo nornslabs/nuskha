@@ -1,4 +1,5 @@
 import type { Medicine, Prescription } from "@/lib/records";
+import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService } from "@/lib/services/types";
 import { respond, state } from "./state";
 
@@ -49,6 +50,49 @@ export const fakeDatabase: DatabaseService = {
     const prescription = state.prescriptions.get(id);
     if (!prescription) return null;
     return structuredClone({ ...prescription, messages: state.messages.get(id) ?? [] });
+  },
+
+  async deletePrescription(id) {
+    await respond("database");
+    state.prescriptions.delete(id);
+    state.messages.delete(id);
+    state.scanWorkflows.delete(id);
+    state.scanLeases.delete(id);
+  },
+
+  async createScanWorkflow(workflow: ScanWorkflowRecord) {
+    await respond("database");
+    if (!state.prescriptions.has(workflow.prescriptionId)) throw new Error("fake database: no such prescription");
+    if (state.scanWorkflows.has(workflow.prescriptionId)) throw new Error("fake database: scan already exists");
+    state.scanWorkflows.set(workflow.prescriptionId, structuredClone(workflow));
+  },
+
+  async findScanWorkflow(id) {
+    await respond("database");
+    return structuredClone(state.scanWorkflows.get(id) ?? null);
+  },
+
+  async claimScanStep(id, leaseToken, leaseSeconds) {
+    await respond("database");
+    if (!state.scanWorkflows.has(id)) return false;
+    const current = state.scanLeases.get(id);
+    if (current && current.expiresAt > Date.now()) return false;
+    state.scanLeases.set(id, { token: leaseToken, expiresAt: Date.now() + leaseSeconds * 1_000 });
+    return true;
+  },
+
+  async finishScanStep(id, leaseToken, workflowState: ScanWorkflowState, prescription) {
+    await respond("database");
+    if (state.scanLeases.get(id)?.token !== leaseToken) return false;
+    const existing = state.prescriptions.get(id);
+    if (!existing) throw new Error("fake database: no such prescription");
+    const record: Prescription & { messages?: unknown } = { ...prescription };
+    delete record.messages;
+    record.medicines.forEach(assertFieldStates);
+    state.prescriptions.set(id, structuredClone({ ...record, createdAt: existing.createdAt, secretHash: existing.secretHash }));
+    state.scanWorkflows.set(id, { prescriptionId: id, state: structuredClone(workflowState) });
+    state.scanLeases.delete(id);
+    return true;
   },
 
   async addMessage(prescriptionId, message) {

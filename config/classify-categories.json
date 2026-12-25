@@ -1,3 +1,27 @@
 {
-  "TODO": "Insert the five categories from section 6.6 of the product spec."
+  "categories": [
+    {
+      "type": "prescription",
+      "description": "A doctor's or clinician's medicine instructions for one patient, including medicine names and directions for use."
+    },
+    {
+      "type": "pharmacy_bill",
+      "description": "A pharmacy invoice or receipt listing items sold, prices, taxes, or a total amount due."
+    },
+    {
+      "type": "lab_report",
+      "description": "Laboratory or diagnostic test results, with measured values, units, or reference ranges."
+    },
+    {
+      "type": "discharge_summary",
+      "description": "A hospital discharge or visit summary describing care, diagnoses, procedures, or follow-up."
+    },
+    {
+      "type": "other",
+      "description": "A document that does not fit any of the listed prescription or medical document categories."
+    }
+  ],
+  "unmatched_behavior": "other",
+  "unknown_policy": "return",
+  "label_mode": "single"
 }
