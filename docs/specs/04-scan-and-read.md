@@ -51,7 +51,7 @@ Flow: shrink to 1600 px long side and upload, gate, read, tidy, confidence, expl
 
 - **R4.11** Past a stop only via "Read it anyway" plus confirm; the banner stays.
 
-**Read:** **R4.12** schema = the Medicine shape in the parent issue, read from the paper only; generic name only if written; no patient name. **R4.13** default language setting and basic mode; advanced only if accuracy is poor. **R4.14** partial is shown as partial. **R4.15** no medicines is a result, not an error.
+**Read:** **R4.12** schema = the Medicine shape in the parent issue, read from the paper only; generic name only if written; also the patient's name and age, the doctor's name and the general advice, kept only when read clearly and used to speak to the patient. **R4.13** default language setting and basic mode; advanced only if accuracy is poor. **R4.14** partial is shown as partial. **R4.15** no medicines is a result, not an error.
 
 **Tidy:** **R4.16** follow the boxes table in the parent. **R4.17** keep the original line. **R4.18** if written pattern and read number disagree, keep the pattern, mark `check`. **R4.19** never change a name.
 

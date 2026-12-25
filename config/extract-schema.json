@@ -1,6 +1,10 @@
 {
   "type": "object",
   "properties": {
+    "patient_name": { "type": "string", "description": "The patient's name exactly as written; leave empty if not written." },
+    "patient_age": { "type": "string", "description": "The patient's age exactly as written; leave empty if not written." },
+    "doctor_name": { "type": "string", "description": "The doctor's name exactly as written; leave empty if not written." },
+    "general_advice": { "type": "string", "description": "Advice written for the whole prescription, not for one medicine; leave empty if none." },
     "medicines": {
       "type": "array",
       "description": "One object for each medicine line that is visibly written on the prescription. Return an empty array when no medicine lines are present. Do not infer or correct any value.",
