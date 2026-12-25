@@ -4,7 +4,7 @@ One command puts the test photos through the app's own scan (R10.1) and scores w
 
 ```bash
 pnpm eval            # every table
-pnpm eval reading    # one table: reading or gate
+pnpm eval reading    # one table: reading, gate or speed
 ```
 
 It needs `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `BLOB_READ_WRITE_TOKEN` in `.env.local`, the migrations applied, and no `NUSKHA_FAKES`. Each scan is deleted from the database and file storage once it is scored.
@@ -55,9 +55,15 @@ Every photo, prescriptions included, is uploaded and taken as far as the gate's 
 
 A `Wrong:` line above the table names each photo the gate got wrong.
 
+## The speed table
+
+10 runs, one at a time, over the labelled prescriptions in order, starting again from the first if there are fewer than 10. Each run is timed from sending the photo to the explanation being ready (spec 05), asking every 2 seconds as the screen does. Voice is not in it. It runs on your computer and not on a phone, so the upload from a phone is not in it either.
+
+The table gives the number of runs, how many finished and failed, the median and the slowest, then every run. A failed run is shown as `failed` and ranks behind every run that finished: the slowest is then `failed`, and so is the median if half of the runs or more failed. A `Run …: failed` line above the table says why.
+
 ## What may be published
 
-The printed table and the `Wrong:` lines hold counts and positions only. What the paper says and what the app read are in `.cache/eval/reading.md`, which is gitignored and must never be published.
+The printed tables and the `Wrong:` and `failed` lines hold counts, positions and times only. What the paper says and what the app read are in `.cache/eval/reading.md`, which is gitignored and must never be published.
 
 ## Adding a table
 

@@ -20,15 +20,21 @@ export type Scanned = {
   gateStopped: boolean;
 };
 
+type ScanOptions = {
+  stopAtGate?: boolean;
+  /** What the app does next with a finished scan, before it is deleted. */
+  onReady?: (id: string, secret: string | null) => Promise<void>;
+};
+
 /**
  * Takes one photo through the app's own scan, as the screen does: upload, then
- * poll until it is finished, or with `stopAtGate` until the gate has answered
+ * ask at once and every `pollMs` until it is finished, or with `stopAtGate` until the gate has answered
  * and before anything is spent on reading. Nothing of it is left in the database or storage.
  */
 export async function scanPhoto(
   photo: { data: Uint8Array<ArrayBuffer>; name: string; language: Language },
   pollMs: number,
-  { stopAtGate = false }: { stopAtGate?: boolean } = {},
+  { stopAtGate = false, onReady }: ScanOptions = {},
 ): Promise<Scanned> {
   const extension = extname(photo.name).toLowerCase();
   const file = new File([photo.data], `photo${extension}`, { type: TYPES[extension] });
@@ -38,6 +44,7 @@ export async function scanPhoto(
     const deadline = Date.now() + GIVE_UP_MS;
     let result: ScanResult = created;
     let gateStopped = false;
+    let polled = false;
     while (result.status !== "ready" && result.status !== "failed") {
       if (stopAtGate && (result.status === "rejected" || result.status === "reading")) {
         gateStopped = result.status === "rejected";
@@ -50,9 +57,11 @@ export async function scanPhoto(
         continue;
       }
       if (Date.now() > deadline) throw new Error("scan did not finish in time");
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      if (polled) await new Promise((resolve) => setTimeout(resolve, pollMs));
+      polled = true;
       result = (await pollScan(created.id, secret)) ?? result;
     }
+    if (result.status === "ready") await onReady?.(created.id, secret);
     return { result, gateStopped };
   } finally {
     await deletePrescriptionData(created.id, secret);
