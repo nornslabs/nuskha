@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { secretMatches } from "@/lib/access";
 import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
-import { speechText } from "@/lib/explain/speech";
+import { EXPRESSIVENESS, speechText } from "@/lib/explain/speech";
 import { sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
@@ -76,6 +76,7 @@ async function synthesizeWav(text: string, language: Language): Promise<Buffer> 
     language_code: language,
     speaker: VOICE_BY_LANGUAGE[language] as SpeakRequest["speaker"],
     pace: 1,
+    temperature: EXPRESSIVENESS,
     output_audio_codec: "wav",
   });
   const base64 = response.audios[0];
