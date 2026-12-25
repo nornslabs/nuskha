@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
+const nextConfig: NextConfig={
+  allowedDevOrigins: ['192.168.0.103'],
   /* config options here */
   experimental: {
     agentFeedback: true,

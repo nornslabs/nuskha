@@ -4,9 +4,10 @@ import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
-import { HomeMessageBox } from "../_components/HomeMessageBox";
+import { Composer } from "../_components/medicines/Composer";
 import { MedicinesView } from "../_components/medicines/MedicinesView";
 import { fromSample, type Shown } from "../_components/medicines/shown";
+import { useConversation } from "../_components/medicines/use-conversation";
 import { goToStart, useSheet } from "../_nav/navigation";
 import Home from "./home";
 import Reading from "./reading";
@@ -18,6 +19,7 @@ function Screen({ shown }: { shown: Shown }) {
   const { entry, flow } = useApp();
   const sheet = useSheet("language");
   const sample = entry.data.prescription;
+  const chat = useConversation(shown.scan, shown.language);
 
   function startOver() {
     flow.startOver();
@@ -38,13 +40,13 @@ function Screen({ shown }: { shown: Shown }) {
         }}
         onNewPrescription={startOver}
       />
-      <MedicinesView shown={shown} variant={entry.data.variant} onRetake={startOver} onSend={notYet} />
+      <MedicinesView shown={shown} chat={chat} variant={entry.data.variant} onRetake={startOver} onSend={notYet} />
       {/* Under a long list it stays at the bottom of the screen. */}
       <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary">
           {shown.safetyLine || TEXT.safetyLine}
         </p>
-        <HomeMessageBox />
+        <Composer chat={chat} />
       </footer>
     </>
   );
@@ -55,9 +57,9 @@ export default function Medicines() {
   const sample = entry.data.prescription;
   if (sample) return <Screen shown={fromSample(sample)} />;
 
-  const { scan, explanation, language } = flow;
+  const { scan, explanation } = flow;
   if (scan && explanation) {
-    return <Screen shown={{ ...explanation, scan, language, person: null, messages: [] }} />;
+    return <Screen key={scan.id} shown={{ ...explanation, scan, person: null, messages: [] }} />;
   }
   // Still being read, for example after a reload, or nothing at all.
   return scan || flow.uploading ? <Reading /> : <Home />;

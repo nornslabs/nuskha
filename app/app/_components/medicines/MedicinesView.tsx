@@ -11,6 +11,7 @@ import { MedicineList } from "./MedicineList";
 import { PaperSnippet } from "./PaperSnippet";
 import { PlayActions } from "./PlayActions";
 import type { Shown } from "./shown";
+import { isAnswerKey, type Conversation } from "./use-conversation";
 
 const BANNER = "rounded-2xl border border-warning bg-card p-3 text-warning";
 
@@ -45,6 +46,7 @@ function NoMedicines({ onRetake }: { onRetake: () => void }) {
 
 type MedicinesViewProps = {
   shown: Shown;
+  chat: Conversation;
   /** A test-menu state: "audio-loading" or "audio-failed". */
   variant?: string;
   onRetake: () => void;
@@ -63,12 +65,14 @@ function testAudio(variant: string | undefined): Clip["load"] | null {
   };
 }
 
-export function MedicinesView({ shown, variant, onRetake, onSend }: MedicinesViewProps) {
+export function MedicinesView({ shown, chat, variant, onRetake, onSend }: MedicinesViewProps) {
   const player = useClipPlayer();
   const { play } = player;
   const lang = shown.language.slice(0, 2);
   const clips = usePrescriptionClips(shown.scan, shown.medicines.length);
   const heard = player.status === "playing" ? player.key : null;
+  // An answer being heard, or failing, is not the prescription's audio.
+  const own: typeof player = isAnswerKey(player.key) ? { ...player, key: null, status: "idle" } : player;
 
   useEffect(() => {
     const load = testAudio(variant);
@@ -88,10 +92,10 @@ export function MedicinesView({ shown, variant, onRetake, onSend }: MedicinesVie
             {shown.summary}
           </p>
           <MedicineList medicines={shown.medicines} lang={lang} playingKey={heard} />
-          <PlayActions player={player} onPlayAll={() => play(clips.all)} onSend={onSend} />
+          <PlayActions player={own} onPlayAll={() => play(clips.all)} onSend={onSend} />
         </>
       )}
-      <ChatTurns messages={shown.messages} />
+      <ChatTurns chat={chat} />
     </main>
   );
 }
