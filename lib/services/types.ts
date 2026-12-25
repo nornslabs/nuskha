@@ -82,6 +82,15 @@ export type DatabaseService = Service & {
   /** Returns expired links too: the caller decides what expiry means. */
   findShareLink(token: string): Promise<ShareLink | null>;
   /**
+   * Removes prescriptions older than 24h and share links past their expiry,
+   * returning storage paths that should be deleted.
+   */
+  purgeExpired(now?: Date): Promise<{
+    deletedPrescriptions: number;
+    deletedShareLinks: number;
+    storagePaths: string[];
+  }>;
+  /**
    * Takes one slot under `key`, allowing at most `limit` in any window of
    * `windowSeconds`, counted across every server instance. A refusal takes none.
    */
