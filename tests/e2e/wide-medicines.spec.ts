@@ -14,6 +14,8 @@ const menu = (page: Page) => page.getByRole("navigation", { name: "Menu" });
 
 /** The content and the foot with the message box are one column, centred beside the side menu. */
 async function expectColumn(page: Page, width: number) {
+  // The panel is drawn after the resize, not during it, so wait for it before measuring.
+  await expect(page.getByRole("complementary")).toHaveCount(panelAt(width) ? 1 : 0);
   const side = await boxOf(menu(page).locator(".."));
   const area = width - side.width - panelAt(width);
   const main = Math.min(COLUMN, area);
