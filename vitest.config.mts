@@ -5,12 +5,17 @@ import { defineConfig } from "vitest/config";
 // Browser tests live in tests/e2e as *.spec.ts and belong to Playwright.
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL(".", import.meta.url)),
+      // Next resolves this itself; outside Next it needs pointing at the no-op.
+      "server-only": "next/dist/compiled/server-only/empty.js",
+    },
   },
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
     restoreMocks: true,
     unstubEnvs: true,
+    unstubGlobals: true,
   },
 });
