@@ -1,12 +1,11 @@
-// A small copy of each prescription's photo, kept on the device for at most 24
-// hours (R7.2, R8.3). It is only ever shown: nothing sends it anywhere. Nothing
-// here rejects: with a full or unavailable store there is simply no copy, and a
-// delete that fails is logged and tried again.
+// A small copy of each prescription's photo, kept on the device so it always
+// shows in conversations until the patient explicitly deletes it (R7.2, R8.3).
+// It is only ever shown: nothing sends it anywhere. Nothing here rejects: with
+// a full or unavailable store there is simply no copy, and a delete that fails
+// is logged and tried again.
 import { deviceStore } from "./idb";
 
-const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
-
-/** `image` is null once removed for age, so that the panel can say why it is gone. */
+/** Kept photo record on the device. */
 export type KeptPhoto = { keptAt: number; image: Blob | null };
 
 const transact = deviceStore("nuskha-photos", "photos");
@@ -55,15 +54,12 @@ async function retryDeletes(): Promise<void> {
   }
 }
 
-const isDue = ({ keptAt, image }: KeptPhoto) => image !== null && Date.now() - keptAt >= KEPT_FOR_MS;
-
-/** A copy that is due is never handed out, even before it has been removed. */
+/** Reads the kept copy for a prescription from device storage. */
 export async function readPhoto(id: string): Promise<KeptPhoto | null> {
   // Deleted as far as the patient is concerned, even while it is still there.
   if (undeleted().some((other) => other === id || other === ALL)) return null;
   try {
-    const kept = (await transact<KeptPhoto | undefined>("readonly", (store) => store.get(id))) ?? null;
-    return kept && isDue(kept) ? { ...kept, image: null } : kept;
+    return (await transact<KeptPhoto | undefined>("readonly", (store) => store.get(id))) ?? null;
   } catch (error) {
     console.warn("Photo copy not read:", id, error);
     return null;
@@ -94,38 +90,7 @@ export async function deletePhotos(id: string = ALL): Promise<void> {
   }
 }
 
-/** Goes through the copies that are due, in one transaction. */
-async function onDue(remove: (cursor: IDBCursorWithValue) => void): Promise<boolean> {
-  let found = false;
-  await transact("readwrite", (store) => {
-    const request = store.openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      if (isDue(cursor.value as KeptPhoto)) {
-        found = true;
-        remove(cursor);
-      }
-      cursor.continue();
-    };
-    return null;
-  });
-  return found;
-}
-
-/** Removes every copy that has been kept for 24 hours. */
+/** Retries any pending explicit deletions; never auto-removes conversation photos. */
 export async function removeDuePhotos(): Promise<void> {
   await retryDeletes();
-  try {
-    const found = await onDue((cursor) => cursor.update({ ...(cursor.value as KeptPhoto), image: null }))
-      // With no room even to note why, the photo still has to go.
-      .catch((error: unknown) => {
-        console.warn("Removal of an old photo not noted, so the whole entry goes:", error);
-        return onDue((cursor) => cursor.delete());
-      });
-    if (found) changed();
-  } catch (error) {
-    // Tried again at the next check.
-    console.error("Old photo copies not removed:", error);
-  }
 }

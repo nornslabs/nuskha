@@ -2,7 +2,7 @@
 import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
-import { dropPhotoCopy, keepPhoto } from "../../_photo/keep-photo";
+import { keepPhoto } from "../../_photo/keep-photo";
 import { stoppedOffline } from "../../_nav/navigation";
 import * as api from "../scan-api";
 import { BLANK_VIEW, type Show } from "./view";
@@ -30,13 +30,7 @@ type Needs = {
 
 /** The copy the device keeps of what is sent. The one before is left behind. */
 function usePhotoCopy(photo: Photo | null) {
-  // The 24 hours a copy is kept run from the sending, however often it is made.
   const sentAt = useRef(0);
-
-  function dropLeft() {
-    const left = api.savedScan();
-    if (left) void dropPhotoCopy(left.id);
-  }
 
   function keep(id: string, file: File) {
     sentAt.current = Date.now();
@@ -49,7 +43,7 @@ function usePhotoCopy(photo: Photo | null) {
     if (photo) void keepPhoto(id, photo.file, sentAt.current);
   }
 
-  return { dropLeft, keep, keepAgain };
+  return { keep, keepAgain };
 }
 
 export function useUpload({ language, show, setScan, generationRef, onStart }: Needs) {
@@ -74,7 +68,6 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     generationRef.current += 1;
     const asked = generationRef.current;
     const joinConversationId = targetConversationId?.trim() || null;
-    copy.dropLeft();
     if (!joinConversationId) api.forgetConversationId();
     setScan(null);
     show(BLANK_VIEW);
