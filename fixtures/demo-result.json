@@ -127,6 +127,7 @@
     }
   ],
   "summary": "Two medicines, each for 5 days.",
+  "explanationSummary": "Here is what your prescription says.",
   "safetyLine": "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
   "notSurePrescription": false,
   "messages": []

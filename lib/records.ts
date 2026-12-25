@@ -67,6 +67,7 @@ export const prescriptionSchema = z.object({
   status: statusSchema,
   medicines: z.array(medicineSchema),
   summary: z.string().nullable(),
+  explanationSummary: z.string().nullable(),
   safetyLine: z.string().nullable(),
   notSurePrescription: z.boolean(),
   /** Where the photo is in file storage, until it is deleted. */

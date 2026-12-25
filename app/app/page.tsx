@@ -1,44 +1,31 @@
+"use client";
+
 import { AppHeader } from "@/components/AppHeader";
-import { Button } from "@/components/design/Button";
-import { DottedCapsule } from "@/components/design/DottedCapsule";
 import { Haze } from "@/components/design/Haze";
-import { Icon } from "@/components/design/Icon";
-import { CAMERA } from "@/components/design/icons";
+import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
 import { HomeMessageBox } from "./_components/HomeMessageBox";
-
-const PICTURE = "M4 5h16v14H4ZM4 17l5-5 4 4 3-3 4 4M15.5 9.5h.01";
+import { HomeScreen } from "./_components/HomeScreen";
+import { ScanScreen } from "./_components/ScanScreen";
+import { useScanFlow } from "./_components/use-scan-flow";
 
 export default function AppPage() {
-  const words = TEXT.home;
+  const flow = useScanFlow();
+  const home = !flow.scan;
 
   return (
     <div className="relative isolate mx-auto flex w-full max-w-md flex-1 flex-col">
-      <Haze size="top" />
-      <AppHeader title={TEXT.appName} />
-      <main className="flex flex-1 flex-col px-5">
-        {/* Shrinks on a short screen, so the buttons stay in view. */}
-        <DottedCapsule label={words.capsule} className="mx-auto mt-1 max-w-[42dvh]" />
-        <div className="min-h-4 flex-1" />
-        <h1 className="animate-rise text-home">
-          {words.headline} <span className="block text-ink-faded">{words.headlineFaded}</span>
-        </h1>
-        <div className="min-h-4 flex-1" />
-        {/* They wrap when large text leaves no room for both on one line. */}
-        <div className="flex flex-wrap gap-2">
-          <Button className="animate-rise flex-[3] [animation-delay:120ms]">
-            <Icon d={CAMERA} />
-            {words.takePhoto}
-          </Button>
-          <Button variant="white" className="animate-rise flex-[2] [animation-delay:240ms]">
-            <Icon d={PICTURE} />
-            {words.upload}
-          </Button>
-        </div>
-      </main>
-      <footer className="px-3 pt-3.5 pb-3.5">
-        <p className="mb-3 px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
-        <HomeMessageBox />
+      <Haze size={home ? "top" : "strip"} />
+      <AppHeader
+        title={TEXT.appName}
+        language={home ? { value: flow.language, onChange: flow.setLanguage } : undefined}
+        onNewPrescription={flow.startOver}
+      />
+      {home ? <HomeScreen error={flow.error} onFile={(file) => void flow.upload(file)} /> : <ScanScreen flow={flow} />}
+      {/* Under a long explanation it stays at the bottom of the screen. */}
+      <footer className={classNames("px-3 pt-3.5 pb-3.5", !home && "sticky bottom-0 bg-page")}>
+        <p className={classNames("px-2 text-safety text-ink-secondary", home && "mb-3")}>{TEXT.safetyLine}</p>
+        {home && <HomeMessageBox />}
       </footer>
     </div>
   );

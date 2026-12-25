@@ -72,6 +72,35 @@ export const fakeDatabase: DatabaseService = {
     return structuredClone(state.scanWorkflows.get(id) ?? null);
   },
 
+  async claimSpeechCache({ key, path, leaseToken, leaseSeconds }) {
+    await respond("database");
+    const current = state.speechCache.get(key);
+    if (current && current.path !== path) throw new Error("fake database: cache path mismatch");
+    if (current?.ready) return "ready";
+    if (current?.token && current.expiresAt > Date.now()) return "pending";
+    state.speechCache.set(key, {
+      path,
+      token: leaseToken,
+      expiresAt: Date.now() + leaseSeconds * 1_000,
+      ready: false,
+    });
+    return "claimed";
+  },
+
+  async completeSpeechCache(key, leaseToken) {
+    await respond("database");
+    const current = state.speechCache.get(key);
+    if (!current || current.token !== leaseToken) return false;
+    state.speechCache.set(key, { ...current, token: null, expiresAt: 0, ready: true });
+    return true;
+  },
+
+  async releaseSpeechCache(key, leaseToken) {
+    await respond("database");
+    const current = state.speechCache.get(key);
+    if (current?.token === leaseToken && !current.ready) state.speechCache.delete(key);
+  },
+
   async claimScanStep(id, leaseToken, leaseSeconds) {
     await respond("database");
     if (!state.scanWorkflows.has(id)) return false;

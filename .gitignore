@@ -51,3 +51,5 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+/docs/agents/context.md

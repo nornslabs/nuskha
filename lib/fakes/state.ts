@@ -8,10 +8,12 @@ export type SarvamCall = { operation: SarvamOperation; request: Record<string, u
 const createState = () => ({
   failures: new Map<ServiceName, Error>(),
   hanging: new Set<ServiceName>(),
+  serviceWaiters: new Map<ServiceName, Array<() => void>>(),
   sarvamCalls: [] as SarvamCall[],
   sarvamFailures: new Map<SarvamOperation, Error[]>(),
   sarvamJobStatuses: new Map<string, string>(),
   sarvamJobResults: new Map<string, unknown>(),
+  sarvamChatResponses: [] as unknown[],
   // Rate limit key to the times its slots expire.
   rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),
@@ -19,6 +21,7 @@ const createState = () => ({
   shareLinks: new Map<string, ShareLink>(),
   scanWorkflows: new Map<string, ScanWorkflowRecord>(),
   scanLeases: new Map<string, { token: string; expiresAt: number }>(),
+  speechCache: new Map<string, { path: string; token: string | null; expiresAt: number; ready: boolean }>(),
   files: new Map<string, { data: Uint8Array<ArrayBuffer>; contentType: string }>(),
 });
 
@@ -36,7 +39,11 @@ export function resetState() {
 
 /** Behaves as the test asked this service to: answers, fails or hangs. */
 export async function respond(name: ServiceName): Promise<void> {
-  if (state.hanging.has(name)) await new Promise<never>(() => {});
+  if (state.hanging.has(name)) {
+    await new Promise<void>((resolve) => {
+      state.serviceWaiters.set(name, [...(state.serviceWaiters.get(name) ?? []), resolve]);
+    });
+  }
   const failure = state.failures.get(name);
   if (failure) throw failure;
 }
