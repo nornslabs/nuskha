@@ -21,7 +21,18 @@ export default function AppPage() {
         language={home ? { value: flow.language, onChange: flow.setLanguage } : undefined}
         onNewPrescription={flow.startOver}
       />
-      {home ? <HomeScreen error={flow.error} onFile={(file) => void flow.upload(file)} /> : <ScanScreen flow={flow} />}
+      {home ? (
+        <HomeScreen
+          error={flow.error}
+          onFile={(file) => void flow.upload(file)}
+          savedItems={flow.savedItems}
+          onOpenSaved={flow.openSaved}
+          onDeleteOne={(item) => void flow.deleteSaved(item)}
+          onDeleteAll={() => void flow.deleteAllSaved()}
+        />
+      ) : (
+        <ScanScreen flow={flow} />
+      )}
       {/* Under a long explanation it stays at the bottom of the screen. */}
       <footer className={classNames("px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]", !home && "sticky bottom-0 bg-page")}>
         <p className={classNames("px-2 text-safety text-ink-secondary", home && "mb-3")}>{TEXT.safetyLine}</p>
