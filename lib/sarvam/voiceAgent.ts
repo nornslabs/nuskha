@@ -78,6 +78,7 @@ export async function placeOutboundCall({
     const connectionId = process.env.SARVAM_TELEPHONY_CONNECTION_ID!.trim();
     const agentPhoneNumber = process.env.SARVAM_AGENT_PHONE_NUMBER!.trim();
 
+    const parsedVersion = /^\d+$/.test(appVersion) ? Number(appVersion) : appVersion;
     const response = await fetch(
       `https://apps.sarvam.ai/api/outbounds/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/outbounds`,
       {
@@ -89,7 +90,7 @@ export async function placeOutboundCall({
         body: JSON.stringify({
           app_config: {
             app_id: appId,
-            app_version: appVersion,
+            app_version: parsedVersion,
             connection_config: {
               connection_id: connectionId,
               agent_phone_number: agentPhoneNumber,
@@ -102,16 +103,22 @@ export async function placeOutboundCall({
           user_config: {
             user_phone_number: to,
           },
-          webhook_config: {
-            url: webhookUrl,
-            metadata: { scan_id: scanId, kind },
-          },
+          ...(baseUrl.startsWith("https://")
+            ? {
+                webhook_config: {
+                  url: webhookUrl,
+                  metadata: { scan_id: scanId, kind },
+                },
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(15_000),
       },
     );
 
     if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(`sarvam: outbound failed (${response.status}): ${detail}`);
       throw Object.assign(new Error(`sarvam outbound failed (${response.status})`), {
         status: response.status,
       });
