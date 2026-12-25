@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
 import { TEXT } from "@/lib/text";
-import { goToStart, useSheet } from "../../_nav/navigation";
+import { goToStart, navigate, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
@@ -54,6 +54,7 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
           onClose: sheet.close,
         }}
         onNewPrescription={startOver}
+        onMenu={() => navigate("saved")}
       />
       <Body shown={shown} chat={chat} startOver={startOver} />
       {/* Under a long list it stays at the bottom of the screen. */}

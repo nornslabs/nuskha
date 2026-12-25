@@ -73,6 +73,8 @@ export async function sendQuestion({ key, seed, text, language, answer }: Questi
   );
   try {
     const reply = await answer();
+    // Deleted while it was on its way.
+    if (!conversations.has(key)) return;
     update(key, (old) => {
       const turns = withTurn(old.turns, { ...reply, from: "nuskha" });
       // With no conversation on screen, a late answer stays silent.
@@ -80,9 +82,17 @@ export async function sendQuestion({ key, seed, text, language, answer }: Questi
       return { turns, pending: false, unheard, error: reply.load ? null : TEXT.chat.noSpeech };
     });
   } catch (error) {
+    if (!conversations.has(key)) return;
     const missing = error instanceof Error && error.message === "not_found";
     update(key, () => ({ pending: false, error: missing ? TEXT.chat.addFirst : TEXT.chat.failed }));
   }
+}
+
+/** Drops what was asked about one deleted prescription, or about all of them. */
+export function forgetConversations(key?: string) {
+  const kept = key === undefined ? [] : [...conversations].filter(([other]) => other !== key);
+  conversations = new Map(kept);
+  listeners.forEach((listener) => listener());
 }
 
 export const answerHeard = (key: string) => update(key, () => ({ unheard: null }));

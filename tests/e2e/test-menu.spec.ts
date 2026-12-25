@@ -23,6 +23,9 @@ const ENTRIES = [
   { entry: "Answers", shows: "Can I take two tablets?" },
   { entry: "Answers: Hindi", shows: "आपके पर्चे में यह जानकारी नहीं है। कृपया अपने फार्मासिस्ट से पूछें।" },
   { entry: "Home: question before a prescription", shows: "Please add your prescription first." },
+  { entry: "Saved prescriptions", shows: "Your prescriptions" },
+  { entry: "Saved prescriptions: none", shows: "No saved prescriptions yet" },
+  { entry: "Saved prescriptions: confirm delete", shows: "Delete this prescription?" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {

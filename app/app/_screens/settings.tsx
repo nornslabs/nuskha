@@ -10,6 +10,7 @@ import { TEXT_SIZES } from "@/lib/design/text-size";
 import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
 import { LANGUAGE_OPTIONS } from "../_components/language-options";
+import { useDeleteEverything } from "../_components/use-delete-everything";
 import { navigate } from "../_nav/navigation";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode } from "../_store/answer-mode";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
@@ -42,6 +43,7 @@ function Row({ icon, label, onClick, danger }: RowProps) {
 }
 
 export default function Settings() {
+  const deleteEverything = useDeleteEverything();
   const answerMode = useAnswerMode();
   const speed = useSpeed();
   const textSize = useSavedTextSize();
@@ -58,12 +60,13 @@ export default function Settings() {
         <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
         <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
         <div>
-          {/* Install (#52) and deleting (#51) come with later tickets. */}
+          {/* Install comes with #52. */}
           <Row icon={DOWNLOAD} label={words.install} />
           <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
-          <Row icon={TRASH} label={words.deleteEverything} danger />
+          <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
         </div>
       </main>
+      {deleteEverything.confirm}
     </>
   );
 }

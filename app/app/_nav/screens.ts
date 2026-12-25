@@ -19,7 +19,7 @@ export type ScreenId =
   | "test-menu";
 
 /** The sheets that slide over a screen. */
-export type SheetId = "language" | "medicine" | "share";
+export type SheetId = "language" | "medicine" | "share" | "delete";
 
 /**
  * What a screen is shown with, kept in the history entry, so it must be plain
@@ -32,6 +32,8 @@ export type ScreenData = {
   prescription?: SavedPrescription;
   /** The saved prescriptions, newest first. */
   saved?: readonly SavedPrescription[];
+  /** The saved prescription the delete sheet asks about. */
+  deleting?: string;
   /** Which medicine the medicine sheet shows. */
   medicine?: number;
   /** A screen's extra state, such as "audio-loading". */
