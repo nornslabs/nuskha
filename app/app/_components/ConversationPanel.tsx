@@ -63,23 +63,30 @@ export function ConversationPanel({
   const [microphoneOff, setMicrophoneOff] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [audioCue, setAudioCue] = useState<{ id: number; data: string } | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const stopTimerRef = useRef<number | null>(null);
   const nextId = useRef(0);
 
+  function ensureAudio(): HTMLAudioElement {
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.setAttribute("playsinline", "");
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  }
+
   async function play(data: string) {
-    const audio = new Audio(`data:audio/wav;base64,${data}`);
+    const audio = ensureAudio();
+    audio.pause();
+    audio.src = `data:audio/wav;base64,${data}`;
     try {
       await audio.play();
     } catch {
       setError("Tap Play answer to hear it. You can still read the answer.");
     }
   }
-
-  useEffect(() => {
-    if (audioCue) void play(audioCue.data);
-  }, [audioCue]);
 
   function stopRecording(discard: boolean) {
     const active = recordingRef.current;
@@ -179,6 +186,8 @@ export function ConversationPanel({
   async function sendQuestion(question: string) {
     const text = question.trim();
     if (!text || pending) return;
+    // Prime the audio element inside the user's tap/submit gesture for Android/iOS autoplay.
+    ensureAudio();
     setError(null);
     setComposerText("");
     const patientMessage: ConversationMessage = { id: ++nextId.current, from: "patient", text, language };
@@ -201,7 +210,7 @@ export function ConversationPanel({
         kind: result.kind, sources: result.sources, audio: result.audio,
       };
       setMessages((current) => [...current, assistantMessage]);
-      if (result.audio) setAudioCue({ id: assistantMessage.id, data: result.audio });
+      if (result.audio) void play(result.audio);
       else setError("Speech is unavailable right now. You can still read the answer.");
     } catch {
       setError("I could not answer just now. Please try again.");
