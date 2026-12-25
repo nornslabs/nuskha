@@ -5,6 +5,7 @@ export const PLAY = "M8 5v14l11-7Z";
 export const STOP = "M7 7h10v10H7Z";
 export const CROSS = "M6 6l12 12M18 6 6 18";
 export const MIC = "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4";
+export const CHEVRON_LEFT = "M15 5l-7 7 7 7";
 export const CHEVRON_RIGHT = "M9 6l6 6-6 6";
 export const DOWNLOAD = "M12 4v11M7 11l5 5 5-5M5 20h14";
 export const LOCK = "M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
