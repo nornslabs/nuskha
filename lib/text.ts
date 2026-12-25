@@ -39,6 +39,20 @@ export const TEXT = {
     timesPerDay: (count: number) => (count === 1 ? "Once a day" : `${count} times a day`),
     whenNeeded: "Only when needed",
   },
+  header: {
+    menu: "Menu",
+    // The chosen language, until there is a way to choose one (Phase 3).
+    languageName: "English",
+    language: (name: string) => `Language: ${name}`,
+    newPrescription: "New prescription",
+  },
+  home: {
+    capsule: "Spin the capsule",
+    headline: "Your prescription,",
+    headlineFaded: "explained",
+    takePhoto: "Take photo",
+    upload: "Upload",
+  },
   close: "Close",
   settings: {
     answers: "Answers",

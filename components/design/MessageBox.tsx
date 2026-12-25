@@ -35,6 +35,7 @@ function MicOrSend({ typed, onMic }: { typed: boolean; onMic: () => void }) {
   return (
     <span data-paused={hidden || undefined} className="relative flex">
       <IconButton
+        className="size-11!"
         type={typed ? "submit" : "button"}
         label={typed ? words.send : words.speak}
         onClick={typed ? undefined : onMic}
@@ -60,8 +61,8 @@ export function MessageBox({ onSend, onAdd, onMic }: MessageBoxProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex items-end gap-1 rounded-4xl border border-hairline bg-card p-2">
-      <IconButton variant="text" label={words.add} onClick={onAdd}>
+    <form onSubmit={submit} className="flex items-end gap-1 rounded-4xl border border-hairline bg-card p-1">
+      <IconButton variant="text" className="size-11!" label={words.add} onClick={onAdd}>
         <Icon d={ADD} />
       </IconButton>
       {/* Grows with the text, so a long question or a large placeholder is never cut. */}
@@ -72,7 +73,7 @@ export function MessageBox({ onSend, onAdd, onMic }: MessageBoxProps) {
         onKeyDown={sendOnEnter}
         aria-label={words.placeholder}
         placeholder={words.placeholder}
-        className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none self-center rounded-3xl px-1 py-3 text-body placeholder:text-ink-secondary"
+        className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none self-center rounded-3xl px-0.5 py-2.5 text-body placeholder:text-ink-secondary"
       />
       <MicOrSend typed={message !== ""} onMic={onMic} />
     </form>
