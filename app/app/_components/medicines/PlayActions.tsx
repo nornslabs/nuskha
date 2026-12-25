@@ -73,20 +73,20 @@ export function PlayActions({ player, scan, onPlayAll, onSend }: PlayActionsProp
     <div ref={area} className="flex flex-col gap-2">
       {/* They wrap when large text leaves no room for both on one line. */}
       <div className="flex flex-wrap gap-2">
-        <Button className="flex-1" onClick={busy ? player.stop : onPlayAll}>
+        <Button className="flex-1 whitespace-nowrap" onClick={busy ? player.stop : onPlayAll}>
           <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
           {busy ? words.stop : words.playAll}
         </Button>
-        <Button variant="white" className="flex-1" onClick={onSend}>
+        <Button variant="white" className="flex-1 whitespace-nowrap" onClick={onSend}>
           <Icon d={SEND} />
           {TEXT.medicines.sendToFamily}
         </Button>
-        {callingEnabled && (
-          <Button variant="white" onClick={() => void triggerCall()}>
-            Call me
-          </Button>
-        )}
       </div>
+      {callingEnabled && (
+        <Button variant="white" className="w-full" onClick={() => void triggerCall()}>
+          Call me
+        </Button>
+      )}
       {callNote && <p role="status" className="text-label">{callNote}</p>}
       <p role="status" className="text-label">
         {player.status === "loading" && words.loadingAudio}
