@@ -95,6 +95,20 @@ describe("medicine card", () => {
     expect(words.join()).not.toContain("15");
   });
 
+  test("says unclear, never not written, for something written that cannot be read", () => {
+    const unreadable = { value: null, state: "check" as const };
+    const { words } = card({ strength: unreadable, foodTiming: unreadable, days: unreadable });
+
+    expect(words).toContain("Strength unclear, ask");
+    expect(words).toContain("Food timing unclear, ask");
+    expect(words).toContain("Days unclear, ask");
+    expect(words.join()).not.toContain("not written");
+    expect(card({ name: unreadable }).words).toContain("Name unclear, ask");
+    expect(card({ boxes: notWritten, frequency: unreadable, timesPerDay: unreadable }).words).toContain(
+      "How often unclear, ask",
+    );
+  });
+
   test("asks about a name it cannot read", () => {
     expect(card({ name: notWritten }).words).toContain("Name not written, ask");
   });

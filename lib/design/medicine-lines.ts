@@ -16,8 +16,10 @@ export type CardLine = { text: string; warning: boolean };
 type Field<T> = { value: T | null; state: "ok" | "check" | "missing" };
 
 function line<T>(name: string, { value, state }: Field<T>, format: (value: T) => string): CardLine {
-  if (value === null) return { text: WORDS.notWritten(name), warning: true };
-  if (state === "missing") return { text: WORDS.unclear(name), warning: true };
+  // Only an empty value marked missing was not on the paper. Any other state
+  // means something was written there, even if it could not be read.
+  if (value === null && state === "missing") return { text: WORDS.notWritten(name), warning: true };
+  if (value === null || state === "missing") return { text: WORDS.unclear(name), warning: true };
   if (state === "check") return { text: WORDS.confirm(format(value)), warning: true };
   return { text: format(value), warning: false };
 }
