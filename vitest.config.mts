@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Server API seam: route handlers run in Node, as they do on the server.
 // Browser tests live in tests/e2e as *.spec.ts and belong to Playwright.
@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, ".claude/**"],
+    setupFiles: ["tests/setup.ts"],
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
