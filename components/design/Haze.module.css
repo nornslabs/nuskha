@@ -29,6 +29,19 @@
 .fill > * {
   --u: min(1px, 100cqh / 620);
 }
+/* A wider screen's picture box lets it cover the whole screen, so it grows with the height. */
+@media (min-width: 45rem) {
+  .fill > * {
+    --u: calc(100cqh / 844);
+  }
+}
+/* From 1100 wide it keeps to the right, as `top` does. */
+@media (min-width: 68.75rem) {
+  .fill {
+    left: 30%;
+    mask-image: linear-gradient(to right, transparent, #000 35%);
+  }
+}
 
 .shape {
   position: absolute;

@@ -24,7 +24,7 @@ function Controls({ question }: { question: Question }) {
   const again = question.problem !== null && !question.recording;
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 tablet:mx-auto tablet:w-full tablet:max-w-85">
       <IconButton variant="white" className="size-15!" label={TEXT.voice.cancel} onClick={question.cancel}>
         <Icon d={CROSS} />
       </IconButton>
@@ -53,17 +53,20 @@ function Listening({ shown }: { shown: Shown }) {
       <div className="flex flex-1 flex-col">
         <BackHeader />
         <main className="flex flex-1 flex-col px-5">
-          <h1 className="text-home">
-            <span className="block">{TEXT.voice.listening}</span>
-            <span className="block text-ink/70">{TEXT.language.englishNames[shown.language]}</span>
+          <h1 className="text-home tablet:text-center tablet:text-[calc(52px*var(--text-scale))]">
+            <span className="block tablet:inline">{TEXT.voice.listening}</span>{" "}
+            <span className="block text-ink/70 tablet:inline">
+              <span className="hidden tablet:inline">{TEXT.voice.in} </span>
+              {TEXT.language.englishNames[shown.language]}
+            </span>
           </h1>
           <div className="flex flex-1 items-center justify-center py-4">
-            <VoiceWave label={TEXT.voice.level} level={question.level} className="max-w-[min(100%,48dvh)]" />
+            <VoiceWave label={TEXT.voice.level} level={question.level} className="max-w-[min(100%,48dvh)] tablet:max-w-[min(28rem,48dvh)] large:max-w-[min(25rem,48dvh)]" />
           </div>
         </main>
       </div>
       <footer className="flex flex-col gap-5 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-        <p role="status" lang={shown.scan ? undefined : "en"} className="min-h-7 text-medicine font-normal">
+        <p role="status" lang={shown.scan ? undefined : "en"} className="min-h-7 text-medicine font-normal tablet:text-center tablet:text-section tablet:font-normal">
           {words}
         </p>
         <Controls question={question} />
