@@ -1,0 +1,20 @@
+{
+  "prescriptions": [
+    {
+      "photo": "rx-01.jpg",
+      "language": "en-IN",
+      "medicines": [
+        { "name": "Examplol", "strength": "500 mg", "timesADay": "1-0-1", "food": "after", "days": 5 },
+        { "name": "Samplazine", "strength": "", "timesADay": 2, "food": "", "days": "" }
+      ]
+    },
+    {
+      "photo": "rx-02.jpg",
+      "language": "hi-IN",
+      "medicines": [{ "name": "Demotide", "strength": "?", "timesADay": "sos", "food": "before", "days": "?" }]
+    }
+  ],
+  "bills": ["bill-01.jpg"],
+  "labReports": ["lab-01.jpg"],
+  "junk": ["junk-01.jpg"]
+}

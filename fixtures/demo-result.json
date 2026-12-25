@@ -1,5 +1,5 @@
 {
-  "id": "demo-sample",
+  "id": "demo-clear",
   "createdAt": "2026-12-25T00:00:00.000Z",
   "person": null,
   "language": "en-IN",
@@ -47,7 +47,7 @@
         "state": "ok"
       },
       "foodTiming": {
-        "value": "After food",
+        "value": "After",
         "state": "ok"
       },
       "days": {
@@ -107,7 +107,7 @@
         "state": "ok"
       },
       "foodTiming": {
-        "value": "Before food",
+        "value": "Before",
         "state": "ok"
       },
       "days": {

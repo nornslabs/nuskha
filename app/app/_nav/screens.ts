@@ -31,6 +31,8 @@ export type ScreenData = {
   /** Opened from the test menu. */
   test?: boolean;
   prescription?: SavedPrescription;
+  /** `prescription` is a ready-made result, marked "Demo" (R10.5). */
+  demo?: boolean;
   /** The saved prescriptions, newest first. */
   saved?: readonly SavedPrescription[];
   /** The saved prescription the delete sheet asks about. */

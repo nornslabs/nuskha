@@ -49,6 +49,7 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         scan={shown.scan}
         medicines={shown.medicines}
         person={shown.person}
+        safetyLine={shown.safetyLine || TEXT.safetyLine}
         language={currentLanguage}
         onLanguageChange={(next) => {
           if (!entry.data.prescription) tools.close();
@@ -84,7 +85,7 @@ function Frame({ shown, Body }: FrameProps) {
 export function useShown(): Shown | null {
   const { entry, flow } = useApp();
   const sample = entry.data.prescription;
-  if (sample) return fromSample(sample);
+  if (sample) return { ...fromSample(sample), demo: entry.data.demo };
 
   const { scan, explanation } = flow;
   if (!scan || !explanation) return null;

@@ -1,9 +1,0 @@
-case,category,classification_status,confidence,expected_accept
-prescription_clear,prescription,matched,0.95,true
-prescription_moderate,prescription,matched,0.65,true
-pharmacy_bill,pharmacy_bill,matched,0.92,false
-lab_report,lab_report,matched,0.91,false
-discharge_summary,discharge_summary,matched,0.88,false
-mixed_document,prescription,mixed,0.80,false
-unmatched_junk,other,unmatched,0.40,false
-prescription_low_conf,prescription,matched,0.35,false

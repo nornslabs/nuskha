@@ -1,0 +1,134 @@
+{
+  "id": "demo-unclear",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "person": null,
+  "language": "en-IN",
+  "status": "ready",
+  "medicines": [
+    {
+      "name": {
+        "value": "Metformin",
+        "state": "ok"
+      },
+      "genericName": {
+        "value": null,
+        "state": "missing"
+      },
+      "strength": {
+        "value": "500 mg",
+        "state": "ok"
+      },
+      "form": {
+        "value": "Tablet",
+        "state": "ok"
+      },
+      "dose": {
+        "value": null,
+        "state": "missing"
+      },
+      "frequency": {
+        "value": "1-0-1",
+        "state": "ok"
+      },
+      "timesPerDay": {
+        "value": 2,
+        "state": "ok"
+      },
+      "boxes": {
+        "value": [
+          1,
+          0,
+          1
+        ],
+        "state": "ok"
+      },
+      "whenNeeded": {
+        "value": false,
+        "state": "ok"
+      },
+      "foodTiming": {
+        "value": "After",
+        "state": "ok"
+      },
+      "days": {
+        "value": 30,
+        "state": "ok"
+      },
+      "otherInstructions": {
+        "value": null,
+        "state": "missing"
+      },
+      "originalLine": {
+        "value": "Tab. Metformin 500 mg 1-0-1 PC x 30 days",
+        "state": "ok"
+      },
+      "spokenSentence": "Metformin 500 mg tablet: morning and night, after food, for 30 days.",
+      "clipPath": null
+    },
+    {
+      "name": {
+        "value": "Telmisartan",
+        "state": "ok"
+      },
+      "genericName": {
+        "value": null,
+        "state": "missing"
+      },
+      "strength": {
+        "value": "40 mg",
+        "state": "ok"
+      },
+      "form": {
+        "value": "Tablet",
+        "state": "ok"
+      },
+      "dose": {
+        "value": null,
+        "state": "missing"
+      },
+      "frequency": {
+        "value": "1-0-0",
+        "state": "ok"
+      },
+      "timesPerDay": {
+        "value": 1,
+        "state": "ok"
+      },
+      "boxes": {
+        "value": [
+          1,
+          0,
+          0
+        ],
+        "state": "ok"
+      },
+      "whenNeeded": {
+        "value": false,
+        "state": "ok"
+      },
+      "foodTiming": {
+        "value": null,
+        "state": "missing"
+      },
+      "days": {
+        "value": null,
+        "state": "check"
+      },
+      "otherInstructions": {
+        "value": null,
+        "state": "missing"
+      },
+      "originalLine": {
+        "value": "Tab. Telmisartan 40 mg 1-0-0 x ~~",
+        "state": "ok"
+      },
+      "spokenSentence": "Telmisartan 40 mg tablet: in the morning. The number of days is not clear. Please confirm with your pharmacist.",
+      "clipPath": null
+    }
+  ],
+  "summary": "Two medicines. How many days to take Telmisartan is not clear.",
+  "explanationSummary": "Here is what your prescription says. One detail is not clear.",
+  "safetyLine": "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
+  "notSurePrescription": false,
+  "messages": []
+}

@@ -3,6 +3,7 @@ import { isAbsent, isUnclear } from "@/lib/field-state";
 import type { Language, Medicine } from "@/lib/records";
 import { explain } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
+import { certainMedicine, readableMedicine, valuesOf } from "@/lib/readable";
 import { fixedExplanation } from "./fallback";
 
 export { fixedExplanation } from "./fallback";
@@ -96,6 +97,12 @@ export function canonicalNumbersAndWords(text: string, language: Language): stri
   return values;
 }
 
+/** The numbers in `written`, and each part of one such as "1-0-1". */
+export function supportedNumbers(written: string, language: Language): Set<string> {
+  const numbers = canonicalNumbersAndWords(written, language);
+  return new Set([...numbers, ...numbers.flatMap((number) => number.split(/[,–-]/))]);
+}
+
 function sentenceCount(text: string): number {
   return text.split(/[.!?।]+/u).map((sentence) => sentence.trim()).filter(Boolean).length;
 }
@@ -106,12 +113,14 @@ function containsValue(text: string, value: string): boolean {
 
 function safeText(output: Explanation, medicines: Medicine[], language: Language): boolean {
   if (output.medicines.length !== medicines.length || sentenceCount(output.summary) > 3) return false;
-  const sourceNumbers = new Set(canonicalNumbersAndWords(JSON.stringify(medicines), language));
-  const allText = [
-    output.summary,
-    ...output.medicines.map((item) => item.sentence.replace(item.name, " ")),
-  ];
-  if (allText.some((text) => canonicalNumbersAndWords(text, language).some((number) => !sourceNumbers.has(number)))) return false;
+  // A number is only said where it was read with confidence: for one medicine
+  // from its own line, and in the summary from any line.
+  const supported = medicines.map((medicine) => supportedNumbers(valuesOf(certainMedicine(medicine)), language));
+  const overall = new Set([...supported.flatMap((numbers) => [...numbers]), String(medicines.length)]);
+  const unsupported = (text: string, numbers: ReadonlySet<string>) =>
+    canonicalNumbersAndWords(text, language).some((number) => !numbers.has(number));
+  if (unsupported(output.summary, overall)) return false;
+  if (output.medicines.some((item, index) => unsupported(item.sentence.replace(item.name, " "), supported[index]))) return false;
 
   return medicines.every((medicine, index) => {
     const item = output.medicines[index];
@@ -125,9 +134,12 @@ function safeText(output: Explanation, medicines: Medicine[], language: Language
   });
 }
 
-/** The model is not shown details the paper never had, so it cannot warn about them. */
+/**
+ * The model is not shown details the paper never had, so it cannot warn about them,
+ * nor any value that was not read with confidence, so it cannot say one.
+ */
 function writtenDetails(medicine: Medicine): Partial<Medicine> {
-  return Object.fromEntries(Object.entries(medicine).filter(([key, value]) =>
+  return Object.fromEntries(Object.entries(certainMedicine(medicine)).filter(([key, value]) =>
     key !== "bbox" && (key === "frequency" || key === "days" || value === null || typeof value !== "object" || !("state" in value) || !isAbsent(value)),
   ));
 }
@@ -142,7 +154,8 @@ function parseResponse(content: string | null | undefined): Explanation | null {
   }
 }
 
-export async function explainMedicines(medicines: Medicine[], language: Language): Promise<Explanation> {
+export async function explainMedicines(saved: Medicine[], language: Language): Promise<Explanation> {
+  const medicines = saved.map(readableMedicine);
   if (medicines.length === 0) return fixedExplanation([], language);
 
   let reason = "";

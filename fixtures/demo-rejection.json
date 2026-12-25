@@ -1,3 +1,13 @@
 {
-  "TODO": "Replace with a pre-computed demo rejection result."
+  "id": "demo-bill",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "person": null,
+  "language": "en-IN",
+  "status": "rejected",
+  "medicines": [],
+  "summary": "This looks like a pharmacy bill.",
+  "explanationSummary": null,
+  "safetyLine": "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
+  "notSurePrescription": false,
+  "messages": []
 }

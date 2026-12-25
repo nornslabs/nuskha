@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/design/Button";
+import { detailLines, medicineLines } from "@/lib/design/medicine-lines";
 import type { Medicine } from "@/lib/records";
 import { courseEndDate } from "@/lib/schedule/refill";
 
@@ -9,10 +10,13 @@ export function PharmacistPrintout({
   medicines,
   createdAt,
   person,
+  safetyLine,
 }: {
   medicines: readonly Medicine[];
   createdAt?: string | null;
   person?: string | null;
+  /** In the prescription's language. The card ends with it (S6). */
+  safetyLine: string;
 }) {
   const [preview, setPreview] = useState(false);
 
@@ -45,22 +49,24 @@ export function PharmacistPrintout({
           <tbody>
             {medicines.map((medicine, index) => {
               const refill = courseEndDate(createdAt, medicine.days);
+              // The card's own words, so that nothing unread is printed as read (S1).
+              const { name, strength, frequency, food } = medicineLines(medicine);
               return (
                 <tr key={index} className="border-b border-hairline align-top">
                   <td className="py-2.5 pr-3">
                     <p className="font-semibold">
-                      {medicine.name.value ?? "Name unclear"}
-                      {medicine.strength.value ? ` ${medicine.strength.value}` : ""}
+                      {name.text}
+                      {strength ? ` ${strength.text}` : ""}
                     </p>
                     <p className="text-label text-ink-secondary">
                       {medicine.spokenSentence ||
-                        [medicine.frequency.value, medicine.foodTiming.value].filter(Boolean).join(" · ") ||
+                        [frequency?.text, food?.text].filter(Boolean).join(" · ") ||
                         "Confirm dose with pharmacist"}
                     </p>
                     {refill && <p className="text-label mt-1">{refill.message}</p>}
                   </td>
                   <td className="py-2.5 font-paper text-paper text-ink-secondary">
-                    {medicine.originalLine.value ?? "—"}
+                    {detailLines(medicine).originalLine.text}
                   </td>
                 </tr>
               );
@@ -70,6 +76,7 @@ export function PharmacistPrintout({
         <p className="text-label mt-3 text-ink-secondary">
           Plain-English summary for pharmacist verification against the original prescription.
         </p>
+        <p className="text-label mt-3">{safetyLine}</p>
       </div>
     </section>
   );

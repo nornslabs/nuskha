@@ -7,9 +7,11 @@ import { Icon } from "@/components/design/Icon";
 import { CAMERA } from "@/components/design/icons";
 import { Sheet } from "@/components/design/Sheet";
 import { StatusScreen } from "@/components/design/StatusScreen";
+import { DOCUMENT_NAMES } from "@/lib/scan/gate";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { AppNameHeader } from "../_components/AppNameHeader";
+import { DemoBadge } from "../_components/demo/DemoBadge";
 import { ErrorAlert } from "../_components/ErrorAlert";
 import { PhotoPreview } from "../_components/PhotoPreview";
 import { usePhotoPickers, type PhotoPickers } from "../_components/use-photo-pickers";
@@ -65,7 +67,8 @@ export default function NotPrescription() {
   const pickers = usePhotoPickers();
   const sheet = useSheet("read-anyway");
   const words = TEXT.status.notPrescription;
-  const sample = entry.data.test === true;
+  const demo = entry.data.demo === true;
+  const sample = demo || entry.data.test === true;
   const refused = flow.status === "rejected";
   // It is being read after all, or its status is not known yet: Reading shows that.
   const movedOn = !sample && !refused && flow.scan !== null;
@@ -75,7 +78,8 @@ export default function NotPrescription() {
 
   if (!sample && !flow.scan) return <Home />;
 
-  const summary = sample ? TEXT.scan.wrongDocument("a pharmacy bill") : flow.summary;
+  const scanSummary = sample ? TEXT.scan.wrongDocument(DOCUMENT_NAMES.pharmacy_bill) : flow.summary;
+  const summary = demo ? (entry.data.prescription?.summary ?? null) : scanSummary;
   const { headline, note } = refusal(summary ?? TEXT.scan.notPrescription);
 
   function readAnyway() {
@@ -102,16 +106,20 @@ export default function NotPrescription() {
           !sample && flow.error ? (
             <ErrorAlert message={flow.error} />
           ) : (
-            <p
-              role="status"
-              className="text-label inline-flex rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
-            >
-              Stopped before reading — not a prescription
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {demo && <DemoBadge />}
+              <p
+                role="status"
+                className="text-label inline-flex rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
+              >
+                Stopped before reading — not a prescription
+              </p>
+            </div>
           )
         }
         primary={takeAnother(pickers)}
-        secondary={{ children: words.secondary, onClick: () => sheet.show() }}
+        // There is no photo behind a ready-made one to read after all.
+        secondary={demo ? undefined : { children: words.secondary, onClick: () => sheet.show() }}
       />
       {pickers.inputs}
       <ConfirmReading sheet={sheet} onConfirm={readAnyway} />

@@ -214,7 +214,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
               {shown.summary}
             </p>
-            <NextDoseCard medicines={shown.medicines} />
+            <NextDoseCard medicines={shown.medicines} demo={shown.demo} />
             <MedicineList
               medicines={shown.medicines}
               lang={lang}
@@ -244,7 +244,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             ))}
           </section>
         ))}
-        <MedicineSheet medicines={shown.medicines} clip={clips.medicine} open={sheet.open} onClose={sheet.close} />
+        <MedicineSheet medicines={shown.medicines} clip={shown.demo ? undefined : clips.medicine} open={sheet.open} onClose={sheet.close} />
       </main>
       <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <div className="mx-auto flex max-w-chat flex-col gap-2">
@@ -253,25 +253,31 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               <p lang={lang} className="text-safety text-ink-secondary">
                 {shown.safetyLine || TEXT.safetyLine}
               </p>
-              {own.status === "loading" && (
-                <p role="status" className="text-label text-ink-secondary">{TEXT.explanation.loadingAudio}</p>
+              {shown.demo ? (
+                <p className="text-label text-ink-secondary">{TEXT.demo.limits}</p>
+              ) : (
+                <>
+                  {own.status === "loading" && (
+                    <p role="status" className="text-label text-ink-secondary">{TEXT.explanation.loadingAudio}</p>
+                  )}
+                  {own.status === "failed" && (
+                    <p role="status" className="text-label text-warning">{TEXT.explanation.audioFailed}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button className="min-h-12 flex-1" onClick={busy ? own.stop : () => play(clips.all)}>
+                      <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
+                      {busy ? TEXT.explanation.stop : TEXT.explanation.playAll}
+                    </Button>
+                    <Button variant="white" className="min-h-12 flex-1 border border-line" onClick={onSend}>
+                      <Icon d={SEND_PLANE} />
+                      {TEXT.medicines.sendToFamily}
+                    </Button>
+                  </div>
+                </>
               )}
-              {own.status === "failed" && (
-                <p role="status" className="text-label text-warning">{TEXT.explanation.audioFailed}</p>
-              )}
-              <div className="flex gap-2">
-                <Button className="min-h-12 flex-1" onClick={busy ? own.stop : () => play(clips.all)}>
-                  <Icon d={busy ? STOP : PLAY} className="size-5 fill-current" />
-                  {busy ? TEXT.explanation.stop : TEXT.explanation.playAll}
-                </Button>
-                <Button variant="white" className="min-h-12 flex-1 border border-line" onClick={onSend}>
-                  <Icon d={SEND_PLANE} />
-                  {TEXT.medicines.sendToFamily}
-                </Button>
-              </div>
             </>
           )}
-          <Composer chat={chat} />
+          {!shown.demo && <Composer chat={chat} />}
         </div>
       </footer>
     </>

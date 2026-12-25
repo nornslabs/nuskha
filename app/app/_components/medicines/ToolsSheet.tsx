@@ -18,6 +18,7 @@ type ToolsSheetProps = {
   scan: Scan | null;
   medicines: readonly Medicine[];
   person: string | null;
+  safetyLine: string;
   language: Language;
   onLanguageChange: (language: Language) => void;
 };
@@ -28,6 +29,7 @@ export function ToolsSheet({
   scan,
   medicines,
   person,
+  safetyLine,
   language,
   onLanguageChange,
 }: ToolsSheetProps) {
@@ -94,7 +96,7 @@ export function ToolsSheet({
         )}
 
         <StripCheckButton scan={scan} />
-        <PharmacistPrintout medicines={medicines} person={person} />
+        <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
 
         <div className="border-t border-hairline pt-3">
           <SegmentedSwitch<AnswerMode>

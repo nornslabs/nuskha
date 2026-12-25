@@ -2,6 +2,7 @@ import extractionSchema from "@/config/extract-schema.json";
 import { secretMatches } from "@/lib/access";
 import { speechText } from "@/lib/explain/speech";
 import { jobResults, jobStatus, speak, startRead } from "@/lib/sarvam/calls";
+import type { Medicine } from "@/lib/records";
 import { medicinesFromExtraction } from "@/lib/scan/medicine";
 import { getServices } from "@/lib/services";
 import type { SpeakRequest } from "@/lib/services/types";
@@ -28,6 +29,14 @@ const normalizeName = (value: string): string =>
     .replace(/\b(tab|tablet|cap|capsule|syrup|mg|ml|mcg)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+/** S1: only a name read with confidence is matched against, or said. */
+function certainNames(medicines: readonly Medicine[]): string[] {
+  return medicines.flatMap(({ name }) => {
+    const value = name.state === "ok" ? name.value?.trim() : undefined;
+    return value ? [value] : [];
+  });
+}
 
 function findMatchingMedicine(detectedName: string, prescriptionNames: string[]): string | null {
   const normDetected = normalizeName(detectedName);
@@ -81,12 +90,12 @@ export async function checkMedicineStrip(input: {
   if (status.status === "completed" || status.status === "partially_completed") {
     const extraction = await jobResults(job.job_id);
     const extracted = medicinesFromExtraction(extraction);
-    detectedName = extracted.map((m) => m.name.value?.trim()).find((name): name is string => Boolean(name)) ?? null;
+    detectedName = certainNames(extracted)[0] ?? null;
   }
 
-  const prescriptionNames = prescription.medicines
-    .map((m) => m.name.value?.trim())
-    .filter((name): name is string => Boolean(name));
+  const prescriptionNames = certainNames(prescription.medicines);
+  // With a name on the paper unread, "not on this prescription" cannot be said.
+  const allNamesRead = prescriptionNames.length === prescription.medicines.length;
 
   let resultStatus: StripCheckStatus = "unclear";
   let matchedMedicine: string | null = null;
@@ -97,9 +106,11 @@ export async function checkMedicineStrip(input: {
     if (matchedMedicine) {
       resultStatus = "matched";
       message = `This matches ${matchedMedicine} on your prescription. Confirm the dose and strength with your pharmacist before taking it.`;
-    } else {
+    } else if (allNamesRead) {
       resultStatus = "not_on_prescription";
       message = `${detectedName} does not match any medicine on this prescription. Please confirm with your pharmacist before taking it.`;
+    } else {
+      message = "I could not read every medicine name on your prescription. Please confirm this strip with your pharmacist.";
     }
   }
 

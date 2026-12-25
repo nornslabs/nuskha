@@ -23,7 +23,7 @@ export function useSavedList(now: Date) {
     if (!item) return;
     // The one already open stays as it is, photo and all.
     if (flow.scan?.id !== item.id || !flow.explanation) flow.openSaved(item);
-    go("medicines", { test: undefined, saved: undefined, prescription: undefined });
+    go("medicines", { test: undefined, saved: undefined, prescription: undefined, demo: undefined });
   }
 
   function remove({ id }: SavedPrescription) {
