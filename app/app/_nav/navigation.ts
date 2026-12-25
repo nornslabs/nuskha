@@ -74,6 +74,11 @@ export function replaceScreen(screen: ScreenId, data?: ScreenData) {
   replace({ screen }, data);
 }
 
+/** Shows Offline over the screen the connection was lost on. */
+export function showOffline() {
+  if (stored()?.screen !== "offline") navigate("offline");
+}
+
 /** Opens Ask by voice, remembering the screen it was asked from. */
 export function askByVoice() {
   navigate("voice", { askedFrom: stored()?.screen ?? "home" });

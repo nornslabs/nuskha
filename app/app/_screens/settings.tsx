@@ -60,8 +60,7 @@ export default function Settings() {
         <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
         <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
         <div>
-          {/* Install comes with #52. */}
-          <Row icon={DOWNLOAD} label={words.install} />
+          <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />
           <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />
           <Row icon={TRASH} label={words.deleteEverything} onClick={deleteEverything.ask} danger />
         </div>

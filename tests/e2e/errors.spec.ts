@@ -138,6 +138,9 @@ test("Listen plays the chosen language's recording, even with the connection gon
   await (await kept).finished();
 
   await context.setOffline(true);
+  // The Offline screen comes first; Back returns to Home, still offline.
+  await expect(title(page)).toHaveText("You are offline");
+  await button(page, "Back").click();
   await sendPhoto(page);
   await expect(title(page)).toHaveText("Your photo was not sent");
   await expect(page.locator("html")).not.toHaveAttribute("data-played");
