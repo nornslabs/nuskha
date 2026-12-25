@@ -37,6 +37,7 @@ function useAnswerAudio(key: string, turns: readonly Turn[], unheard: number | n
     isPlaying: (id: number) => sounding && player.key === `${ANSWER_KEY}${id}`,
     toggle: (id: number, load: Clip["load"]) =>
       sounding && player.key === `${ANSWER_KEY}${id}` ? player.stop() : play([clip(id, load)]),
+    playSlowly: (id: number, load: Clip["load"]) => play([{ key: `${ANSWER_KEY}${id}`, load, rate: PACES.slow }]),
     blocked: player.status === "failed" && isAnswerKey(player.key),
   };
 }
@@ -64,6 +65,7 @@ export function useConversation(shown: Shown) {
     error: problem ?? stored.error ?? (audio.blocked ? TEXT.chat.tapToHear : null),
     isPlaying: audio.isPlaying,
     toggle: audio.toggle,
+    playSlowly: audio.playSlowly,
     add: () => {
       if (scan) setProblem(TEXT.chat.addUnsupported);
     },

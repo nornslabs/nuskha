@@ -41,6 +41,63 @@ function foodValue(value: string | null): string | null {
   return normalise(value).foodTiming ?? value;
 }
 
+type BoundingBox = { x: number; y: number; width: number; height: number };
+
+function normalizeCoord(n: number, scale: number): number {
+  return Math.round(Math.max(0, Math.min(1, n / scale)) * 10_000) / 10_000;
+}
+
+function parseBox(raw: unknown): BoundingBox | null {
+  if (Array.isArray(raw) && raw.length === 4 && raw.every((n) => typeof n === "number" && Number.isFinite(n))) {
+    const [x1, y1, x2, y2] = raw as number[];
+    const scale = Math.max(x1, y1, x2, y2) > 1 ? 1000 : 1;
+    const x = normalizeCoord(Math.min(x1, x2), scale);
+    const y = normalizeCoord(Math.min(y1, y2), scale);
+    const width = normalizeCoord(Math.abs(x2 - x1), scale);
+    const height = normalizeCoord(Math.abs(y2 - y1), scale);
+    return width > 0 && height > 0 ? { x, y, width, height } : null;
+  }
+  const obj = record(raw);
+  if (
+    typeof obj.x === "number" &&
+    typeof obj.y === "number" &&
+    typeof obj.width === "number" &&
+    typeof obj.height === "number"
+  ) {
+    const scale = Math.max(obj.x, obj.y, obj.width, obj.height) > 1 ? 1000 : 1;
+    const x = normalizeCoord(obj.x, scale);
+    const y = normalizeCoord(obj.y, scale);
+    const width = normalizeCoord(obj.width, scale);
+    const height = normalizeCoord(obj.height, scale);
+    return width > 0 && height > 0 ? { x, y, width, height } : null;
+  }
+  if (
+    typeof obj.left === "number" &&
+    typeof obj.top === "number" &&
+    typeof obj.right === "number" &&
+    typeof obj.bottom === "number"
+  ) {
+    const scale = Math.max(obj.left, obj.top, obj.right, obj.bottom) > 1 ? 1000 : 1;
+    const x = normalizeCoord(obj.left, scale);
+    const y = normalizeCoord(obj.top, scale);
+    const width = normalizeCoord(obj.right - obj.left, scale);
+    const height = normalizeCoord(obj.bottom - obj.top, scale);
+    return width > 0 && height > 0 ? { x, y, width, height } : null;
+  }
+  return null;
+}
+
+function extractBbox(annotations: RecordValue): BoundingBox | null {
+  for (const key of ["original_line", "name"]) {
+    const fieldAnn = record(annotations[key]);
+    for (const boxKey of ["bbox", "bounding_box", "boundingBox", "box"]) {
+      const parsed = parseBox(fieldAnn[boxKey]);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
 function medicineFromResult(value: unknown, annotation: unknown): Medicine {
   const result = record(value);
   const annotations = record(annotation);
@@ -99,6 +156,7 @@ function medicineFromResult(value: unknown, annotation: unknown): Medicine {
     },
     otherInstructions: fieldFromText(result.other_instructions, confidence(annotations, "other_instructions")),
     originalLine: fieldFromText(originalLine, confidence(annotations, "original_line")),
+    bbox: extractBbox(annotations),
     spokenSentence: null,
     clipPath: null,
   };

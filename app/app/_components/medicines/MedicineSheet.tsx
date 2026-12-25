@@ -98,12 +98,13 @@ function Hear({ clip }: { clip: Clip }) {
 type MedicineSheetProps = {
   medicines: readonly Medicine[];
   clip: (index: number) => Clip;
+  photoUrl?: string | null;
   open: boolean;
   onClose: () => void;
 };
 
 /** One medicine to check: times, food, days and the line on the paper. */
-export function MedicineSheet({ medicines, clip, open, onClose }: MedicineSheetProps) {
+export function MedicineSheet({ medicines, clip, photoUrl, open, onClose }: MedicineSheetProps) {
   const index = useApp().entry.data.medicine ?? 0;
   const medicine = medicines[index];
   if (!medicine) return null;
@@ -151,6 +152,27 @@ export function MedicineSheet({ medicines, clip, open, onClose }: MedicineSheetP
           </span>
         </Row>
       </dl>
+      {photoUrl && medicine.bbox && (
+        <figure className="mt-2 flex flex-col gap-1.5">
+          <div className="relative overflow-hidden rounded-2xl border border-line">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoUrl} alt="Prescription evidence" className="block w-full object-contain" />
+            <div
+              data-testid="evidence-bbox"
+              className="pointer-events-none absolute rounded-lg border-2 border-coral bg-coral/15"
+              style={{
+                left: `${medicine.bbox.x * 100}%`,
+                top: `${medicine.bbox.y * 100}%`,
+                width: `${medicine.bbox.width * 100}%`,
+                height: `${medicine.bbox.height * 100}%`,
+              }}
+            />
+          </div>
+          <figcaption className="text-label text-ink-secondary">
+            This line is where {lines.name.text} came from.
+          </figcaption>
+        </figure>
+      )}
       <Hear clip={clip(index)} />
     </Sheet>
   );
