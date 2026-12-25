@@ -26,3 +26,20 @@ test("the health report is measured on each request, not frozen at build time", 
   expect(response.status()).toBe(200);
   expect(response.headers()["x-nextjs-cache"]).toBeUndefined();
 });
+
+test.describe("one visitor asking again and again", () => {
+  // An address of its own, so the other tests keep their allowance.
+  test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.99" } });
+
+  test("is asked to wait instead of being shown another check", async ({ page }) => {
+    for (let i = 0; i < 10; i += 1) await page.goto("/health");
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+
+    await page.goto("/health");
+
+    await expect(
+      page.getByText("You have made too many requests. Please wait a little and try again."),
+    ).toBeVisible();
+    await expect(page.getByRole("listitem")).toHaveCount(0);
+  });
+});
