@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { setHidden } from "./page-hidden";
 
 // Expected values are copied from the design spec, never read back from the app.
 const ANSWER = "Yes. One tablet every morning, before food.";
@@ -6,13 +7,6 @@ const ANSWER = "Yes. One tablet every morning, before food.";
 test.beforeEach(async ({ page }) => {
   await page.goto("/parts");
 });
-
-// A headless browser never really hides a tab, so report it hidden as the browser would.
-const setHidden = (page: Page, hidden: boolean) =>
-  page.evaluate((value) => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (value ? "hidden" : "visible") });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
 
 const animations = (element: Locator) =>
   element.evaluate((node) =>

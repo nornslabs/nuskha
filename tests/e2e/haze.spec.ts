@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectReadableOverHaze } from "./contrast";
+import { setHidden } from "./page-hidden";
 
 // Expected values are copied from the design spec, never read back from the app.
 const SIZES = ["top", "strip", "most"] as const;
@@ -80,13 +81,6 @@ test("with reduced motion the haze is still", async ({ page }) => {
     await expect(shape, size).toHaveCSS("opacity", "1");
   }
 });
-
-// A headless browser never really hides a tab, so report it hidden as the browser would.
-const setHidden = (page: Page, hidden: boolean) =>
-  page.evaluate((value) => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (value ? "hidden" : "visible") });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
 
 test("stops drawing while the page is hidden and carries on when it returns", async ({ page }) => {
   await expect.poll(() => states(page, "top")).toEqual(Array(4).fill("running"));

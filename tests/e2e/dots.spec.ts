@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { setHidden } from "./page-hidden";
 
 // What is drawn is read back from the pixels. The clock is paused, so frames
 // only happen when a test runs it forward.
@@ -208,13 +209,6 @@ test("with reduced motion the voice wave is drawn and stays still", async ({ pag
   expect(await picture(waveCanvas(page))).toBe(finished);
 });
 
-async function setPageHidden(page: Page, hidden: boolean) {
-  await page.evaluate((value) => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (value ? "hidden" : "visible") });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
-}
-
 for (const [name, canvas] of [["capsule", capsuleCanvas], ["voice wave", waveCanvas]] as const) {
   test(`the ${name} stops drawing while hidden and starts again`, async ({ page }) => {
     await open(page, canvas);
@@ -226,9 +220,9 @@ for (const [name, canvas] of [["capsule", capsuleCanvas], ["voice wave", waveCan
     expect(await drawsWhileRunning()).toBeGreaterThan(5);
 
     // The page is in the background.
-    await setPageHidden(page, true);
+    await setHidden(page, true);
     expect(await drawsWhileRunning()).toBe(0);
-    await setPageHidden(page, false);
+    await setHidden(page, false);
     expect(await drawsWhileRunning()).toBeGreaterThan(5);
 
     // Scrolled out of sight.

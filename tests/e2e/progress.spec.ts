@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setHidden } from "./page-hidden";
 
 // Expected words and timings are copied from the design spec and pictures.
 test.beforeEach(async ({ page }) => {
@@ -144,11 +145,8 @@ test("the reading line stops while the page is hidden", async ({ page }) => {
   const sweep = line(page).locator("..");
   await expect(sweep).toHaveCSS("animation-play-state", "running");
 
-  for (const [state, playState] of [["hidden", "paused"], ["visible", "running"]]) {
-    await page.evaluate((value) => {
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, state);
+  for (const [hidden, playState] of [[true, "paused"], [false, "running"]] as const) {
+    await setHidden(page, hidden);
     await expect(sweep).toHaveCSS("animation-play-state", playState);
   }
 });
