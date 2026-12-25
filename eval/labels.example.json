@@ -13,5 +13,8 @@
       "language": "hi-IN",
       "medicines": [{ "name": "Demotide", "strength": "?", "timesADay": "sos", "food": "before", "days": "?" }]
     }
-  ]
+  ],
+  "bills": ["bill-01.jpg"],
+  "labReports": ["lab-01.jpg"],
+  "junk": ["junk-01.jpg"]
 }

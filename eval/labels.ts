@@ -19,17 +19,24 @@ const medicineLabel = z.strictObject({
   days: z.union([z.number().int().positive(), unknown]),
 });
 
+const photoName = (prefix: string) =>
+  z.string().regex(new RegExp(`^${prefix}-\\d+\\.(jpe?g|png|webp|pdf)$`, "i"), `name the photo like ${prefix}-01.jpg`);
+
 // Strict objects, and numbered photo names, leave no place for a person's or clinic's name.
 const labelsSchema = z.strictObject({
   prescriptions: z
     .array(
       z.strictObject({
-        photo: z.string().regex(/^rx-\d+\.(jpe?g|png|webp|pdf)$/i, "name the photo like rx-01.jpg"),
+        photo: photoName("rx"),
         language: languageSchema.default("en-IN"),
         medicines: z.array(medicineLabel).min(1),
       }),
     )
     .min(1),
+  // Only the gate sees these, so there is nothing to label but what each is.
+  bills: z.array(photoName("bill")).default([]),
+  labReports: z.array(photoName("lab")).default([]),
+  junk: z.array(photoName("junk")).default([]),
 });
 
 export type MedicineLabel = z.infer<typeof medicineLabel>;
@@ -39,6 +46,10 @@ export function parseLabels(json: string): Labels {
   return labelsSchema.parse(JSON.parse(json));
 }
 
+/** Every photo is opened before the first call, so a typing slip costs no credits. */
 export async function loadLabels(dir: string): Promise<Labels> {
-  return parseLabels(await readFile(join(dir, "labels.json"), "utf8"));
+  const labels = parseLabels(await readFile(join(dir, "labels.json"), "utf8"));
+  const photos = [...labels.prescriptions.map(({ photo }) => photo), ...labels.bills, ...labels.labReports, ...labels.junk];
+  await Promise.all(photos.map((photo) => readFile(join(dir, photo))));
+  return labels;
 }

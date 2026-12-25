@@ -103,9 +103,6 @@ function table(prescriptions: Prescription[], readings: (Reading | null)[]): str
 async function run(context: EvalContext): Promise<string> {
   const { dir, outputDir, log } = context;
   const { prescriptions } = await loadLabels(dir);
-  // Every photo is opened before the first call, so a typing slip costs no credits.
-  await Promise.all(prescriptions.map(({ photo }) => readFile(join(dir, photo))));
-
   // One at a time, which stays inside Sarvam's rate limits.
   const readings: (Reading | null)[] = [];
   for (const prescription of prescriptions) readings.push(await readPrescription(prescription, context));

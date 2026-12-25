@@ -16,17 +16,19 @@ const TYPES: Record<string, string> = {
 
 export type Scanned = {
   result: ScanResult;
-  /** The gate stopped it, and it was read after "Read it anyway". */
+  /** The gate stopped it. Unless asked to stop there, it was then read after "Read it anyway". */
   gateStopped: boolean;
 };
 
 /**
  * Takes one photo through the app's own scan, as the screen does: upload, then
- * poll until it is finished. Nothing of it is left in the database or storage.
+ * poll until it is finished, or with `stopAtGate` until the gate has answered
+ * and before anything is spent on reading. Nothing of it is left in the database or storage.
  */
 export async function scanPhoto(
   photo: { data: Uint8Array<ArrayBuffer>; name: string; language: Language },
   pollMs: number,
+  { stopAtGate = false }: { stopAtGate?: boolean } = {},
 ): Promise<Scanned> {
   const extension = extname(photo.name).toLowerCase();
   const file = new File([photo.data], `photo${extension}`, { type: TYPES[extension] });
@@ -37,6 +39,10 @@ export async function scanPhoto(
     let result: ScanResult = created;
     let gateStopped = false;
     while (result.status !== "ready" && result.status !== "failed") {
+      if (stopAtGate && (result.status === "rejected" || result.status === "reading")) {
+        gateStopped = result.status === "rejected";
+        break;
+      }
       if (result.status === "rejected") {
         if (gateStopped) break;
         gateStopped = true;

@@ -4,7 +4,7 @@ One command puts the test photos through the app's own scan (R10.1) and scores w
 
 ```bash
 pnpm eval            # every table
-pnpm eval reading    # one table
+pnpm eval reading    # one table: reading or gate
 ```
 
 It needs `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `BLOB_READ_WRITE_TOKEN` in `.env.local`, the migrations applied, and no `NUSKHA_FAKES`. Each scan is deleted from the database and file storage once it is scored.
@@ -13,12 +13,12 @@ It needs `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `BLOB
 
 It stays on your own machine, in `samples/eval/`, which is gitignored (P6):
 
-- the photos, named `rx-01.jpg`, `rx-02.jpg` and so on (`.jpg`, `.jpeg`, `.png`, `.webp` or `.pdf`). No other names are accepted, so that a file name cannot carry a person's name.
+- the photos, numbered by kind (`.jpg`, `.jpeg`, `.png`, `.webp` or `.pdf`): prescriptions `rx-01.jpg`, pharmacy bills `bill-01.jpg`, lab reports `lab-01.jpg`, and blank, blurred or random photos `junk-01.jpg`. No other names are accepted, so that a file name cannot carry a person's name.
 - `labels.json`, written by hand before the first run. Copy [`labels.example.json`](labels.example.json) (made-up medicines).
 
 ## Label format
 
-One entry per photo, and one per medicine line, in the order written on the paper. There is no field for a patient, doctor or clinic, and an unknown field is refused. Do not write any of those names in a value either.
+`bills`, `labReports` and `junk` are lists of file names, and may be left out. `prescriptions` has one entry per photo, and one per medicine line, in the order written on the paper. There is no field for a patient, doctor or clinic, and an unknown field is refused. Do not write any of those names in a value either.
 
 | Field | Write |
 |---|---|
@@ -43,6 +43,17 @@ For name, strength, times a day, food and days:
 Lines are paired by name, and any left over in the order written. A labelled line the app does not list is Wrong in all five details. Lines the app lists that are not on the paper are counted below the table.
 
 A photo the app cannot read at all is not scored; the table says how many prescriptions and lines that leaves out. If the gate stops a prescription, it is read after "Read it anyway", and the table says so.
+
+## The gate table
+
+Every photo, prescriptions included, is uploaded and taken as far as the gate's answer, so no credits are spent on reading it here. Each row gives the number of photos of that kind, and how many were:
+
+- **Accepted**: the app went on to read it.
+- **Stopped**: the gate refused it.
+- **Stopped and named**: of the stopped bills and reports, those the app called a pharmacy bill or a lab report.
+- **No answer**: the gate call failed, so it counts as neither.
+
+A `Wrong:` line above the table names each photo the gate got wrong.
 
 ## What may be published
 

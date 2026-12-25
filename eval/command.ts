@@ -1,10 +1,12 @@
 import { errorCode } from "@/lib/errors";
+import { gateSection } from "./gate";
 import { readingSection } from "./reading";
 import type { EvalContext, EvalSection } from "./section";
 
 /** The tables of the command, in the order they are printed. */
 const SECTIONS: Record<string, EvalSection> = {
   reading: readingSection,
+  gate: gateSection,
 };
 
 /** Prints the named tables, or all. One failing does not stop the rest. */

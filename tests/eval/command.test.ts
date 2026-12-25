@@ -46,3 +46,9 @@ test("keeps the test photos and anything quoting them out of git", () => {
 
   expect(ignored).toEqual(paths);
 });
+
+test("has a gate table beside the reading one", async () => {
+  vi.stubEnv("NUSKHA_FAKES", "");
+
+  await expect(runEvaluation(["spelling"], context)).rejects.toThrow("choose from reading, gate");
+});
