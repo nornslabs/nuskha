@@ -1,0 +1,62 @@
+/*
+ * Longhands: the CSS minifier turns a nameless shorthand into `none`. Each loop's
+ * unanimated style is its finished, still one, which reduced motion shows (R2.2).
+ */
+.word {
+  animation-name: appear;
+  animation-duration: 0.3s;
+  animation-delay: calc(var(--word) * 0.07s);
+  animation-fill-mode: backwards;
+}
+
+.playing .bar {
+  animation-name: wave;
+  animation-duration: 0.6s;
+  /* Each bar starts part way through, so the wave looks like it travels. */
+  animation-delay: calc(var(--bar) * -0.17s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+/* The mic's ring. Unanimated, it is a still, faint circle. */
+.ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-coral);
+  border-radius: 50%;
+  opacity: 0.3;
+  pointer-events: none;
+  animation-name: ring;
+  animation-duration: 2.6s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+/* R2.4: nothing is drawn while the page is hidden. */
+[data-paused] .word,
+[data-paused] .bar,
+[data-paused] .ring {
+  animation-play-state: paused;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wave {
+  to {
+    scale: 1 0.35;
+  }
+}
+@keyframes ring {
+  from {
+    opacity: 0.6;
+  }
+  70%,
+  to {
+    scale: 1.35;
+    opacity: 0;
+  }
+}

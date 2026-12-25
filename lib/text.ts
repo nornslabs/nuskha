@@ -56,6 +56,17 @@ export const TEXT = {
     download: "Download audio",
     privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
   },
+  conversation: {
+    // Read out before a message, so the speaker is not shown by place and colour alone.
+    you: "You",
+    speaker: (name: string) => `${name}: `,
+    play: "Play",
+    stop: "Stop",
+    add: "Add",
+    speak: "Speak",
+    send: "Send",
+    placeholder: "Ask about your prescription",
+  },
   health: {
     title: "Service health",
     checking: "Checking services",
