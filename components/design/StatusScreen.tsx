@@ -14,6 +14,8 @@ export type StatusScreenProps = {
   secondary: Omit<ButtonProps, "variant">;
   /** Above the picture, over the haze: the app name or a back button. */
   header?: ReactNode;
+  /** Between the words and the buttons, such as an error. */
+  notice?: ReactNode;
   /** h1 on a screen of its own. */
   headingLevel?: "h1" | "h3";
 };
@@ -23,7 +25,7 @@ export type StatusScreenProps = {
  * flex column with a height, such as `flex min-h-dvh flex-col`.
  */
 export function StatusScreen(props: StatusScreenProps) {
-  const { picture, headline, sentence, primary, secondary, header, headingLevel: Heading = "h1" } = props;
+  const { picture, headline, sentence, primary, secondary, header, notice, headingLevel: Heading = "h1" } = props;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -38,6 +40,7 @@ export function StatusScreen(props: StatusScreenProps) {
       <div className="flex flex-col gap-3 p-5 wrap-break-word">
         <Heading className="text-screen text-balance">{headline}</Heading>
         <p className="text-body text-ink-secondary">{sentence}</p>
+        {notice}
         <Button {...primary} variant="black" />
         <Button {...secondary} variant="text" />
       </div>

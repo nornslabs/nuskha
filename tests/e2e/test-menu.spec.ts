@@ -9,6 +9,8 @@ const ENTRIES = [
   { entry: "Reading", shows: "Reading your prescription" },
   { entry: "Check the photo", shows: "Can you read every word?" },
   { entry: "Camera refused", shows: "The camera is off" },
+  { entry: "Not a prescription", shows: "This looks like a pharmacy bill" },
+  { entry: "Not a prescription: read anyway", shows: "Confirm and read" },
   { entry: "Medicines", shows: "For Mom" },
   { entry: "Medicines: please confirm", shows: "30 days, please confirm" },
   { entry: "Medicines: no boxes", shows: "Only when needed" },

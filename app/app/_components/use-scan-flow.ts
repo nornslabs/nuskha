@@ -228,6 +228,7 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
 
   async function readAnyway() {
     if (!scan) return;
+    setError(null);
     try {
       await api.continueScan(scan, { confirmed: true });
       setStatus("reading");
