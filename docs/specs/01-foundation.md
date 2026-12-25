@@ -33,8 +33,10 @@ An empty app, live on a URL, that can reach every service it needs, with a demo 
 - **R1.7** Secrets (Sarvam key, Supabase URL and service key, Blob token, `DEMO_MODE`; later a separate voice agent key and ids) are server only. An example env file lists names without values.
 - **R1.8** Official `sarvamai` package, fixed version.
 - **R1.9** Always name the model: Gate and read `sarvam-vision-v1`; Explain `sarvam-105b`; Answer `sarvam-105b-conversations`; Speak `bulbul:v4-flash`; Listen `saaras:v4`.
+  - The gate is the exception: Sarvam's classify call has no model parameter (SDK 1.1.25), so none is sent.
 - **R1.10** Retry twice, after 2 and 6 seconds, only on server errors and timeouts.
 - **R1.11** Stay under 30 reads and 100 gate checks a minute.
+  - Server code calls Sarvam only through `lib/sarvam/calls.ts`, which also applies R1.9 and R1.10. Over the limit it throws `SarvamBusyError` with `retryAfterMs` and does not call Sarvam.
 - **R1.12** Rate limit per visitor.
 - **R1.13** `DEMO_MODE` returns ready-made results with no Sarvam calls and shows "Demo".
 - **R1.14** Demo mode only runs on the built-in sample.
