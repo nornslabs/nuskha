@@ -12,10 +12,9 @@ export const conversation = {
 
 // Questions and answers.
 export const chat = {
-  scanFirst: "Scan a prescription to ask a question about it.",
+  addFirst: "Please add your prescription first.",
   questions: "Prescription questions",
-  playAnswer: "Play answer",
-  tapToHear: "Tap Play answer to hear it. You can still read the answer.",
+  tapToHear: "Tap Play to hear it. You can still read the answer.",
   noSpeech: "Speech is unavailable right now. You can still read the answer.",
   failed: "I could not answer just now. Please try again.",
   working: "Working…",

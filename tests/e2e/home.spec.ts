@@ -14,8 +14,10 @@ test("home shows the header, capsule, headline, buttons and what asking needs", 
   for (const name of ["Spin the capsule", "Take photo", "Upload"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole("contentinfo")).toContainText("Scan a prescription to ask a question about it.");
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "This explains what your prescription says.",
+  );
+  await expect(page.getByRole("textbox", { name: "Ask about your prescription" })).toBeVisible();
 });
 
 const RISING = ["heading", "Take photo", "Upload"] as const;

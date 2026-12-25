@@ -1,46 +1,50 @@
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/design/Button";
+import { AudioRow } from "@/components/design/AudioRow";
 import { Message } from "@/components/design/Message";
 import { TEXT } from "@/lib/text";
-import type { Conversation, Turn } from "./use-conversation";
+import type { Turn } from "../../_store/conversation";
+import type { Conversation } from "./use-conversation";
 
-/** One question, or one answer with the lines of the paper it rests on. */
-function ChatTurn({ turn, onHear }: { turn: Turn; onHear: Conversation["hear"] }) {
-  const { audio } = turn;
+const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
+
+/** One question, or one answer with Play and the line of the paper it rests on. */
+function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
+  const { load } = turn;
+  const [first, ...others] = turn.sources.map((source) => source.originalLine);
+
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Message from={turn.from} text={turn.text} lang={turn.language} />
-      {turn.sources?.map((source, index) => (
-        <div key={index} className="ml-2 rounded-xl border border-hairline bg-card p-3 text-label">
-          <p className="font-semibold">{source.medicine}</p>
-          <p className="mt-1">{source.originalLine}</p>
-        </div>
-      ))}
-      {audio && (
-        <Button variant="text" className="self-start" onClick={() => onHear(turn.id, audio)}>
-          {TEXT.chat.playAnswer}
-        </Button>
+      {load ? (
+        <AudioRow playing={chat.isPlaying(turn.id)} onToggle={() => chat.toggle(turn.id, load)} originalLine={first} />
+      ) : (
+        first && <p className={PAPER}>{first}</p>
       )}
+      {others.map((line, index) => (
+        <p key={index} className={PAPER}>{line}</p>
+      ))}
     </div>
   );
 }
 
-/** The questions and answers under the medicines. */
-export function ChatTurns({ chat }: { chat: Conversation }) {
+/** The questions and answers. `followOnOpen` starts at the newest one. */
+export function ChatTurns({ chat, followOnOpen = false }: { chat: Conversation; followOnOpen?: boolean }) {
   const last = useRef<HTMLDivElement>(null);
   const count = chat.turns.length;
+  const seen = useRef(followOnOpen ? 0 : count);
 
   // A new turn must not stay below the fold or under the footer.
   useEffect(() => {
-    if (count) last.current?.scrollIntoView({ block: "center" });
+    if (count > seen.current) last.current?.scrollIntoView({ block: "center" });
+    seen.current = count;
   }, [count]);
 
   if (!count) return null;
   return (
-    <section aria-label={TEXT.chat.questions} aria-live="polite" className="flex flex-col gap-3">
+    <section aria-label={TEXT.chat.questions} aria-live="polite" className="flex flex-col gap-4">
       {chat.turns.map((turn, index) => (
         <div key={turn.id} ref={index === count - 1 ? last : undefined}>
-          <ChatTurn turn={turn} onHear={chat.hear} />
+          <ChatTurn turn={turn} chat={chat} />
         </div>
       ))}
     </section>
