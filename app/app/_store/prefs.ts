@@ -102,10 +102,18 @@ export function updatePrefs(patch: Partial<UserPrefs>) {
 
 export const getPrefsSnapshot = (): PrefsSnapshot => snapshot;
 
+const SERVER_SNAPSHOT: PrefsSnapshot = {
+  loaded: false,
+  hasSavedPrefs: false,
+  prefs: DEFAULT_PREFS,
+};
+
+const getServerSnapshot = (): PrefsSnapshot => SERVER_SNAPSHOT;
+
 export function usePrefsSnapshot(): PrefsSnapshot {
   return useSyncExternalStore(
     subscribe,
     getPrefsSnapshot,
-    () => ({ loaded: false, hasSavedPrefs: false, prefs: DEFAULT_PREFS }),
+    getServerSnapshot,
   );
 }
