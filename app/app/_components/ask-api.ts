@@ -17,11 +17,16 @@ export type Answer = {
 /** What the phone has, sent with a question in case the server's copy has expired (R7.6). */
 export type Fallback = { language: Language; medicines: readonly Medicine[] };
 
-export async function askQuestion(scan: Scan, question: string, { language, medicines }: Fallback): Promise<Answer> {
+export async function askQuestion(
+  scan: Scan,
+  question: string,
+  { language, medicines }: Fallback,
+  answerLanguage?: Language,
+): Promise<Answer> {
   const response = await fetch("/api/ask", {
     method: "POST",
     headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
-    body: JSON.stringify({ id: scan.id, question, language, medicines }),
+    body: JSON.stringify({ id: scan.id, question, language, medicines, ...(answerLanguage ? { answerLanguage } : {}) }),
   });
   const result = await response.json() as Answer & { error?: string };
   if (!response.ok) throw new Error(result.error ?? "ask_unavailable");
@@ -37,7 +42,10 @@ function audioFile(recording: Blob): [Blob, string] {
 }
 
 /** The words heard, or what to tell the patient instead. */
-export async function transcribeRecording(scan: Scan, audio: Blob): Promise<{ transcript: string } | { problem: string }> {
+export async function transcribeRecording(
+  scan: Scan,
+  audio: Blob,
+): Promise<{ transcript: string; detectedLanguage?: Language } | { problem: string }> {
   const form = new FormData();
   form.set("id", scan.id);
   form.set("audio", ...audioFile(audio));
@@ -47,8 +55,10 @@ export async function transcribeRecording(scan: Scan, audio: Blob): Promise<{ tr
       headers: { "x-prescription-secret": scan.secret },
       body: form,
     });
-    const result = await response.json() as { transcript?: string; message?: string };
-    if (response.ok && result.transcript) return { transcript: result.transcript };
+    const result = await response.json() as { transcript?: string; detectedLanguage?: Language; message?: string };
+    if (response.ok && result.transcript) {
+      return { transcript: result.transcript, detectedLanguage: result.detectedLanguage };
+    }
     return { problem: result.message ?? TEXT.voice.unavailable };
   } catch {
     return { problem: TEXT.voice.unavailable };
