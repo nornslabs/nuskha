@@ -28,7 +28,7 @@ export default function MicrophoneOff() {
         // BackHeader brings its own space.
         header={<div className="-m-5"><BackHeader /></div>}
         // High in the haze, as in the design.
-        picture={<div className="mb-[26dvh]"><StatusIcon d={MIC_OFF} /></div>}
+        picture={<div className="mb-[26dvh] tablet:mb-0"><StatusIcon d={MIC_OFF} /></div>}
         headline={words.headline}
         sentence={insecure ? words.insecure : words.sentence}
         primary={{

@@ -55,7 +55,7 @@ export function App({ start }: { start: ScreenId }) {
         {/* A first visit has only the language to choose, so nowhere else to go. */}
         {wide && language !== undefined && !firstVisit && <SideMenu />}
         {/* The main area. A phone's column is narrow; wider screens give each screen all of it. */}
-        <div className="relative isolate mx-auto flex w-full min-w-0 max-w-md flex-1 flex-col tablet:max-w-none">
+        <div data-main className="relative isolate mx-auto flex w-full min-w-0 max-w-md flex-1 flex-col tablet:max-w-none">
           {/* Until the phone says whether a language is saved, only the background. */}
           {language === undefined ? <Haze /> : createElement(screen)}
         </div>
