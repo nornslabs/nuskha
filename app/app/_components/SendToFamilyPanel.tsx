@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { setSavedPerson } from "@/lib/saved/device-store";
 
@@ -39,6 +39,7 @@ export function SendToFamilyPanel({
   const [separateClips, setSeparateClips] = useState<SeparateClip[]>([]);
   const [shareResult, setShareResult] = useState<ShareResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const readyFileRef = useRef<File | null>(null);
 
   const effectivePerson = person === "Other" ? customPerson.trim() || "Other" : person;
 
@@ -47,16 +48,28 @@ export function SendToFamilyPanel({
     async function prebuild() {
       setPreparing(true);
       setError(null);
+      readyFileRef.current = null;
       try {
         const params = new URLSearchParams({ person: effectivePerson });
         const response = await fetch(`/api/scan/${id}/share?${params.toString()}`, {
           headers: { "x-prescription-secret": secret },
         });
         if (!response.ok || !active) return;
-        const data = (await response.json()) as { mode: "combined" | "separate"; clips?: SeparateClip[] };
+        const data = (await response.json()) as { mode: "combined" | "separate"; filename: string; clips?: SeparateClip[] };
         if (!active) return;
         setReadyMode(data.mode);
         setSeparateClips(data.clips ?? []);
+        if (data.mode === "combined") {
+          const audioRes = await fetch(`/api/scan/${id}/share?${params.toString()}&download=1`, {
+            headers: { "x-prescription-secret": secret },
+          });
+          if (audioRes.ok && active) {
+            const blob = await audioRes.blob();
+            readyFileRef.current = new File([blob], data.filename || "nuskha-prescription.m4a", {
+              type: "audio/mp4",
+            });
+          }
+        }
       } catch {
         // Keep the Send button usable even if pre-build fails.
       } finally {
@@ -96,7 +109,16 @@ export function SendToFamilyPanel({
 
       const fullUrl = `${window.location.origin}${created.url}`;
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        const file = readyFileRef.current;
         try {
+          if (file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: "Nuskha prescription audio",
+              text: "Listen to the prescription explanation",
+            });
+            return;
+          }
           await navigator.share({
             title: "Nuskha prescription audio",
             text: "Listen to the prescription explanation",
