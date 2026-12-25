@@ -9,6 +9,7 @@ import {
   setSavedPerson,
   type DeviceSavedPrescription,
 } from "@/lib/saved/device-store";
+import { deletePhotos } from "@/lib/saved/photo-store";
 import { savedLanguage } from "../../_store/language";
 import * as api from "../scan-api";
 import { explanationOf } from "./device-copy";
@@ -61,6 +62,7 @@ export function useSavedCopies(needs: Needs) {
   async function deleteSaved(item: DeviceSavedPrescription) {
     removeSavedPrescription(item.id);
     void deleteClips(item.id);
+    void deletePhotos(item.id);
     setSavedItems(listSavedPrescriptions());
     // It may be on screen, or be the one a reload would bring back.
     if (scan?.id === item.id) startOver();
@@ -74,6 +76,7 @@ export function useSavedCopies(needs: Needs) {
     const all = new Map([...open, ...listSavedPrescriptions()].map((item) => [item.id, item]));
     clearSavedPrescriptions();
     void deleteClips();
+    void deletePhotos();
     setSavedItems([]);
     startOver();
     for (const item of all.values()) await deleteFromServer(item);

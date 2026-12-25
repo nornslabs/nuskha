@@ -1,6 +1,7 @@
 // The audio of saved prescriptions, kept on the device (R7.1, R8.16). Nothing here
 // rejects: with a full or unavailable store a clip is simply not kept.
 import type { Language } from "@/lib/records";
+import { deviceStore } from "./idb";
 
 export type KeptClip = {
   language: Language;
@@ -10,39 +11,11 @@ export type KeptClip = {
   audio: Blob;
 };
 
-const DB_NAME = "nuskha-audio";
-const STORE = "clips";
+const transact = deviceStore("nuskha-audio", "clips");
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-/** One transaction. `work` is called once the store is open, and may decide to do nothing. */
-async function inStore<T>(
-  mode: IDBTransactionMode,
-  work: (store: IDBObjectStore) => IDBRequest<T> | null,
-): Promise<T | null> {
-  try {
-    const db = await open();
-    try {
-      return await new Promise<T | null>((resolve, reject) => {
-        const transaction = db.transaction(STORE, mode);
-        const request = work(transaction.objectStore(STORE));
-        transaction.oncomplete = () => resolve(request?.result ?? null);
-        transaction.onabort = () => reject(transaction.error);
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    return null;
-  }
-}
+/** One transaction, which gives null when it does not go through. */
+const inStore = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | null) =>
+  transact(mode, work).catch(() => null);
 
 /** Keys are [prescription, clip], and an array sorts after every string. */
 const clipsOf = (id: string) => IDBKeyRange.bound([id], [id, []]);

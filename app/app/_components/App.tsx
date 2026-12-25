@@ -5,11 +5,13 @@ import { Haze } from "@/components/design/Haze";
 import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useKeepErrorClips } from "../_audio/error-clips";
+import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
 import { useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
 import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
+import { PrescriptionPanel } from "./medicines/PrescriptionPanel";
 import { SideMenu } from "./SideMenu";
 import { useMinWidth } from "./use-min-width";
 import { useServiceWorker } from "./use-service-worker";
@@ -20,11 +22,15 @@ const SCREENS = new Map(
   Object.entries(files).map(([path, file]) => [path.slice(path.lastIndexOf("/") + 1, -".tsx".length), file.default]),
 );
 
+/** The screens that have the prescription panel beside them. Voice takes the whole area. */
+const WITH_PANEL: readonly ScreenId[] = ["medicines", "answers"];
+
 const FLOW_EVENTS = { onStart: goToReading };
 
 /**
  * The whole app: one screen at a time, over one prescription flow. From 720 wide
- * the side menu sits beside it. The screen keeps its place in the tree at every
+ * the side menu sits beside it, and from 1100 the prescription panel is on the
+ * other side. The screen keeps its place in the tree at every
  * width, so it is never drawn afresh and resizing or rotating loses nothing (R8.10).
  */
 export function App({ start }: { start: ScreenId }) {
@@ -32,9 +38,11 @@ export function App({ start }: { start: ScreenId }) {
   const flow = useScanFlow(FLOW_EVENTS);
   const language = useSavedLanguage();
   const wide = useMinWidth("tablet");
+  const large = useMinWidth("large");
   useApplyTextSize();
   useOfflineScreen();
   useServiceWorker();
+  useRemoveDuePhotos();
   useKeepErrorClips(flow.language);
 
   // A first visit starts with the language, unless the test menu asked for another screen.
@@ -51,6 +59,7 @@ export function App({ start }: { start: ScreenId }) {
           {/* Until the phone says whether a language is saved, only the background. */}
           {language === undefined ? <Haze /> : createElement(screen)}
         </div>
+        {large && !firstVisit && WITH_PANEL.includes(entry.screen) && <PrescriptionPanel />}
       </div>
     </AppContext>
   );
