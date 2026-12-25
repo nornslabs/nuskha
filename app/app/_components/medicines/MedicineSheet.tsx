@@ -17,6 +17,7 @@ import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { useApp } from "../app-context";
+import { DemoBadge } from "../demo/DemoBadge";
 
 /** A value, marked when the patient should check it (S1). */
 function Value({ line }: { line: CardLine }) {
@@ -97,7 +98,8 @@ function Hear({ clip }: { clip: Clip }) {
 
 type MedicineSheetProps = {
   medicines: readonly Medicine[];
-  clip: (index: number) => Clip;
+  /** None for a ready-made result, which has no sound and is marked "Demo". */
+  clip?: (index: number) => Clip;
   photoUrl?: string | null;
   open: boolean;
   onClose: () => void;
@@ -130,6 +132,7 @@ export function MedicineSheet({ medicines, clip, photoUrl, open, onClose }: Medi
         </>
       }
     >
+      {!clip && <DemoBadge />}
       {boxes && <Times boxes={boxes} unit={doseUnit(medicine)} />}
       {/* Without boxes, or with unsure ones, how often is said in words (R3.4). */}
       {lines.frequency && (
@@ -173,7 +176,7 @@ export function MedicineSheet({ medicines, clip, photoUrl, open, onClose }: Medi
           </figcaption>
         </figure>
       )}
-      <Hear clip={clip(index)} />
+      {clip && <Hear clip={clip(index)} />}
     </Sheet>
   );
 }

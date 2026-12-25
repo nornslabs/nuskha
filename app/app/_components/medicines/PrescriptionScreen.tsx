@@ -10,6 +10,7 @@ import { goToStart, navigate, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
+import { DemoBadge } from "../demo/DemoBadge";
 import { useLanguageChange } from "../use-language-change";
 import { Composer } from "./Composer";
 import { fromReal, fromSample, type Shown } from "./shown";
@@ -30,11 +31,13 @@ function Foot({ shown, chat }: { shown: Shown; chat: Conversation }) {
     <footer className="sticky bottom-0 bg-page px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
       {/* The chat column, less the footer's padding. */}
       <div className="mx-auto max-w-[calc(var(--container-chat)-1.5rem)]">
+        {/* It stays in view however far the list is scrolled. */}
+        {shown.demo && <DemoBadge className="mx-2 mb-2" />}
         {/* From 1100 wide the panel says it instead. */}
         <p lang={shown.language.slice(0, 2)} className="mb-3 px-2 text-safety text-ink-secondary large:hidden">
           {shown.safetyLine || TEXT.safetyLine}
         </p>
-        <Composer chat={chat} />
+        {!shown.demo && <Composer chat={chat} />}
       </div>
     </footer>
   );
@@ -48,7 +51,8 @@ function Header({ shown, onNewPrescription }: { shown: Shown; onNewPrescription:
   return (
     <AppHeader
       title={shown.person ?? TEXT.appName}
-      language={{
+      // A ready-made result is in one language only.
+      language={shown.demo ? undefined : {
         value: entry.data.prescription?.language ?? flow.language,
         onChange: change,
         open: sheet.open,
@@ -94,7 +98,7 @@ function Frame({ shown, Body, onAsk }: FrameProps) {
 export function useShown(): Shown | null {
   const { entry, flow } = useApp();
   const sample = entry.data.prescription;
-  if (sample) return fromSample(sample);
+  if (sample) return { ...fromSample(sample), demo: entry.data.demo };
 
   const { scan, explanation } = flow;
   if (!scan || !explanation) return null;

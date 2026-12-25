@@ -11,6 +11,8 @@ export type Shown = Explanation & {
   person: string | null;
   language: Language;
   messages: readonly Message[];
+  /** A ready-made result: marked "Demo", with no sound and no questions. */
+  demo?: boolean;
 };
 
 export function fromReal(scan: Scan, explanation: Explanation, person: string | null = null): Shown {

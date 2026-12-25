@@ -1,15 +1,20 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { GET } from "@/app/api/demo/route";
 import { POST } from "@/app/api/scan/route";
 import sample from "@/fixtures/demo-result.json";
 import { fakes } from "@/lib/fakes";
+
+// `connection()` only works inside a running Next server.
+vi.mock("next/server", () => ({ connection: async () => {} }));
 
 const SAFETY_LINE =
   "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.";
 
 const send = (body: BodyInit, headers: Record<string, string> = {}) =>
   POST(new Request("http://localhost/api/scan", { method: "POST", body, headers }));
-const askForSample = () =>
-  send(JSON.stringify({ sample: true }), { "content-type": "application/json" });
+const askForSample = (sample: unknown = "clear") =>
+  send(JSON.stringify({ sample }), { "content-type": "application/json" });
+const demoResult = async (sample: string) => (await askForSample(sample)).json();
 
 beforeEach(() => {
   vi.stubEnv("NUSKHA_FAKES", "1");
@@ -17,24 +22,67 @@ beforeEach(() => {
   fakes.reset();
 });
 
-test("returns a ready-made result for the built-in sample, marked Demo", async () => {
-  const response = await askForSample();
+test.each(["clear", "unclear", "bill"])("serves the %s result marked Demo, with no Sarvam call", async (sample) => {
+  const response = await askForSample(sample);
 
   expect(response.status).toBe(200);
   const { demo, label, prescription } = await response.json();
   expect({ demo, label }).toEqual({ demo: true, label: "Demo" });
-  expect(prescription).toMatchObject({ status: "ready", safetyLine: SAFETY_LINE });
-  expect(prescription.medicines.length).toBeGreaterThan(0);
+  expect(prescription.safetyLine).toBe(SAFETY_LINE);
   expect(fakes.sarvamCalls()).toEqual([]);
 });
 
-test("gives every value read from the paper a state, the when-needed flag and line included", async () => {
-  const { prescription } = await (await askForSample()).json();
+type Read = { value: unknown; state: string };
+type Line = Record<string, Read> & { boxes: Read };
 
-  for (const medicine of prescription.medicines) {
-    expect(medicine.whenNeeded).toEqual({ value: false, state: "ok" });
-    expect(medicine.originalLine).toEqual({ value: expect.any(String), state: "ok" });
-  }
+/** The values written on the paper that the patient is asked to check. */
+const unsure = (medicines: Line[]) =>
+  medicines.flatMap((medicine) =>
+    Object.entries(medicine)
+      .filter(([, field]) => field?.state === "check")
+      .map(([name]) => name),
+  );
+
+test("the good prescription is read with nothing to check", async () => {
+  const { prescription } = await demoResult("clear");
+
+  expect(prescription.status).toBe("ready");
+  expect(prescription.medicines.length).toBeGreaterThan(0);
+  expect(unsure(prescription.medicines)).toEqual([]);
+});
+
+test("the unclear one has exactly one field that is not clear, and no number for it", async () => {
+  const { prescription } = await demoResult("unclear");
+
+  expect(prescription.status).toBe("ready");
+  expect(unsure(prescription.medicines)).toEqual(["days"]);
+  const line: Line = prescription.medicines.find((medicine: Line) => medicine.days.state === "check");
+  expect(line.days.value).toBeNull();
+  expect(line.spokenSentence).toContain("number of days is not clear");
+});
+
+test("the pharmacy bill is stopped, and no medicines appear", async () => {
+  const { prescription } = await demoResult("bill");
+
+  expect(prescription).toMatchObject({
+    status: "rejected",
+    summary: "This looks like a pharmacy bill.",
+    medicines: [],
+  });
+});
+
+test.each(["1", "0"])("says whether demo mode is on when DEMO_MODE is %j", async (value) => {
+  vi.stubEnv("DEMO_MODE", value);
+
+  const response = await GET();
+
+  expect(await response.json()).toEqual({ demo: value === "1" });
+});
+
+test.each([true, "other"])("has no result for a sample called %j", async (sample) => {
+  const response = await askForSample(sample);
+
+  expect(await response.json()).not.toHaveProperty("prescription");
 });
 
 const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "mine.jpg", { type: "image/jpeg" });
@@ -47,12 +95,12 @@ const upload = (fields: Record<string, string> = {}) => {
 
 test.each([
   ["a photo upload", () => upload()],
-  ["a photo upload that also claims to be the sample", () => upload({ sample: "true" })],
+  ["a photo upload that also claims to be the sample", () => upload({ sample: "clear" })],
   ["a raw photo", () => send(photo, { "content-type": "image/jpeg" })],
   [
     "JSON carrying a photo alongside the sample flag",
     () =>
-      send(JSON.stringify({ sample: true, photo: "/9j/" }), { "content-type": "application/json" }),
+      send(JSON.stringify({ sample: "clear", photo: "/9j/" }), { "content-type": "application/json" }),
   ],
 ])("never answers %s with sample medicines", async (_name, request) => {
   const response = await request();
@@ -86,7 +134,7 @@ test("does not serve a ready-made result that is not the expected shape", async 
 
   const request = new Request("http://localhost/api/scan", {
     method: "POST",
-    body: JSON.stringify({ sample: true }),
+    body: JSON.stringify({ sample: "clear" }),
     headers: { "content-type": "application/json" },
   });
 

@@ -230,8 +230,26 @@ All are server only, except `NEXT_PUBLIC_APP_URL`. Names without values are in `
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side database access |
 | `BLOB_READ_WRITE_TOKEN` | private file storage |
 | `NEXT_PUBLIC_APP_URL` | share links (nothing reads it yet) |
-| `DEMO_MODE` | `1` lets `POST /api/scan` with JSON `{"sample": true}` return the built-in sample, marked Demo, with no Sarvam call. A visitor's own photo never gets it |
+| `DEMO_MODE` | `1` turns on [demo mode](#demo-mode) |
 | `NUSKHA_FAKES` | `1` runs on the fakes. Refused on every Vercel deployment, production and preview |
+
+### Demo mode
+
+With `DEMO_MODE=1`, Home offers three results marked "Demo". All three are ready-made: hand-written files in `fixtures/`, not read from a photo and not produced by any model.
+
+| Choice | Shows | File |
+|---|---|---|
+| Clear one | two medicines, nothing to check | `demo-result.json` |
+| Unclear field | two medicines, one with its number of days not clear | `demo-unclear.json` |
+| Pharmacy bill | a bill stopped before reading, with a drawn receipt and no medicines | `demo-rejection.json` |
+
+They are in English, make no Sarvam call, have no sound and take no questions, and are not saved. A visitor's own photo never gets one. The app asks `GET /api/demo` whether demo mode is on, and `POST /api/scan` with JSON `{"sample": "clear" | "unclear" | "bill"}` for a result.
+
+To turn it on in the live deployment:
+
+1. In the Vercel project, under Settings, Environment Variables, set `DEMO_MODE` to `1` for Production. No other variable is needed for it, but the per-visitor limit on these requests is counted in the database, so `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must be set and the migrations applied. `NUSKHA_FAKES` must stay unset.
+2. Redeploy, as a changed variable only reaches new deployments.
+3. Check: `curl https://<live-host>/api/demo` answers `{"demo":true}`, and on a phone each of the three choices on Home opens its result marked "Demo".
 
 ### What you can open
 
@@ -278,7 +296,7 @@ supabase/       migrations
 scripts/        database test runner and trials
 tests/          api/, scripts/, contract/, db/ (Vitest), e2e/ (Playwright)
 eval/           the evaluation command and its label format
-fixtures/       demo result (the demo rejection is a placeholder)
+fixtures/       the three ready-made demo results
 docs/           specs, design screenshots, trials, agent notes
 skills/         repo skills for coding agents
 ```
@@ -287,7 +305,7 @@ Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md)
 
 ## Status
 
-**Built (phase 1):** the empty app shell, the health page, the demo sample through the API, per-visitor limits, the Sarvam call layer, the database tables and private file storage, and test harnesses on fakes.
+**Built (phase 1):** the empty app shell, the health page, the demo sample through the API (now three, on Home; see Demo mode), per-visitor limits, the Sarvam call layer, the database tables and private file storage, and test harnesses on fakes.
 
 **Not built:** scanning, explanation, speech, questions, saving, sharing and deletion. Their routes answer `501`, and the trials have not been run.
 

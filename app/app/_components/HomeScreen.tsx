@@ -5,6 +5,7 @@ import { DottedCapsule } from "@/components/design/DottedCapsule";
 import { Icon } from "@/components/design/Icon";
 import { CAMERA } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
+import { DemoChoices } from "./demo/DemoChoices";
 import { ErrorAlert } from "./ErrorAlert";
 import type { PhotoPickers } from "./use-photo-pickers";
 
@@ -68,6 +69,7 @@ export function HomeScreen({ error, pickers }: HomeScreenProps) {
         >
           {words.drop}
         </button>
+        <DemoChoices />
       </div>
     </main>
   );

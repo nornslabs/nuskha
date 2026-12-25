@@ -1,4 +1,4 @@
-import { asksForSample, isDemoMode, sampleResponse } from "@/lib/demo";
+import { askedSample, isDemoMode, sampleResponse } from "@/lib/demo";
 import { scanUploadLimitBytes } from "@/lib/scan/document";
 import { createScan, inputErrorStatus } from "@/lib/scan/workflow";
 import { ScanInputError } from "@/lib/scan/document";
@@ -17,8 +17,9 @@ export async function POST(request: Request): Promise<Response> {
   const refusal = await refuseVisitor(request, "scan");
   if (refusal) return refusal;
 
-  if (await asksForSample(request)) {
-    return isDemoMode() ? sampleResponse() : Response.json({ error: "not_found" }, { status: 404 });
+  const sample = await askedSample(request);
+  if (sample) {
+    return isDemoMode() ? sampleResponse(sample) : Response.json({ error: "not_found" }, { status: 404 });
   }
 
   const length = Number(request.headers.get("content-length"));
