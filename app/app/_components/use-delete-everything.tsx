@@ -1,9 +1,9 @@
 import { TEXT } from "@/lib/text";
 import { replaceScreen, useSheet } from "../_nav/navigation";
 import { forgetConversations } from "../_store/conversation";
-import { deleteAllSaved } from "../_store/deleted";
 import { useApp } from "./app-context";
 import { DeleteConfirm } from "./DeleteConfirm";
+import { forgetFamilyAudio } from "./share/use-family-share";
 
 const words = TEXT.saved;
 
@@ -16,11 +16,12 @@ export function useDeleteEverything() {
   const sheet = useSheet("delete");
 
   function deleteEverything() {
-    flow.startOver();
-    deleteAllSaved();
+    void flow.deleteAllSaved();
     forgetConversations();
-    // In place of the sheet, so Back returns to where the patient asked.
-    replaceScreen("saved");
+    forgetFamilyAudio();
+    // In place of the sheet, so Back returns to where the patient asked. The list
+    // shown is the real one, now empty, even from a test-menu screen.
+    replaceScreen("saved", { test: undefined, saved: undefined, prescription: undefined });
   }
 
   const confirm = (

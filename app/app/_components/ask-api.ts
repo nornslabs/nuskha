@@ -1,5 +1,5 @@
 // Asking about a prescription: a typed question, or a recording to put into words.
-import type { Language } from "@/lib/records";
+import type { Language, Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { Scan } from "./scan-api";
 
@@ -14,11 +14,14 @@ export type Answer = {
   audio: string | null;
 };
 
-export async function askQuestion(scan: Scan, question: string): Promise<Answer> {
+/** What the phone has, sent with a question in case the server's copy has expired (R7.6). */
+export type Fallback = { language: Language; medicines: readonly Medicine[] };
+
+export async function askQuestion(scan: Scan, question: string, { language, medicines }: Fallback): Promise<Answer> {
   const response = await fetch("/api/ask", {
     method: "POST",
     headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
-    body: JSON.stringify({ id: scan.id, question }),
+    body: JSON.stringify({ id: scan.id, question, language, medicines }),
   });
   const result = await response.json() as Answer & { error?: string };
   if (!response.ok) throw new Error(result.error ?? "ask_unavailable");

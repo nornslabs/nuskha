@@ -1,6 +1,92 @@
+import { z } from "zod";
+import { errorCode } from "@/lib/errors";
+import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
+import { getServices } from "@/lib/services";
+import {
+  createShareLink,
+  prepareFamilyAudio,
+  SHARE_FILENAME,
+  ShareWorkflowError,
+} from "@/lib/share/workflow";
+import { refuseVisitor } from "@/lib/visitor-limit";
+
 type RouteContext = { params: Promise<{ id: string }> };
 
-// TODO: Create and return the share token JSON.
-export async function POST(_request: Request, _context: RouteContext): Promise<Response> {
-  return Response.json({ todo: true }, { status: 501 });
+const shareBodySchema = z.strictObject({
+  person: z.string().trim().max(40).nullable().optional(),
+});
+
+function errorStatus(error: unknown): number {
+  if (error instanceof ShareWorkflowError) {
+    return error.code === "not_ready" ? 409 : 503;
+  }
+  if (error instanceof SarvamBusyError) return 429;
+  if (error instanceof SarvamError) return error.status === 429 ? 429 : 503;
+  return 503;
+}
+
+function errorResponse(error: unknown): Response {
+  const status = errorStatus(error);
+  const code = error instanceof ShareWorkflowError ? error.code : "unavailable";
+  if (status === 503) console.error(`share: unavailable (${errorCode(error)})`);
+  return Response.json({ error: code }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+  const { id } = await context.params;
+  const secret = request.headers.get("x-prescription-secret");
+  const url = new URL(request.url);
+  const personParam = url.searchParams.has("person") ? url.searchParams.get("person") : undefined;
+
+  try {
+    const prepared = await prepareFamilyAudio(id, secret, personParam);
+    if (!prepared) return Response.json({ error: "not_found" }, { status: 404 });
+
+    if (url.searchParams.get("download") === "1" && prepared.mode === "combined") {
+      const file = await getServices().storage.read(prepared.audioPath);
+      if (!file) return Response.json({ error: "not_found" }, { status: 404 });
+      return new Response(file.body, {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mp4",
+          "Content-Disposition": `attachment; filename="${SHARE_FILENAME}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    return Response.json(prepared, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const refusal = await refuseVisitor(request, "files");
+  if (refusal) return refusal;
+  const { id } = await context.params;
+
+  let person: string | null | undefined;
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    }
+    const parsed = shareBodySchema.safeParse(body);
+    if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
+    person = parsed.data.person;
+  }
+
+  try {
+    const created = await createShareLink(id, request.headers.get("x-prescription-secret"), person);
+    if (!created) return Response.json({ error: "not_found" }, { status: 404 });
+    return Response.json(created, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }

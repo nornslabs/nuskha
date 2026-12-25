@@ -58,6 +58,9 @@ export const fakeDatabase: DatabaseService = {
     state.messages.delete(id);
     state.scanWorkflows.delete(id);
     state.scanLeases.delete(id);
+    for (const [token, link] of state.shareLinks) {
+      if (link.prescriptionId === id) state.shareLinks.delete(token);
+    }
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -141,5 +144,47 @@ export const fakeDatabase: DatabaseService = {
   async findShareLink(token) {
     await respond("database");
     return structuredClone(state.shareLinks.get(token) ?? null);
+  },
+
+  async purgeExpired(now = new Date()) {
+    await respond("database");
+    const nowMs = now.getTime();
+    const prescriptionCutoffMs = nowMs - 24 * 60 * 60 * 1000;
+    const storagePaths = new Set<string>();
+    let deletedPrescriptions = 0;
+    let deletedShareLinks = 0;
+
+    for (const [id, prescription] of state.prescriptions) {
+      if (new Date(prescription.createdAt).getTime() > prescriptionCutoffMs) continue;
+      if (prescription.photoPath) storagePaths.add(prescription.photoPath);
+      for (const medicine of prescription.medicines) {
+        if (medicine.clipPath) storagePaths.add(medicine.clipPath);
+      }
+      for (const message of state.messages.get(id) ?? []) {
+        if (message.clipPath) storagePaths.add(message.clipPath);
+      }
+      for (const [token, link] of state.shareLinks) {
+        if (link.prescriptionId === id) {
+          storagePaths.add(link.audioPath);
+          state.shareLinks.delete(token);
+          deletedShareLinks += 1;
+        }
+      }
+      state.prescriptions.delete(id);
+      state.messages.delete(id);
+      state.scanWorkflows.delete(id);
+      state.scanLeases.delete(id);
+      deletedPrescriptions += 1;
+    }
+
+    for (const [token, link] of state.shareLinks) {
+      if (new Date(link.expiresAt).getTime() <= nowMs) {
+        storagePaths.add(link.audioPath);
+        state.shareLinks.delete(token);
+        deletedShareLinks += 1;
+      }
+    }
+
+    return { deletedPrescriptions, deletedShareLinks, storagePaths: [...storagePaths] };
   },
 };

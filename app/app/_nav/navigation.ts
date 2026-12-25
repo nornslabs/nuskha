@@ -9,6 +9,8 @@ const listeners = new Set<() => void>();
 let current: Entry | null = null;
 /** While set, Back may not go below this depth. */
 let heldDepth: number | null = null;
+/** A sheet's Back is on its way, so it must not be asked for twice. */
+let closingSheet = false;
 
 // Next keeps its own values in history.state, so ours sit beside them.
 const stored = (): Entry | null => window.history.state?.nuskha ?? null;
@@ -17,6 +19,7 @@ const emit = () => listeners.forEach((listener) => listener());
 const rootEntry = (screen: ScreenId): Entry => ({ screen, sheet: null, data: {}, depth: 0 });
 
 function onPopState() {
+  closingSheet = false;
   const next = stored();
   const depth = next?.depth ?? 0;
   if (heldDepth !== null && depth < heldDepth) return window.history.go(heldDepth - depth);
@@ -65,8 +68,8 @@ export function navigate(screen: ScreenId, data?: ScreenData, sheet: SheetId | n
 }
 
 /** Shows another screen in place of this one, so Back skips the one replaced. */
-export function replaceScreen(screen: ScreenId) {
-  replace({ screen });
+export function replaceScreen(screen: ScreenId, data?: ScreenData) {
+  replace({ screen }, data);
 }
 
 /** Opens Ask by voice, remembering the screen it was asked from. */
@@ -119,7 +122,10 @@ export function useSheet(id: SheetId) {
   );
   const close = useCallback(() => {
     // Already closed, by Back: the sheet's own close event arrives afterwards.
-    if (stored()?.sheet === id) window.history.back();
+    // Or closing: history moves late, and the dialog's event can come first.
+    if (closingSheet || stored()?.sheet !== id) return;
+    closingSheet = true;
+    window.history.back();
   }, [id]);
   return { open, show, close };
 }
