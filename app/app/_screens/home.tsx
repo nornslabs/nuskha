@@ -24,6 +24,7 @@ export default function Home() {
       <Haze />
       <AppHeader
         title={TEXT.appName}
+        titleInMenu
         language={{
           value: flow.language,
           onChange: flow.setLanguage,
@@ -35,8 +36,11 @@ export default function Home() {
         onMenu={() => navigate("saved")}
       />
       <HomeScreen error={flow.error} pickers={pickers} />
-      <footer className="px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-        <p className="mb-3 px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
+      {/* A wider screen puts the safety line under the message box. */}
+      <footer className="flex flex-col px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] tablet:mx-auto tablet:w-full tablet:max-w-170 tablet:px-6">
+        <p className="mb-3 px-2 text-safety text-ink-secondary tablet:order-last tablet:mt-3 tablet:mb-0 tablet:text-center">
+          {TEXT.safetyLine}
+        </p>
         <HomeMessageBox onAdd={pickers.upload} />
       </footer>
     </>
