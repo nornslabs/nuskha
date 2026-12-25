@@ -9,6 +9,7 @@ export const scanWorkflowStateSchema = z.strictObject({
   readRequestKey: z.string(),
   confirmedReadAnyway: z.boolean(),
   partial: z.boolean(),
+  lastProgressAt: z.iso.datetime({ offset: true }),
 });
 
 export type ScanWorkflowState = z.infer<typeof scanWorkflowStateSchema>;

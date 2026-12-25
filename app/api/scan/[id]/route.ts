@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { confirmReadAnyway, inputErrorStatus, pollScan, ScanRequestError } from "@/lib/scan/workflow";
+import { confirmReadAnyway, inputErrorStatus, pollScan, retryTimedOutScan, ScanRequestError } from "@/lib/scan/workflow";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
-const confirmationSchema = z.strictObject({ confirmed: z.literal(true) });
+const actionSchema = z.union([
+  z.strictObject({ confirmed: z.literal(true) }),
+  z.strictObject({ retry: z.literal(true) }),
+]);
 
 function response(result: Awaited<ReturnType<typeof pollScan>>): Response {
   if (!result) return Response.json({ error: "not_found" }, { status: 404 });
@@ -31,11 +34,15 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   } catch {
     return Response.json({ error: "invalid_confirmation" }, { status: 400 });
   }
-  if (!confirmationSchema.safeParse(body).success) {
+  const action = actionSchema.safeParse(body);
+  if (!action.success) {
     return Response.json({ error: "invalid_confirmation" }, { status: 400 });
   }
   try {
-    const result = await confirmReadAnyway(id, request.headers.get("x-prescription-secret"), true);
+    const secret = request.headers.get("x-prescription-secret");
+    const result = "confirmed" in action.data
+      ? await confirmReadAnyway(id, secret, true)
+      : await retryTimedOutScan(id, secret);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     return response(result);
   } catch (error) {

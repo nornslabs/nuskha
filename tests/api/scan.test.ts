@@ -280,6 +280,19 @@ test("marks a partial read and offers a retry indicator after 60 seconds", async
   const waiting = await (await poll(id, secret)).json();
   expect(waiting).toMatchObject({ status: "checking", timedOut: true });
 
+  const retry = await confirmScan(
+    new Request(`${url}/${id}`, {
+      method: "POST",
+      headers: { "x-prescription-secret": secret, "content-type": "application/json" },
+      body: JSON.stringify({ retry: true }),
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+  expect(retry.status).toBe(202);
+  expect(await retry.json()).toMatchObject({ status: "uploaded", timedOut: false });
+  await poll(id, secret);
+  expect(fakes.sarvamCalls().filter(({ operation }) => operation === "classify")).toHaveLength(2);
+
   fakes.sarvamJobStatus("fake-gate-job", "partially_completed");
   await poll(id, secret);
   await poll(id, secret);

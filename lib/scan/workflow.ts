@@ -19,7 +19,7 @@ const TERMINAL_PROVIDER_STATES = new Set(["completed", "partially_completed", "f
 type ClassifyConfig = NonNullable<Parameters<SarvamAIClient["docAi"]["classify"]>[0]["request"]["config"]>;
 
 export class ScanRequestError extends Error {
-  constructor(readonly code: "file_required" | "bad_language" | "bad_person" | "invalid_confirmation") {
+  constructor(readonly code: "file_required" | "bad_language" | "bad_person" | "invalid_confirmation" | "retry_not_available") {
     super(code);
     this.name = "ScanRequestError";
   }
@@ -52,12 +52,12 @@ function isTerminal(status: Prescription["status"]): boolean {
   return status === "ready" || status === "rejected" || status === "failed";
 }
 
-function timedOut(prescription: SavedPrescription): boolean {
-  return !isTerminal(prescription.status) && Date.now() - Date.parse(prescription.createdAt) >= 60_000;
+function timedOut(prescription: SavedPrescription, state: ScanWorkflowState): boolean {
+  return !isTerminal(prescription.status) && Date.now() - Date.parse(state.lastProgressAt) >= 60_000;
 }
 
 function statusResult(prescription: SavedPrescription, state: ScanWorkflowState): ScanResult {
-  return resultFor(prescription, state, timedOut(prescription));
+  return resultFor(prescription, state, timedOut(prescription, state));
 }
 
 function fileName(contentType: string, firstPageOnly: boolean): string {
@@ -101,6 +101,7 @@ export async function createScan(input: {
     readRequestKey: randomUUID(),
     confirmedReadAnyway: false,
     partial: false,
+    lastProgressAt: new Date().toISOString(),
   };
 
   await services.storage.save(photoPath, prepared.data, prepared.contentType, { ttlDays: 1 });
@@ -207,7 +208,7 @@ async function startGateStep(
       language: prescription.language,
     },
   }, state.gateRequestKey);
-  const nextState = { ...state, gateJobId: job.job_id };
+  const nextState = { ...state, gateJobId: job.job_id, lastProgressAt: new Date().toISOString() };
   const updated = { ...prescription, status: "checking" as const };
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, updated), nextState);
 }
@@ -237,7 +238,11 @@ async function pollGateStep(
     return statusResult(await saveStep(services, prescription.id, leaseToken, state, rejected), state);
   }
 
-  const nextState = { ...state, partial: status.status === "partially_completed" };
+  const nextState = {
+    ...state,
+    partial: status.status === "partially_completed",
+    lastProgressAt: new Date().toISOString(),
+  };
   const reading: SavedPrescription = {
     ...prescription,
     status: "reading",
@@ -260,7 +265,7 @@ async function startReadStep(
     mode: "basic",
     auto_orient: true,
   }, state.readRequestKey);
-  const nextState = { ...state, readJobId: job.job_id };
+  const nextState = { ...state, readJobId: job.job_id, lastProgressAt: new Date().toISOString() };
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, prescription), nextState);
 }
 
@@ -344,7 +349,11 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   const claimed = await scan.services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
   if (!claimed) return statusResult(scan.prescription, scan.state);
 
-  const state: ScanWorkflowState = { ...scan.state, confirmedReadAnyway: true };
+  const state: ScanWorkflowState = {
+    ...scan.state,
+    confirmedReadAnyway: true,
+    lastProgressAt: new Date().toISOString(),
+  };
   const reading: SavedPrescription = {
     ...scan.prescription,
     status: "reading",
@@ -352,6 +361,34 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
     summary: state.firstPageOnly ? TEXT.scan.firstPageOnly : null,
   };
   const saved = await saveStep(scan.services, id, leaseToken, state, reading);
+  return statusResult(saved, state);
+}
+
+export async function retryTimedOutScan(id: string, secret: string | null): Promise<ScanResult | null> {
+  const scan = await loadAuthorizedScan(id, secret);
+  if (!scan) return null;
+  if (isTerminal(scan.prescription.status) || !timedOut(scan.prescription, scan.state)) {
+    throw new ScanRequestError("retry_not_available");
+  }
+
+  const leaseToken = randomUUID();
+  const claimed = await scan.services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
+  if (!claimed) return statusResult(scan.prescription, scan.state);
+
+  const now = new Date().toISOString();
+  const state: ScanWorkflowState = scan.prescription.status === "reading"
+    ? { ...scan.state, readJobId: null, readRequestKey: randomUUID(), lastProgressAt: now }
+    : {
+        ...scan.state,
+        gateJobId: null,
+        gateRequestKey: randomUUID(),
+        partial: false,
+        lastProgressAt: now,
+      };
+  const prescription: SavedPrescription = scan.prescription.status === "reading"
+    ? scan.prescription
+    : { ...scan.prescription, status: "uploaded" };
+  const saved = await saveStep(scan.services, id, leaseToken, state, prescription);
   return statusResult(saved, state);
 }
 
