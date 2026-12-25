@@ -26,7 +26,8 @@ export function useCameraKind(): CameraKind {
       try {
         // Listing needs no permission: a camera shows up, only without its name.
         found = (await media.enumerateDevices()).some((device) => device.kind === "videoinput");
-      } catch {
+      } catch (error) {
+        console.warn("Cameras not listed:", error);
         // A browser that cannot list cameras cannot open one either.
       }
       if (active) setKind(found ? "webcam" : "none");

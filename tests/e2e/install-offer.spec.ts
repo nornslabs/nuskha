@@ -12,6 +12,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const takePhoto = (page: Page) => page.getByRole("button", { name: "Take photo" });
 const offer = "Keep Nuskha on your phone";
+/** The offer on Home. It waits there, and takes nothing over. */
+const card = (page: Page) => page.getByRole("region", { name: offer });
+const openOffer = (page: Page) => card(page).getByRole("button", { name: "Install" }).click();
 
 /** A patient who has had a prescription read before. */
 async function hasFinishedOne(page: Page) {
@@ -51,67 +54,79 @@ test("no offer before a prescription has been finished", async ({ page }) => {
   await openHome(page);
   await browserCanInstall(page);
 
-  await expect(title(page)).not.toHaveText(offer);
   await expect(takePhoto(page)).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
 });
 
-test("the offer comes on leaving the first finished prescription, not over it", async ({ page }) => {
+test("after the first finished prescription the offer takes over no tap", async ({ page }) => {
   await openExplanation(page);
   await browserCanInstall(page);
   await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
 
   await page.getByRole("button", { name: "New prescription" }).click();
 
-  await expect(title(page)).toHaveText(offer);
-});
-
-test("Not now hides the offer for 30 days", async ({ page }) => {
-  const start = Date.now();
-  await page.clock.setFixedTime(start);
-  await hasFinishedOne(page);
-  await page.goto("/app");
-  await browserCanInstall(page);
-  await page.getByRole("button", { name: "Not now" }).click();
   await expect(takePhoto(page)).toBeVisible();
-
-  await page.clock.setFixedTime(start + 29 * DAY);
-  await openHome(page);
-  await browserCanInstall(page);
-  await expect(takePhoto(page)).toBeVisible();
+  await expect(card(page)).toBeVisible();
   await expect(title(page)).not.toHaveText(offer);
-
-  await page.clock.setFixedTime(start + 31 * DAY);
-  await openHome(page);
-  await browserCanInstall(page);
+  await openOffer(page);
   await expect(title(page)).toHaveText(offer);
 });
 
-test("Back from the offer does not bring it straight back", async ({ page }) => {
+test("Back from the offer does not bring it back, in this visit or the next", async ({ page }) => {
   await hasFinishedOne(page);
   await openHome(page);
   await browserCanInstall(page);
+  await openOffer(page);
   await expect(title(page)).toHaveText(offer);
 
   await page.goBack();
 
   await expect(takePhoto(page)).toBeVisible();
-  await expect(title(page)).not.toHaveText(offer);
+  await expect(card(page)).toHaveCount(0);
+  await openHome(page);
+  await browserCanInstall(page);
+  await expect(takePhoto(page)).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
 });
+
+for (const [name, leave] of [
+  ["Not now", (page: Page) => card(page).getByRole("button", { name: "Not now" }).click()],
+  ["An offer left alone", async () => {}],
+] as const) {
+  test(`${name} is not followed by another offer for 30 days`, async ({ page }) => {
+    const start = Date.now();
+    await page.clock.setFixedTime(start);
+    await hasFinishedOne(page);
+    await openHome(page);
+    await browserCanInstall(page);
+    await expect(card(page)).toBeVisible();
+    await leave(page);
+
+    await page.clock.setFixedTime(start + 29 * DAY);
+    await openHome(page);
+    await browserCanInstall(page);
+    await expect(takePhoto(page)).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+
+    await page.clock.setFixedTime(start + 31 * DAY);
+    await openHome(page);
+    await browserCanInstall(page);
+    await expect(card(page)).toBeVisible();
+  });
+}
 
 for (const outcome of ["accepted", "dismissed"] as const) {
   test(`Install opens the browser's prompt, which is ${outcome}`, async ({ page }) => {
     await hasFinishedOne(page);
     await openHome(page);
     await browserCanInstall(page, outcome);
+    await openOffer(page);
 
     await page.getByRole("button", { name: "Add to home screen" }).click();
 
     await expect(takePhoto(page)).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
     expect(await prompted(page)).toBe(1);
-
-    // Saying no to the browser counts as "Not now".
-    const snoozed = await page.evaluate(() => localStorage.getItem("nuskha.install.snoozed.v1") !== null);
-    expect(snoozed).toBe(outcome === "dismissed");
   });
 }
 
@@ -133,6 +148,7 @@ test.describe("on an iPhone", () => {
   test("the offer gives the Share then Add to Home Screen steps", async ({ page }) => {
     await hasFinishedOne(page);
     await page.goto("/app");
+    await openOffer(page);
 
     await expect(title(page)).toHaveText(offer);
     await expect(page.getByRole("listitem")).toHaveText([
@@ -155,7 +171,7 @@ test.describe("in the installed app", () => {
     await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
     await hasFinishedOne(page);
     await openHome(page);
-    await expect(title(page)).not.toHaveText(offer);
+    await expect(card(page)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("button", { name: "Settings" }).click();

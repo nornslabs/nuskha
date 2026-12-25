@@ -25,14 +25,11 @@ const JPEG_QUALITY = 0.92;
 const isRefusal = (error: unknown) =>
   error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
 
-/** The camera is on for as long as this is in the page. */
-function LiveView({ onPhoto, onRefused }: Handlers) {
+/** The camera is on for as long as the caller is in the page. */
+function useCameraStream(onRefused: () => void) {
   const video = useRef<HTMLVideoElement>(null);
-  const shutter = useRef<HTMLButtonElement>(null);
-  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const refused = useRef(onRefused);
-  const words = TEXT.checkPhoto.webcam;
 
   useEffect(() => {
     refused.current = onRefused;
@@ -51,6 +48,7 @@ function LiveView({ onPhoto, onRefused }: Handlers) {
         if (video.current) video.current.srcObject = stream;
       } catch (error) {
         if (closed) return;
+        console.warn("Camera not opened:", error);
         if (isRefusal(error)) refused.current();
         else setFailed(true);
       }
@@ -63,28 +61,40 @@ function LiveView({ onPhoto, onRefused }: Handlers) {
     };
   }, []);
 
+  return { video, failed, setFailed };
+}
+
+/** The picture now in the view, as a JPEG. Null when the browser cannot make one. */
+function captureFrame(source: HTMLVideoElement): Promise<Blob | null> {
+  const canvas = document.createElement("canvas");
+  canvas.width = source.videoWidth;
+  canvas.height = source.videoHeight;
+  canvas.getContext("2d")?.drawImage(source, 0, 0);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+}
+
+function LiveView({ onPhoto, onRefused }: Handlers) {
+  const { video, failed, setFailed } = useCameraStream(onRefused);
+  const shutter = useRef<HTMLButtonElement>(null);
+  const [ready, setReady] = useState(false);
+  const words = TEXT.checkPhoto.webcam;
+
   // A disabled button cannot take the focus, so it is given once the picture is there.
   useEffect(() => {
     if (ready) shutter.current?.focus();
   }, [ready]);
 
-  function shoot() {
+  async function shoot() {
     const source = video.current;
     if (!source) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = source.videoWidth;
-    canvas.height = source.videoHeight;
-    canvas.getContext("2d")?.drawImage(source, 0, 0);
-    canvas.toBlob(
-      (blob) => {
-        // Closed in the meantime.
-        if (!source.isConnected) return;
-        if (!blob) return setFailed(true);
-        onPhoto(new File([blob], "webcam.jpg", { type: "image/jpeg" }));
-      },
-      "image/jpeg",
-      JPEG_QUALITY,
-    );
+    const blob = await captureFrame(source);
+    // Closed in the meantime.
+    if (!source.isConnected) return;
+    if (!blob) {
+      console.warn("Webcam photo not made");
+      return setFailed(true);
+    }
+    onPhoto(new File([blob], "webcam.jpg", { type: "image/jpeg" }));
   }
 
   if (failed) return <ErrorAlert message={words.failed} />;
@@ -100,7 +110,7 @@ function LiveView({ onPhoto, onRefused }: Handlers) {
         onLoadedData={() => setReady(true)}
         className="aspect-4/3 max-h-[55dvh] w-full rounded-2xl bg-ink object-contain"
       />
-      <Button ref={shutter} disabled={!ready} onClick={shoot}>
+      <Button ref={shutter} disabled={!ready} onClick={() => void shoot()}>
         <Icon d={CAMERA} />
         {words.shoot}
       </Button>

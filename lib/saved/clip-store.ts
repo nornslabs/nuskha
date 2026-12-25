@@ -13,9 +13,12 @@ export type KeptClip = {
 
 const transact = deviceStore("nuskha-audio", "clips");
 
-/** One transaction, which gives null when it does not go through. */
+/** One transaction, which gives null, and says why, when it does not go through. */
 const inStore = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | null) =>
-  transact(mode, work).catch(() => null);
+  transact(mode, work).catch((error: unknown) => {
+    console.warn(`Clip store ${mode} failed:`, error);
+    return null;
+  });
 
 /** Keys are [prescription, clip], and an array sorts after every string. */
 const clipsOf = (id: string) => IDBKeyRange.bound([id], [id, []]);

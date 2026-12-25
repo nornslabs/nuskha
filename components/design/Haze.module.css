@@ -14,13 +14,6 @@
 .most {
   --u: min(1px, 100dvh / 844);
 }
-/* From 1100 wide the colour stays to the right, so words on the left are clean (R8.9). */
-@media (min-width: 68.75rem) {
-  .top {
-    left: 30%;
-    mask-image: linear-gradient(to right, transparent, #000 35%);
-  }
-}
 /* Status screens: the whole shape fits inside the box above the words. */
 .fill {
   container-type: size;
@@ -29,14 +22,19 @@
 .fill > * {
   --u: min(1px, 100cqh / 620);
 }
+/*
+ * The widths here are `tablet:` (45rem) and `large:` (68.75rem) of app/globals.css,
+ * which lists every other place that repeats them.
+ */
 /* A wider screen's picture box lets it cover the whole screen, so it grows with the height. */
 @media (min-width: 45rem) {
   .fill > * {
     --u: calc(100cqh / 844);
   }
 }
-/* From 1100 wide it keeps to the right, as `top` does. */
+/* From 1100 wide the colour stays to the right, so words on the left are clean (R8.9). */
 @media (min-width: 68.75rem) {
+  .top,
   .fill {
     left: 30%;
     mask-image: linear-gradient(to right, transparent, #000 35%);
