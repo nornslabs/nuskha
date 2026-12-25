@@ -5,7 +5,6 @@ import { getServices } from "@/lib/services";
 import {
   createShareLink,
   prepareFamilyAudio,
-  SHARE_FILENAME,
   ShareWorkflowError,
 } from "@/lib/share/workflow";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -50,8 +49,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       return new Response(file.body, {
         status: 200,
         headers: {
-          "Content-Type": "audio/mp4",
-          "Content-Disposition": `attachment; filename="${SHARE_FILENAME}"`,
+          "Content-Type": file.contentType || prepared.contentType || "audio/mp4",
+          "Content-Disposition": `attachment; filename="${prepared.filename}"`,
           "Cache-Control": "no-store",
         },
       });

@@ -4,14 +4,7 @@ import { getSavedPrescription } from "@/lib/saved/device-store";
 import { TEXT } from "@/lib/text";
 import { silentWav } from "../../_audio/silent-clip";
 import type { Scan } from "../scan-api";
-import {
-  buildAudio,
-  createLink,
-  sampleAudio,
-  SAMPLE_LINK,
-  shareableFile,
-  type FamilyAudio,
-} from "./family-audio";
+import { buildAudio, familyFile, sampleAudio, type FamilyAudio } from "./family-audio";
 
 export const PERSON_PRESETS = ["Mom", "Dad", "Me", "Other"] as const;
 
@@ -81,10 +74,12 @@ type Asked = {
   /** Names one try for one person, so that a failure shows for that try only. */
   request: string;
   onFail: (request: string) => void;
+  /** The person once typing has paused. */
+  wanted: string;
 };
 
 /** Builds the audio once `wanted` has caught up with the chosen person. */
-function useBuiltAudio({ scan, person, request, onFail, wanted }: Asked & { wanted: string }) {
+function useBuiltAudio({ scan, person, request, onFail, wanted }: Asked) {
   const id = scan?.id;
   const secret = scan?.secret;
   const [audio, setAudio] = useState(() => (id ? built.get(id) : undefined));
@@ -108,82 +103,40 @@ function useBuiltAudio({ scan, person, request, onFail, wanted }: Asked & { want
   return audio;
 }
 
-/** A link for this person, made only while `needed`. */
-function useShareLink({ scan, person, request, onFail, needed }: Asked & { needed: boolean }) {
-  const id = scan?.id;
-  const secret = scan?.secret;
-  const [link, setLink] = useState<{ person: string; url: string }>();
-
-  useEffect(() => {
-    if (!id || !secret || !needed || link?.person === person) return;
-    let active = true;
-    createLink({ id, secret }, person).then(
-      (next) => active && setLink({ person, url: next }),
-      () => active && onFail(request),
-    );
-    return () => {
-      active = false;
-    };
-  }, [id, secret, needed, person, link, request, onFail]);
-
-  return link?.person === person ? link.url : null;
-}
-
-/** The share sheet with the link, or WhatsApp where there is no sheet. */
-function sendLink(path: string) {
-  const fullUrl = `${window.location.origin}${path}`;
-  if (typeof navigator.share !== "function") {
-    window.open(whatsAppUrl(fullUrl), "_blank", "noopener");
-    return;
-  }
-  // A cancelled or refused share leaves the link on the sheet.
-  navigator.share({ title: TEXT.share.sheetTitle, text: TEXT.share.message, url: fullUrl }).catch(() => {});
-}
-
-type Sending = {
-  file: File | null;
-  url: string | null;
-  /** The share sheet turned this audio's file down. */
-  fileRefused: boolean;
-  onRefused: () => void;
-};
-
-/** Hands over the file where the phone takes one, else the link. */
-function useSend({ file, url, fileRefused, onRefused }: Sending) {
-  const [sentUrl, setSentUrl] = useState<string>();
+/** Hands the audio file itself to the share sheet, or says why it cannot. */
+function useSend(audio: FamilyAudio | null) {
+  // Said about one recording, so it goes when the person changes.
+  const [notice, setNotice] = useState<{ audio: FamilyAudio; text: string }>();
+  const file = useMemo(() => (audio ? familyFile(audio) : null), [audio]);
 
   /** Nothing is awaited before the share sheet, or the phone would block it. */
   function send() {
-    if (file) {
-      navigator.share({ files: [file], title: TEXT.share.sheetTitle }).catch((error: unknown) => {
-        const cancelled = error instanceof DOMException && error.name === "AbortError";
-        if (!cancelled) onRefused();
-      });
-      return;
-    }
-    if (!url) return;
-    setSentUrl(url);
-    sendLink(url);
+    if (!audio) return;
+    setNotice(undefined);
+    if (typeof navigator.share !== "function") return setNotice({ audio, text: TEXT.share.needsHttps });
+    const refuse = () => setNotice({ audio, text: TEXT.share.refused });
+    if (!file) return refuse();
+    navigator.share({ files: [file], title: TEXT.share.sheetTitle }).catch((error: unknown) => {
+      const cancelled = error instanceof DOMException && error.name === "AbortError";
+      if (!cancelled) refuse();
+    });
   }
 
   return {
-    canSend: file !== null || url !== null,
-    /** The link sent or to be sent for this person, to copy or to send again (R7.13). */
-    sentUrl: url && (fileRefused || sentUrl === url) ? url : null,
+    canSend: audio !== null,
+    notice: notice && notice.audio === audio ? notice.text : null,
     send,
   };
 }
 
 /**
  * The audio is made before Send is tapped, so that the tap opens the share sheet
- * at once (R7.9, R7.11). A phone that shares files is given the M4A itself; any
- * other gets a link, made once the sheet is open.
- * `scan` is null for sample data, which has sample audio and a sample link.
+ * at once with the file itself (R7.9, R7.11). No link is made.
+ * `scan` is null for sample data, which has sample audio.
  */
 export function useFamilyShare(
   scan: Scan | null,
   sample: string | null,
-  open: boolean,
   onPerson: (id: string, person: string) => void,
 ) {
   const choice = usePerson(scan?.id, sample, onPerson);
@@ -191,30 +144,20 @@ export function useFamilyShare(
   const wanted = useSettled(person, choice.preset === "Other" ? TYPING_PAUSE_MS : 0);
   const [attempt, setAttempt] = useState(0);
   const [failedRequest, setFailedRequest] = useState<string>();
-  // Audio whose file the share sheet turned down: it goes as a link instead.
-  const [refused, setRefused] = useState<FamilyAudio>();
-  const asked: Asked = { scan, person, request: `${person}\n${attempt}`, onFail: setFailedRequest };
+  const request = `${person}\n${attempt}`;
 
-  const audio = useBuiltAudio({ ...asked, wanted });
+  const audio = useBuiltAudio({ scan, person, request, onFail: setFailedRequest, wanted });
   const example = useMemo(() => (scan ? null : sampleAudio(silentWav())), [scan]);
   const ready = example ?? (audio?.person === person ? audio : null);
-  const fileRefused = ready !== null && ready === refused;
-  const file = useMemo(() => (ready && ready !== refused ? shareableFile(ready) : null), [ready, refused]);
-  // A link is needed on an open sheet, once there is audio that cannot go as a file.
-  const made = useShareLink({ ...asked, needed: open && ready !== null && !file });
-  const url = example ? SAMPLE_LINK : made;
-  const sending = useSend({ file, url, fileRefused, onRefused: () => setRefused(ready ?? undefined) });
+  const sending = useSend(ready);
 
   return {
     ...choice,
     ...sending,
     audio: ready,
-    failed: failedRequest === asked.request,
+    failed: failedRequest === request,
     retry: () => setAttempt((count) => count + 1),
   };
 }
-
-export const whatsAppUrl = (link: string) =>
-  `https://wa.me/?text=${encodeURIComponent(`${TEXT.share.message}: ${link}`)}`;
 
 export type FamilyShare = ReturnType<typeof useFamilyShare>;

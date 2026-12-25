@@ -9,9 +9,8 @@ export const share = {
   customName: "Custom person name",
   namePlaceholder: "Enter name",
   sheetTitle: "Nuskha prescription audio",
-  message: "Listen to the prescription explanation",
-  linkReady: "Link ready (expires in 48 hours):",
-  openWhatsApp: "Open WhatsApp message",
+  needsHttps: "Direct sharing requires HTTPS (or localhost). You can download the audio below.",
+  refused: "Your browser could not share the audio file directly. You can download it below.",
   separate: "Combined audio is unavailable; play or share separate clips:",
   failed: "Could not prepare family audio right now. Please try again.",
   download: "Download audio",
@@ -19,5 +18,5 @@ export const share = {
   duration: (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
   quote: (words: string) => `“${words}…”`,
   downloadClip: (label: string) => `Download ${label}`,
-  privacy: "Only the audio is sent, never the photo. The link closes after 48 hours.",
+  privacy: "Only the audio is sent. Your photo is never sent.",
 } as const;

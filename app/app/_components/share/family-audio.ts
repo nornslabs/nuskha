@@ -10,9 +10,6 @@ export type FamilyAudio = {
   combined: boolean;
 };
 
-/** Sample data has a link that leads nowhere. */
-export const SAMPLE_LINK = "/s/sample-audio-link-for-test-menu";
-
 export const sampleAudio = (blob: Blob): FamilyAudio => ({
   person: "",
   clips: [{ label: "Sample", blob }],
@@ -47,21 +44,12 @@ export async function buildAudio(scan: Scan, person: string): Promise<FamilyAudi
   return { person, clips: clips.map(decode), combined: false };
 }
 
-/** The joined M4A itself, where the phone's share sheet takes files (R7.11). */
-export function shareableFile({ combined, clips }: FamilyAudio): File | null {
-  const blob = clips[0]?.blob;
-  if (!combined || blob?.type !== "audio/mp4") return null;
-  if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return null;
-  const file = new File([blob], "nuskha-prescription.m4a", { type: blob.type });
-  return navigator.canShare({ files: [file] }) ? file : null;
-}
+/** M4A, or WAV where the server joined the clips without ffmpeg. */
+export const audioFilename = (name: string, blob: Blob) => `${name}.${blob.type === "audio/mp4" ? "m4a" : "wav"}`;
 
-/** A link to the audio that closes after 48 hours (R7.16). */
-export async function createLink(scan: Scan, person: string): Promise<string> {
-  const response = await share(scan, "", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ person: person || null }),
-  });
-  return ((await response.json()) as { url: string }).url;
+/** The joined audio as a file to hand to the share sheet (R7.11). */
+export function familyFile({ combined, clips }: FamilyAudio): File | null {
+  const blob = clips[0]?.blob;
+  if (!combined || !blob) return null;
+  return new File([blob], audioFilename("nuskha-prescription", blob), { type: blob.type });
 }

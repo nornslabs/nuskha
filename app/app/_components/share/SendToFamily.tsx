@@ -10,9 +10,9 @@ import { classNames } from "@/lib/design/class-names";
 import type { Language, Medicine } from "@/lib/records";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import { TEXT } from "@/lib/text";
-import type { AudioClip, FamilyAudio } from "./family-audio";
+import { audioFilename, type AudioClip, type FamilyAudio } from "./family-audio";
 import { FamilyPlayer } from "./FamilyPlayer";
-import { PERSON_PRESETS, whatsAppUrl, type FamilyShare } from "./use-family-share";
+import { PERSON_PRESETS, type FamilyShare } from "./use-family-share";
 
 const words = TEXT.share;
 
@@ -55,13 +55,11 @@ function SaveLink({ clip, filename, label }: { clip?: AudioClip; filename: strin
   );
 }
 
-const extension = (blob: Blob) => (blob.type === "audio/mp4" ? "m4a" : "wav");
-
 /** One joined file to save, or each clip when they could not be joined (R7.14, R7.15). */
 function Downloads({ audio }: { audio: FamilyAudio | null }) {
   if (!audio || audio.combined) {
     const clip = audio?.clips[0];
-    const filename = `nuskha-prescription.${clip ? extension(clip.blob) : "m4a"}`;
+    const filename = clip ? audioFilename("nuskha-prescription", clip.blob) : "nuskha-prescription.m4a";
     return <SaveLink clip={clip} filename={filename} label={words.download} />;
   }
   return (
@@ -71,29 +69,10 @@ function Downloads({ audio }: { audio: FamilyAudio | null }) {
         <SaveLink
           key={`${clip.label}-${i}`}
           clip={clip}
-          filename={`nuskha-clip-${i + 1}.${extension(clip.blob)}`}
+          filename={audioFilename(`nuskha-clip-${i + 1}`, clip.blob)}
           label={words.downloadClip(clip.label)}
         />
       ))}
-    </div>
-  );
-}
-
-/** The link once sent: to copy, or to send by WhatsApp where there is no share sheet (R7.13). */
-function SentLink({ path }: { path: string }) {
-  const url = `${window.location.origin}${path}`;
-
-  return (
-    <div className="text-label wrap-anywhere">
-      <p>
-        {words.linkReady}{" "}
-        <a href={path} target="_blank" rel="noreferrer" className="underline">
-          {url}
-        </a>
-      </p>
-      <a href={whatsAppUrl(url)} target="_blank" rel="noreferrer" className="font-semibold underline">
-        {words.openWhatsApp}
-      </a>
     </div>
   );
 }
@@ -143,8 +122,8 @@ export function SendToFamily({ share, medicines, language }: SendToFamilyProps) 
         <Icon d={SEND_PLANE} />
         {share.failed ? words.send : sendLabel}
       </Button>
+      {share.notice && <p role="status" className="text-label text-ink-secondary">{share.notice}</p>}
       <Downloads audio={share.audio} />
-      {share.sentUrl && <SentLink path={share.sentUrl} />}
     </div>
   );
 }

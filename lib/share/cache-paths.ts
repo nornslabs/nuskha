@@ -12,7 +12,6 @@ export function sharePaths({ id, language }: SavedPrescription, person: string |
   const key = `${language}-${personCacheKey(person)}`;
   return {
     audio: `${folder}/share-${key}.m4a`,
-    separate: `${folder}/share-${key}.clips.json`,
     intro: `${folder}/share-intro-${key}.wav`,
     safety: `${folder}/share-safety-${language}.wav`,
     medicine: (index: number) => `${folder}/share-med-${language}-${index}.wav`,

@@ -16,7 +16,6 @@ function Body({ shown, chat, startOver }: BodyProps) {
   const share = useFamilyShare(
     shown.medicines.length ? shown.scan : null,
     shown.person,
-    sheet.open,
     flow.renameSaved,
   );
 

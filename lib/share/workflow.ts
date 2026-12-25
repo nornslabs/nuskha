@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { secretMatches } from "@/lib/access";
-import { stitch } from "@/lib/audio/stitch";
+import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { speechText } from "@/lib/explain/speech";
 import { sharePaths } from "@/lib/share/cache-paths";
@@ -31,7 +31,8 @@ export type SeparateClip = {
 export type FamilyAudioResult =
   | {
       mode: "combined";
-      filename: typeof SHARE_FILENAME;
+      filename: string;
+      contentType: string;
       audioPath: string;
       person: string | null;
       bytes: number;
@@ -122,34 +123,20 @@ export async function prepareFamilyAudio(
   }
 
   const paths = sharePaths(prescription, nextPerson);
-  const { audio: audioPath, separate: separateCachePath } = paths;
+  const audioPath = paths.audio;
 
-  const existingM4a = await storage.read(audioPath);
-  if (existingM4a) {
-    const bytes = (await readStreamBytes(existingM4a.body)).byteLength;
+  const existingCombined = await storage.read(audioPath);
+  if (existingCombined) {
+    const bytes = (await readStreamBytes(existingCombined.body)).byteLength;
+    const isWav = existingCombined.contentType === "audio/wav";
     return {
       mode: "combined",
-      filename: SHARE_FILENAME,
+      filename: isWav ? "nuskha-prescription.wav" : SHARE_FILENAME,
+      contentType: existingCombined.contentType || "audio/mp4",
       audioPath,
       person: nextPerson,
       bytes,
     };
-  }
-
-  const existingSeparate = await storage.read(separateCachePath);
-  if (existingSeparate) {
-    try {
-      const clips = JSON.parse((await readStreamBytes(existingSeparate.body)).toString("utf8")) as SeparateClip[];
-      return {
-        mode: "separate",
-        filename: SHARE_FILENAME,
-        audioPath,
-        person: nextPerson,
-        clips,
-      };
-    } catch {
-      // Rebuild if cache entry is unreadable.
-    }
   }
 
   const introText = buildFamilyIntro(nextPerson, prescription.medicines.length, prescription.language);
@@ -184,14 +171,15 @@ export async function prepareFamilyAudio(
   ];
 
   try {
-    const m4a = await stitch(clips.map((c) => c.wav));
-    await storage.save(audioPath, new Uint8Array(m4a), "audio/mp4", { ttlDays: 2 });
+    const stitched = await stitchWithFormat(clips.map((c) => c.wav));
+    await storage.save(audioPath, new Uint8Array(stitched.data), stitched.contentType, { ttlDays: 2 });
     return {
       mode: "combined",
-      filename: SHARE_FILENAME,
+      filename: stitched.filename,
+      contentType: stitched.contentType,
       audioPath,
       person: nextPerson,
-      bytes: m4a.byteLength,
+      bytes: stitched.data.byteLength,
     };
   } catch {
     const separateClips: SeparateClip[] = clips.map((c) => ({
@@ -199,9 +187,6 @@ export async function prepareFamilyAudio(
       audioBase64: c.wav.toString("base64"),
       contentType: "audio/wav",
     }));
-    await storage
-      .save(separateCachePath, new Uint8Array(Buffer.from(JSON.stringify(separateClips), "utf8")), "application/json", { ttlDays: 2 })
-      .catch(() => {});
     return {
       mode: "separate",
       filename: SHARE_FILENAME,
