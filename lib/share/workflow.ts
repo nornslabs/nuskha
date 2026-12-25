@@ -3,6 +3,7 @@ import { secretMatches } from "@/lib/access";
 import { stitch } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { speechText } from "@/lib/explain/speech";
+import { shareCachePaths, sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { speak } from "@/lib/sarvam/calls";
@@ -89,13 +90,22 @@ async function authorizedPrescription(id: string, secret: string | null): Promis
   return prescription;
 }
 
-function personCacheKey(person: string | null): string {
-  if (!person?.trim()) return "default";
-  return Buffer.from(person.trim().toLowerCase(), "utf8").toString("base64url").slice(0, 24);
+async function cachedWav(
+  path: string,
+  text: string,
+  language: Language,
+): Promise<Buffer> {
+  const { storage } = getServices();
+  const existing = await storage.read(path);
+  if (existing) return readStreamBytes(existing.body);
+  const wav = await synthesizeWav(text, language);
+  await storage.save(path, new Uint8Array(wav), "audio/wav", { ttlDays: 2 }).catch(() => {});
+  return wav;
 }
 
 /**
  * Prepares the combined family M4A (`intro + medicines + safety line`) in storage (R7.7, R7.9, R7.10, R7.14).
+ * Reuses cached M4A / clips so repeat calls or person changes do not re-call Sarvam for unchanged parts.
  * Falls back to separate WAV clips if audio stitching fails (R7.15).
  */
 export async function prepareFamilyAudio(
@@ -112,29 +122,68 @@ export async function prepareFamilyAudio(
     await database.savePrescription({ ...prescription, person: nextPerson });
   }
 
-  const introText = buildFamilyIntro(nextPerson, prescription.medicines.length, prescription.language);
-  const introWav = await synthesizeWav(introText, prescription.language);
+  const paths = sharePaths(prescription, nextPerson);
+  const { audio: audioPath, separate: separateCachePath } = paths;
 
-  const clips: Array<{ label: string; wav: Buffer }> = [{ label: "Intro", wav: introWav }];
-  for (const medicine of prescription.medicines) {
-    let wav: Buffer | null = null;
-    if (medicine.clipPath) {
-      const stored = await storage.read(medicine.clipPath);
-      if (stored) wav = await readStreamBytes(stored.body);
-    }
-    if (!wav && medicine.spokenSentence) {
-      wav = await synthesizeWav(medicine.spokenSentence, prescription.language);
-    }
-    if (wav) {
-      clips.push({ label: medicine.name.value ?? "Medicine", wav });
+  const existingM4a = await storage.read(audioPath);
+  if (existingM4a) {
+    const bytes = (await readStreamBytes(existingM4a.body)).byteLength;
+    return {
+      mode: "combined",
+      filename: SHARE_FILENAME,
+      audioPath,
+      person: nextPerson,
+      bytes,
+    };
+  }
+
+  const existingSeparate = await storage.read(separateCachePath);
+  if (existingSeparate) {
+    try {
+      const clips = JSON.parse((await readStreamBytes(existingSeparate.body)).toString("utf8")) as SeparateClip[];
+      return {
+        mode: "separate",
+        filename: SHARE_FILENAME,
+        audioPath,
+        person: nextPerson,
+        clips,
+      };
+    } catch {
+      // Rebuild if cache entry is unreadable.
     }
   }
 
+  const introText = buildFamilyIntro(nextPerson, prescription.medicines.length, prescription.language);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
-  const safetyWav = await synthesizeWav(safetyLine, prescription.language);
-  clips.push({ label: "Safety line", wav: safetyWav });
 
-  const audioPath = `prescriptions/${id}/share-${personCacheKey(nextPerson)}.m4a`;
+  const [introWav, medicineWavs, safetyWav] = await Promise.all([
+    cachedWav(paths.intro, introText, prescription.language),
+    Promise.all(
+      prescription.medicines.map(async (medicine, index) => {
+        if (medicine.clipPath) {
+          const stored = await storage.read(medicine.clipPath);
+          if (stored) {
+            return { label: medicine.name.value ?? "Medicine", wav: await readStreamBytes(stored.body) };
+          }
+        }
+        if (!medicine.spokenSentence) return null;
+        const wav = await cachedWav(
+          paths.medicine(index),
+          medicine.spokenSentence,
+          prescription.language,
+        );
+        return { label: medicine.name.value ?? "Medicine", wav };
+      }),
+    ),
+    cachedWav(paths.safety, safetyLine, prescription.language),
+  ]);
+
+  const clips: Array<{ label: string; wav: Buffer }> = [
+    { label: "Intro", wav: introWav },
+    ...medicineWavs.filter((item): item is { label: string; wav: Buffer } => item !== null),
+    { label: "Safety line", wav: safetyWav },
+  ];
+
   try {
     const m4a = await stitch(clips.map((c) => c.wav));
     await storage.save(audioPath, new Uint8Array(m4a), "audio/mp4", { ttlDays: 2 });
@@ -146,16 +195,20 @@ export async function prepareFamilyAudio(
       bytes: m4a.byteLength,
     };
   } catch {
+    const separateClips: SeparateClip[] = clips.map((c) => ({
+      label: c.label,
+      audioBase64: c.wav.toString("base64"),
+      contentType: "audio/wav",
+    }));
+    await storage
+      .save(separateCachePath, new Uint8Array(Buffer.from(JSON.stringify(separateClips), "utf8")), "application/json", { ttlDays: 2 })
+      .catch(() => {});
     return {
       mode: "separate",
       filename: SHARE_FILENAME,
       audioPath,
       person: nextPerson,
-      clips: clips.map((c) => ({
-        label: c.label,
-        audioBase64: c.wav.toString("base64"),
-        contentType: "audio/wav",
-      })),
+      clips: separateClips,
     };
   }
 }
@@ -220,8 +273,7 @@ export async function deletePrescriptionData(id: string, secret: string | null):
   for (const message of prescription.messages) {
     if (message.clipPath) paths.add(message.clipPath);
   }
-  paths.add(`prescriptions/${id}/share-${personCacheKey(prescription.person)}.m4a`);
-  paths.add(`prescriptions/${id}/share-default.m4a`);
+  for (const path of shareCachePaths(prescription)) paths.add(path);
 
   await Promise.all([...paths].map((path) => storage.delete(path).catch(() => {})));
   await database.deletePrescription(id);

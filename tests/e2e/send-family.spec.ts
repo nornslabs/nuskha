@@ -7,17 +7,26 @@ const AUDIO = "family-audio-bytes";
 
 type Calls = { shared: { url: string }[]; opened: string[] };
 
-/** The phone's share sheet and new windows, recorded. `share: false` is a computer without one. */
-async function fakeSharing(page: Page, share = true) {
-  await page.addInitScript((share) => {
+/**
+ * The phone's share sheet and new windows, recorded. `share: false` is a computer
+ * without one. `files` is a phone that says it shares files, then turns them down.
+ */
+async function fakeSharing(page: Page, { share = true, files = false } = {}) {
+  await page.addInitScript(({ share, files }) => {
     const calls = { shared: [] as unknown[], opened: [] as string[] };
     Object.assign(window, { calls });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => files });
     Object.defineProperty(navigator, "share", {
       configurable: true,
-      value: share ? async (data: unknown) => void calls.shared.push(data) : undefined,
+      value: share
+        ? async (data: { files?: File[] }) => {
+            if (data.files) throw new DOMException("refused", "NotAllowedError");
+            calls.shared.push(data);
+          }
+        : undefined,
     });
     window.open = (url) => (calls.opened.push(String(url)), null);
-  }, share);
+  }, { share, files });
 }
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { calls: Calls }).calls);
@@ -123,6 +132,22 @@ test("nobody is chosen until the user chooses, and the share sheet opens on the 
   expect(requests).toHaveLength(before);
 });
 
+test("audio the share sheet will not take as a file is sent as a link", async ({ page }) => {
+  await fakeSharing(page, { files: true });
+  const requests = await openReal(page);
+  const send = sheet(page).getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeEnabled();
+  expect(requests.map(({ method }) => method)).not.toContain("POST");
+
+  await send.click();
+  await expect(sheet(page).getByText("Link ready (expires in 48 hours):")).toBeVisible();
+  await send.click();
+
+  await expect.poll(async () => (await calls(page)).shared.map((data) => data.url)).toEqual([
+    expect.stringContaining(LINK),
+  ]);
+});
+
 test("a typed name is asked for once it is typed, not letter by letter", async ({ page }) => {
   const requests = await openReal(page);
 
@@ -134,7 +159,7 @@ test("a typed name is asked for once it is typed, not letter by letter", async (
 });
 
 test("without a share sheet, Send on WhatsApp opens WhatsApp with the link", async ({ page }) => {
-  await fakeSharing(page, false);
+  await fakeSharing(page, { share: false });
   await openReal(page);
 
   await sheet(page).getByRole("button", { name: "Send on WhatsApp" }).click();

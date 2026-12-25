@@ -52,23 +52,38 @@ function stop() {
   show(IDLE);
 }
 
+// One element for every clip: Android refuses a new one that no tap started.
+let element: HTMLAudioElement | null = null;
+
+function audioElement(): HTMLAudioElement {
+  if (!element) {
+    element = new Audio();
+    element.setAttribute("playsinline", "");
+  }
+  return element;
+}
+
 /** Resolves when the clip has ended or been interrupted. */
 async function sound(blob: Blob, rate = 1) {
   const url = URL.createObjectURL(blob);
-  const audio = new Audio(url);
-  audio.setAttribute("playsinline", "");
+  const audio = audioElement();
+  audio.src = url;
   audio.playbackRate = rate;
+  // The element outlives the clip, so its listeners are taken off again.
+  const listening = new AbortController();
+  const heard = { once: true, signal: listening.signal };
   try {
     await new Promise<void>((resolve, reject) => {
       silence = () => {
         audio.pause();
         resolve();
       };
-      audio.addEventListener("ended", () => resolve(), { once: true });
-      audio.addEventListener("error", () => reject(new Error("audio_failed")), { once: true });
+      audio.addEventListener("ended", () => resolve(), heard);
+      audio.addEventListener("error", () => reject(new Error("audio_failed")), heard);
       audio.play().catch(reject);
     });
   } finally {
+    listening.abort();
     URL.revokeObjectURL(url);
   }
 }

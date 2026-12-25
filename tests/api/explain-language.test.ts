@@ -125,3 +125,20 @@ test("gives out none of the old language while another request is writing", asyn
     });
   }
 });
+
+test("makes the family audio again in the new language, with or without a link", async () => {
+  const id = await explained();
+  const familyAudio = (person: string) =>
+    shareRoute(post(`${id}/share`, { person }, secret), context(id));
+  // Built for two people, as the sheet does before anything is sent.
+  await familyAudio("Mom");
+  await familyAudio("Dad");
+
+  await explain(id, "hi-IN");
+  const before = calls("speak").length;
+  await familyAudio("Mom");
+
+  const spoken = calls("speak").slice(before);
+  expect(spoken).toHaveLength(3);
+  for (const { request } of spoken) expect(request).toMatchObject({ language_code: "hi-IN" });
+});

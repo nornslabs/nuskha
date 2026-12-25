@@ -14,8 +14,7 @@ async function fakeAudio(page: Page) {
     Object.defineProperty(window, "Audio", {
       configurable: true,
       value: class extends EventTarget {
-        constructor(url: string) {
-          super();
+        set src(url: string) {
           void fetch(url)
             .then((response) => response.blob())
             .then((blob) => {

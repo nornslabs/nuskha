@@ -3,6 +3,7 @@ import { secretMatches } from "@/lib/access";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
+import { shareCachePaths } from "@/lib/share/cache-paths";
 import { SAFETY_LINE_BY_LANGUAGE } from "./copy";
 import { explainMedicines } from "./compose";
 
@@ -59,10 +60,11 @@ const isExplainedIn = (prescription: SavedPrescription, language: Language) =>
   prescription.explanationSummary !== null &&
   prescription.medicines.every((medicine) => medicine.spokenSentence !== null);
 
-/** A family link plays audio made from the old words, so it stops working. */
-async function stopShareLinks(id: string): Promise<void> {
+/** Family audio was made from the old words: its links stop working, and it is deleted. */
+async function dropFamilyAudio(old: SavedPrescription): Promise<void> {
   const { database, storage } = getServices();
-  const paths = await database.deleteShareLinks(id);
+  const linked = await database.deleteShareLinks(old.id);
+  const paths = [...new Set([...linked, ...shareCachePaths(old)])];
   await Promise.all(paths.map((path) => storage.delete(path).catch(() => {})));
 }
 
@@ -117,7 +119,7 @@ export async function explainPrescription(
         spokenSentence: explanation.medicines[index]?.sentence ?? null,
       })),
     };
-    if (changed) await stopShareLinks(id);
+    if (changed) await dropFamilyAudio(current);
     const saved = await services.database.finishScanStep(id, leaseToken, workflow.state, updated);
     if (!saved) {
       const latest = await services.database.findPrescription(id);

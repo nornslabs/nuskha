@@ -12,6 +12,8 @@ import { goBack, replaceScreen } from "../_nav/navigation";
 export default function MicrophoneOff() {
   const { entry } = useApp();
   const words = TEXT.status.micOff;
+  // Screens render only in the browser.
+  const insecure = typeof window !== "undefined" && !window.isSecureContext;
 
   function typeInstead() {
     typeNext();
@@ -28,7 +30,7 @@ export default function MicrophoneOff() {
         // High in the haze, as in the design.
         picture={<div className="mb-[26dvh]"><StatusIcon d={MIC_OFF} /></div>}
         headline={words.headline}
-        sentence={words.sentence}
+        sentence={insecure ? words.insecure : words.sentence}
         primary={{
           children: (
             <>

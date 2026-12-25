@@ -28,11 +28,19 @@ export async function askQuestion(scan: Scan, question: string, { language, medi
   return result;
 }
 
+/** A recording as the server takes it: an audio type, and a name that matches it. */
+function audioFile(recording: Blob): [Blob, string] {
+  const type = recording.type.startsWith("audio/") ? recording.type : "audio/webm";
+  const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  const blob = recording.type === type ? recording : new Blob([recording], { type });
+  return [blob, `question-audio.${extension}`];
+}
+
 /** The words heard, or what to tell the patient instead. */
 export async function transcribeRecording(scan: Scan, audio: Blob): Promise<{ transcript: string } | { problem: string }> {
   const form = new FormData();
   form.set("id", scan.id);
-  form.set("audio", audio, "question-audio");
+  form.set("audio", ...audioFile(audio));
   try {
     const response = await fetch("/api/ask", {
       method: "POST",

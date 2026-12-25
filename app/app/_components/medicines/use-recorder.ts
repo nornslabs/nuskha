@@ -11,6 +11,15 @@ type Recording = {
   frame: number | null;
 };
 
+const MIME_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+/** Data is gathered as it is recorded: some phones give nothing at the end otherwise. */
+const TIMESLICE_MS = 250;
+
+function preferredMimeType(): string | undefined {
+  if (typeof MediaRecorder.isTypeSupported !== "function") return undefined;
+  return MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
 /** Follows how loud the microphone is, where the browser can tell. */
 function meter(active: Recording, onLevel: (level: number) => void) {
   try {
@@ -59,7 +68,8 @@ export function useRecorder({ onRecorded, onUnavailable }: RecorderEvents) {
   }
 
   function record(stream: MediaStream) {
-    const recorder = new MediaRecorder(stream);
+    const mimeType = preferredMimeType();
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     const active: Recording = { recorder, stream, chunks: [], cancelled: false, context: null, frame: null };
     activeRef.current = active;
     recorder.ondataavailable = (event) => {
@@ -72,9 +82,9 @@ export function useRecorder({ onRecorded, onUnavailable }: RecorderEvents) {
       if (activeRef.current === active) activeRef.current = null;
       setRecording(false);
       setLevel(0);
-      if (!active.cancelled) onRecorded(new Blob(active.chunks, { type: recorder.mimeType || "audio/webm" }));
+      if (!active.cancelled) onRecorded(new Blob(active.chunks, { type: recorder.mimeType || mimeType || "audio/webm" }));
     };
-    recorder.start();
+    recorder.start(TIMESLICE_MS);
     setRecording(true);
     meter(active, setLevel);
     timerRef.current = window.setTimeout(() => stop(false), MAX_RECORDING_MS);
