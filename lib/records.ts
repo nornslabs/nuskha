@@ -45,7 +45,7 @@ export const messageSchema = z.object({
   clipPath: z.string().nullable(),
 });
 
-const languageSchema = z.enum([
+export const languageSchema = z.enum([
   "en-IN", "hi-IN", "bn-IN", "mr-IN", "ta-IN", "te-IN",
   "kn-IN", "gu-IN", "pa-IN", "ml-IN", "od-IN",
 ]);
