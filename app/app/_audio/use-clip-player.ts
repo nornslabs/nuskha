@@ -88,16 +88,34 @@ async function sound(blob: Blob, rate = 1) {
   }
 }
 
+type PreloadResult =
+  | { ok: true; blob: Blob | null }
+  | { ok: false; error: unknown };
+
+function preload(clip: Clip | undefined, wanted: () => boolean): Promise<PreloadResult> | null {
+  if (!clip) return null;
+  return clip.load(wanted).then(
+    (blob) => ({ ok: true, blob }),
+    (error: unknown) => ({ ok: false, error }),
+  );
+}
+
 async function run(clips: readonly Clip[]) {
   interrupt();
   const mine = sequence;
   const wanted = () => sequence === mine;
+  // Preload the next clip while the current one plays to eliminate multi-second TTS pauses.
+  let pending = preload(clips[0], wanted);
 
   for (const [index, clip] of clips.entries()) {
     queue = clips.slice(index);
     show({ key: clip.key, status: "loading" });
     try {
-      const blob = await clip.load(wanted);
+      const current = pending ?? preload(clip, wanted)!;
+      pending = preload(clips[index + 1], wanted);
+      const outcome = await current;
+      if (!outcome.ok) throw outcome.error;
+      const blob = outcome.blob;
       if (!blob || !wanted()) return;
       show({ key: clip.key, status: "playing" });
       await sound(blob, clip.rate);
