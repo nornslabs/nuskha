@@ -8,6 +8,8 @@ export type Clip = {
   key: string;
   /** The audio. Null when `wanted` turned false while it was on its way. */
   load: (wanted: () => boolean) => Promise<Blob | null>;
+  /** For audio that was not already spoken at the chosen speed. */
+  rate?: number;
 };
 
 export type Playback = {
@@ -51,10 +53,11 @@ function stop() {
 }
 
 /** Resolves when the clip has ended or been interrupted. */
-async function sound(blob: Blob) {
+async function sound(blob: Blob, rate = 1) {
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   audio.setAttribute("playsinline", "");
+  audio.playbackRate = rate;
   try {
     await new Promise<void>((resolve, reject) => {
       silence = () => {
@@ -82,7 +85,7 @@ async function run(clips: readonly Clip[]) {
       const blob = await clip.load(wanted);
       if (!blob || !wanted()) return;
       show({ key: clip.key, status: "playing" });
-      await sound(blob);
+      await sound(blob, clip.rate);
     } catch {
       // The screen offers a retry; the text it shows stays (R3.6).
       if (wanted()) show({ key: clip.key, status: "failed" });

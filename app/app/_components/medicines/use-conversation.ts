@@ -1,71 +1,75 @@
-"use client";
-
-// The questions and answers about one prescription. Nothing is saved: leaving
-// the screen forgets them.
-import { useEffect, useRef, useState } from "react";
-import type { Language } from "@/lib/records";
+// Asking about the prescription on screen, and hearing the answers.
+import { useEffect, useState } from "react";
 import { TEXT } from "@/lib/text";
-import { useClipPlayer } from "../../_audio/use-clip-player";
-import { askQuestion, transcribeRecording, type Answer, type Source } from "../ask-api";
-import type { Scan } from "../scan-api";
+import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
+import { useAnswerMode } from "../../_store/answer-mode";
+import { answerHeard, clearError, sendQuestion, useStoredConversation, type Turn } from "../../_store/conversation";
+import { PACES, useSpeed } from "../../_store/speed";
+import { transcribeRecording } from "../ask-api";
+import { answerFor, sampleTurns } from "./reply";
+import type { Shown } from "./shown";
 import { useRecorder } from "./use-recorder";
-
-export type Turn = {
-  id: number;
-  from: "patient" | "nuskha";
-  text: string;
-  language: Language;
-  sources?: Source[];
-  audio?: string | null;
-};
 
 const ANSWER_KEY = "answer-";
 
 export const isAnswerKey = (key: string | null) => key?.startsWith(ANSWER_KEY) ?? false;
 
-function wav(base64: string): Blob {
-  return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
-}
+/** Unsupported browsers count as tapped: asking takes a tap. */
+const hasTapped = () => navigator.userActivation?.hasBeenActive ?? true;
 
-/** A new answer is spoken as it arrives, and can be heard again. */
-function useAnswerAudio() {
+/** A new answer is spoken as it arrives in Voice mode, and can be heard again. */
+function useAnswerAudio(key: string, turns: readonly Turn[], unheard: number | null) {
   const player = useClipPlayer();
   const { play } = player;
-  const [cue, setCue] = useState<{ id: number; audio: string } | null>(null);
-
-  function hear(id: number, audio: string) {
-    play([{ key: `${ANSWER_KEY}${id}`, load: () => Promise.resolve(wav(audio)) }]);
-  }
+  const mode = useAnswerMode();
+  const rate = PACES[useSpeed()];
+  const clip = (id: number, load: Clip["load"]): Clip => ({ key: `${ANSWER_KEY}${id}`, load, rate });
+  const fresh = turns.find((turn) => turn.id === unheard);
 
   // From an effect, so an answer arriving after the screen is left stays silent.
   useEffect(() => {
-    if (cue) play([{ key: `${ANSWER_KEY}${cue.id}`, load: () => Promise.resolve(wav(cue.audio)) }]);
-  }, [cue, play]);
+    if (!fresh?.load) return;
+    answerHeard(key);
+    if (mode === "voice" && hasTapped()) play([{ key: `${ANSWER_KEY}${fresh.id}`, load: fresh.load, rate }]);
+  }, [key, fresh, mode, rate, play]);
 
-  const blocked = player.status === "failed" && isAnswerKey(player.key);
-  return { hear, announce: setCue, blocked };
+  const sounding = player.status === "loading" || player.status === "playing";
+
+  return {
+    isPlaying: (id: number) => sounding && player.key === `${ANSWER_KEY}${id}`,
+    toggle: (id: number, load: Clip["load"]) =>
+      sounding && player.key === `${ANSWER_KEY}${id}` ? player.stop() : play([clip(id, load)]),
+    blocked: player.status === "failed" && isAnswerKey(player.key),
+  };
 }
 
-/** `scan` is null for sample data, which has no server to ask. */
-export function useConversation(scan: Scan | null, language: Language) {
-  const [turns, setTurns] = useState<Turn[]>([]);
+/** A sample has no server: it answers with made-up replies and cannot record. */
+export function useConversation(shown: Shown) {
+  const { scan, conversation: key, language } = shown;
+  const seed = scan ? [] : sampleTurns(shown);
+  const stored = useStoredConversation(key, seed);
   const [draft, setDraft] = useState({ text: "", version: 0 });
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [transcribing, setTranscribing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [microphoneOff, setMicrophoneOff] = useState(false);
-  const nextId = useRef(0);
-  const audio = useAnswerAudio();
+  const audio = useAnswerAudio(key, stored.turns, stored.unheard);
+  const pending = stored.pending || transcribing;
+
+  function reset() {
+    setProblem(null);
+    clearError(key);
+  }
 
   async function transcribe(recording: Blob) {
     if (!scan) return;
-    if (!recording.size) return setError(TEXT.voice.notHeard);
-    setPending(true);
-    setError(null);
+    if (!recording.size) return setProblem(TEXT.voice.notHeard);
+    setTranscribing(true);
+    reset();
     const heard = await transcribeRecording(scan, recording);
     // Put in the box, so it can be corrected before it is sent.
     if ("transcript" in heard) setDraft((old) => ({ text: heard.transcript, version: old.version + 1 }));
-    else setError(heard.problem);
-    setPending(false);
+    else setProblem(heard.problem);
+    setTranscribing(false);
   }
 
   const recorder = useRecorder({
@@ -73,47 +77,33 @@ export function useConversation(scan: Scan | null, language: Language) {
     onUnavailable: () => setMicrophoneOff(true),
   });
 
-  function add(turn: Omit<Turn, "id">): number {
-    const id = ++nextId.current;
-    setTurns((old) => [...old, { ...turn, id }]);
-    return id;
-  }
-
-  function addAnswer({ text, language, sources, audio: speech }: Answer) {
-    const id = add({ from: "nuskha", text, language, sources, audio: speech });
-    if (speech) audio.announce({ id, audio: speech });
-    else setError(TEXT.chat.noSpeech);
-  }
-
-  async function send(question: string) {
-    const text = question.trim();
-    if (!scan || !text || pending) return;
-    setError(null);
+  function send(text: string) {
+    if (!text.trim() || pending) return;
+    setProblem(null);
     setDraft((old) => ({ ...old, text: "" }));
-    add({ from: "patient", text, language });
-    setPending(true);
-    try {
-      addAnswer(await askQuestion(scan, text));
-    } catch {
-      setError(TEXT.chat.failed);
-    } finally {
-      setPending(false);
-    }
+    void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text.trim()) });
   }
 
   return {
-    turns, draft, pending, microphoneOff, send,
-    error: error ?? (audio.blocked ? TEXT.chat.tapToHear : null),
-    hear: audio.hear,
+    turns: stored.turns,
+    draft,
+    pending,
+    microphoneOff,
+    send,
+    error: problem ?? stored.error ?? (audio.blocked ? TEXT.chat.tapToHear : null),
+    isPlaying: audio.isPlaying,
+    toggle: audio.toggle,
     recording: recorder.recording,
     level: recorder.level,
     stopRecording: recorder.stop,
     speak: () => {
       if (!scan) return;
-      setError(null);
+      reset();
       void recorder.toggle();
     },
-    add: () => { if (scan) setError(TEXT.chat.addUnsupported); },
+    add: () => {
+      if (scan) setProblem(TEXT.chat.addUnsupported);
+    },
     closeMicrophoneOff: () => setMicrophoneOff(false),
   };
 }

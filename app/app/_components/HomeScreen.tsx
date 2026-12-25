@@ -10,7 +10,7 @@ import { ErrorAlert } from "./ErrorAlert";
 
 const PICTURE = "M4 5h16v14H4ZM4 17l5-5 4 4 3-3 4 4M15.5 9.5h.01";
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
-const FILE_TYPES = `${PHOTO_TYPES},application/pdf,.jpg,.jpeg,.png,.webp,.pdf`;
+export const FILE_TYPES = `${PHOTO_TYPES},application/pdf,.jpg,.jpeg,.png,.webp,.pdf`;
 
 type HomeScreenProps = { error: string | null; onFile: (file: File) => void };
 

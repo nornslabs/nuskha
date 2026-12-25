@@ -1,22 +1,21 @@
 // Sample data for the screens, in the shapes of the product rules.
+import { askCopy } from "@/lib/answer/copy";
 import type { Language, Medicine, Message, SavedPrescription } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { amoxicillin, metformin, pantoprazole, paracetamol, telmisartan } from "./medicines";
 
-const REFUSAL = "Your prescription does not say this. Please ask your pharmacist.";
+/** One question asked about the sample, and its answer. */
+function asked(question: string, answer: string, originalLine: string | null, spoken = false): Message[] {
+  return [
+    { sender: "patient", text: question, spoken, grounded: false, originalLine: null, clipPath: null },
+    { sender: "nuskha", text: answer, spoken: false, grounded: originalLine !== null, originalLine, clipPath: null },
+  ];
+}
 
 const messages: Message[] = [
-  { sender: "patient", text: "Metformin before food or after?", spoken: true, grounded: false, originalLine: null, clipPath: null },
-  {
-    sender: "nuskha",
-    text: "Take Metformin after food, in the morning and at night.",
-    spoken: false,
-    grounded: true,
-    originalLine: "Metformin 500 mg 1-0-1 PC x 30 days",
-    clipPath: null,
-  },
-  { sender: "patient", text: "Can I stop it if I feel fine?", spoken: false, grounded: false, originalLine: null, clipPath: null },
-  { sender: "nuskha", text: REFUSAL, spoken: false, grounded: false, originalLine: null, clipPath: null },
+  ...asked("Is Pantoprazole before food?", "Yes. One tablet every morning, before food.", pantoprazole.originalLine.value, true),
+  ...asked("How many days for Metformin?", "30 days.", metformin.originalLine.value),
+  ...asked("Can I take two tablets?", askCopy("en-IN").refusal, null),
 ];
 
 function prescription(id: string, medicines: Medicine[], changes: Partial<SavedPrescription> = {}): SavedPrescription {
@@ -56,6 +55,10 @@ export const SAMPLE = {
   withoutBoxes: prescription("without-boxes", [amoxicillin, paracetamol], { person: "Me" }),
   notSure: prescription("not-sure", [telmisartan], { notSurePrescription: true }),
   reading: prescription("reading", [], { status: "reading", summary: null, explanationSummary: null }),
+  hindiAnswers: prescription("hindi-answers", [metformin], {
+    language: "hi-IN",
+    messages: asked("क्या मैं दो गोली ले सकता हूँ?", askCopy("hi-IN").refusal, null),
+  }),
   hindi: inLanguage("hi-IN", "1 दवा।", "Metformin 500 mg की एक गोली सुबह और रात को, खाने के बाद, 30 दिन तक लें।"),
   tamil: inLanguage(
     "ta-IN",

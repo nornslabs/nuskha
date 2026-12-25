@@ -18,6 +18,9 @@ const ENTRIES = [
   { entry: "Medicines: not sure", shows: "We are not fully sure this is a prescription. Please check the result." },
   { entry: "Settings", shows: "Speaking speed" },
   { entry: "Privacy and safety", shows: "What happens to your prescription" },
+  { entry: "Answers", shows: "Can I take two tablets?" },
+  { entry: "Answers: Hindi", shows: "आपके पर्चे में यह जानकारी नहीं है। कृपया अपने फार्मासिस्ट से पूछें।" },
+  { entry: "Home: question before a prescription", shows: "Please add your prescription first." },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {

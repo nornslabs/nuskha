@@ -40,14 +40,16 @@ export async function openExplanation(page: Page, { clipMs = 0 as number | null,
   await page.addInitScript(({ storageKey, value, clipMs, pace }) => {
     window.localStorage.setItem(storageKey, JSON.stringify(value));
     window.localStorage.setItem("nuskha.speech.pace", String(pace));
-    const heard = window as unknown as { sounding: number };
+    const heard = window as unknown as { sounding: number; rates?: number[] };
     heard.sounding = 0;
     class MockAudio extends EventTarget {
       private on = false;
+      playbackRate = 1;
       setAttribute() {}
       play() {
         this.on = true;
         heard.sounding += 1;
+        heard.rates = [...(heard.rates ?? []), this.playbackRate];
         if (clipMs !== null) {
           window.setTimeout(() => {
             this.pause();
@@ -83,5 +85,8 @@ export async function openExplanation(page: Page, { clipMs = 0 as number | null,
   await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
   return speechRequests;
 }
+
+/** The speed each clip was played at, in order. */
+export const rates = (page: Page) => page.evaluate(() => (window as unknown as { rates?: number[] }).rates ?? []);
 
 export const sounding = (page: Page) => page.evaluate(() => (window as unknown as { sounding: number }).sounding);
