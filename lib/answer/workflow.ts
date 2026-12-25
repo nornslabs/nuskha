@@ -4,7 +4,7 @@ import { canonicalNumbersAndWords } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
-import type { Language, Medicine, SavedPrescription } from "@/lib/records";
+import { languageSchema, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
 import { askCopy } from "./copy";
 import { answer, listen, speak } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
@@ -193,7 +193,7 @@ export async function transcribeQuestion(
   secret: string | null,
   file: UploadFile,
   fallback?: { language: Language; medicines: Medicine[] },
-): Promise<{ transcript: string; language: Language } | null> {
+): Promise<{ transcript: string; language: Language; detectedLanguage: Language } | null> {
   const prescription = await authorizedPrescription(id, secret, fallback);
   if (!prescription) return null;
   if (!file.contentType.startsWith("audio/")) throw new AskWorkflowError("invalid_audio");
@@ -201,10 +201,12 @@ export async function transcribeQuestion(
   if (file.data.byteLength > 10 * 1024 * 1024) throw new AskWorkflowError("audio_too_large");
   const result = await listen({
     file,
-    language_code: prescription.language,
+    language_code: "unknown",
     keyterms: transcriptionKeyterms(prescription.medicines, prescription.language),
   });
-  return { transcript: result.transcript.trim(), language: prescription.language };
+  const detected = languageSchema.safeParse(result.language_code);
+  const detectedLanguage = detected.success ? detected.data : prescription.language;
+  return { transcript: result.transcript.trim(), language: detectedLanguage, detectedLanguage };
 }
 
 type ModelAnswer = z.infer<typeof modelAnswerSchema>;
@@ -250,10 +252,11 @@ export async function answerQuestion(
   secret: string | null,
   question: string,
   fallback?: { language: Language; medicines: Medicine[] },
+  answerLanguage?: Language,
 ): Promise<AskResult | null> {
   const prescription = await authorizedPrescription(id, secret, fallback);
   if (!prescription) return null;
-  const language = prescription.language;
+  const language = answerLanguage ?? prescription.language;
   const text = question.trim();
   if (!text) throw new AskWorkflowError("invalid_audio");
 

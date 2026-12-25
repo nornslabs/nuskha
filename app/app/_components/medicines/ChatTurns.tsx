@@ -28,7 +28,12 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
       )}
       <Message from={turn.from} text={turn.text} lang={turn.language} />
       {load ? (
-        <AudioRow playing={chat.isPlaying(turn.id)} onToggle={() => chat.toggle(turn.id, load)} originalLine={first} />
+        <AudioRow
+          playing={chat.isPlaying(turn.id)}
+          onToggle={() => chat.toggle(turn.id, load)}
+          onPlaySlowly={() => chat.playSlowly(turn.id, load)}
+          originalLine={first}
+        />
       ) : (
         first && <p className={PAPER}>{first}</p>
       )}

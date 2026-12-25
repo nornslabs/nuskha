@@ -13,6 +13,8 @@ export type AudioRowProps = {
   /** The caller plays the audio; this row only shows it. */
   playing: boolean;
   onToggle: () => void;
+  /** Optional 1-tap 0.75x slow replay callback. */
+  onPlaySlowly?: () => void;
   /** The line as written on the paper. */
   originalLine?: string | null;
   /** How long the audio is, at the end of the row. */
@@ -48,7 +50,7 @@ function Wave({ playing, wide }: { playing: boolean; wide: boolean }) {
 }
 
 /** Play or stop, the wave, and the paper's own words. */
-export function AudioRow({ playing, onToggle, originalLine, duration, disabled }: AudioRowProps) {
+export function AudioRow({ playing, onToggle, onPlaySlowly, originalLine, duration, disabled }: AudioRowProps) {
   const words = TEXT.conversation;
 
   return (
@@ -57,6 +59,16 @@ export function AudioRow({ playing, onToggle, originalLine, duration, disabled }
         <Icon d={playing ? STOP : PLAY} className="size-5 fill-current" />
       </IconButton>
       <Wave playing={playing} wide={duration !== undefined} />
+      {onPlaySlowly && !playing && (
+        <button
+          type="button"
+          onClick={onPlaySlowly}
+          disabled={disabled}
+          className="text-label rounded-full border border-line px-2.5 py-1 text-ink hover:bg-tint disabled:opacity-50"
+        >
+          {TEXT.explanation.readSlowly}
+        </button>
+      )}
       {originalLine && (
         <p className="ml-auto min-w-0 font-paper text-paper text-ink-secondary wrap-anywhere">{originalLine}</p>
       )}
