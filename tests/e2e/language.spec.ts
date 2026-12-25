@@ -38,6 +38,7 @@ test("the chosen language is remembered and the screen is not shown again", asyn
   await page.goto("/app");
   await page.getByRole("radio", { name: "Tamil தமிழ்" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your prescription, explained");
   await expect(page.getByRole("button", { name: "Language: தமிழ்" })).toBeVisible();
 
   await page.reload();
@@ -47,6 +48,19 @@ test("the chosen language is remembered and the screen is not shown again", asyn
   await sendPhoto(page);
   await expect.poll(() => uploads.length).toBe(1);
   expect(uploads[0]).toContain("ta-IN");
+});
+
+test("a language chosen in an earlier version is not asked for again", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("nuskha:language:v1", "ta-IN"));
+  await page.goto("/app");
+  await expect(page.getByRole("button", { name: "Language: தமிழ்" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: question })).toHaveCount(0);
+
+  // A new choice wins over the old one from then on.
+  await page.getByRole("button", { name: "Language: தமிழ்" }).click();
+  await page.getByRole("radio", { name: "हिन्दी" }).check();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Language: हिन्दी" })).toBeVisible();
 });
 
 test("the chips fit a 360-wide phone at Large text", async ({ page }) => {

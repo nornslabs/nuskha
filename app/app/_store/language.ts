@@ -4,7 +4,11 @@ import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { persisted } from "./persisted";
 
-const store = persisted("nuskha.language.v1", Object.keys(TEXT.app.languages) as Language[]);
+const store = persisted(
+  "nuskha.language.v1",
+  Object.keys(TEXT.app.languages) as Language[],
+  "nuskha:language:v1",
+);
 
 export const saveLanguage = store.save;
 
