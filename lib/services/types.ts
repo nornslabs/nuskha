@@ -1,5 +1,6 @@
 import type { SarvamAIClient } from "sarvamai";
 
+import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
 import type { Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 
@@ -92,6 +93,15 @@ export type DatabaseService = Service & {
     deletedShareLinks: number;
     storagePaths: string[];
   }>;
+  saveCallConsent(consent: CallConsentRecord): Promise<void>;
+  findCallConsent(prescriptionId: string): Promise<CallConsentRecord | null>;
+  listCallConsentsWithSchedules(): Promise<CallConsentRecord[]>;
+  saveCallAttempt(attempt: CallAttemptRecord): Promise<void>;
+  findCallAttempt(attemptId: string): Promise<CallAttemptRecord | null>;
+  /** Atomically marks an attempt processed; returns false if already processed (R9.8). */
+  claimCallAttemptProcessing(attemptId: string, patch: Partial<CallAttemptRecord>): Promise<boolean>;
+  hasDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<boolean>;
+  recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of
    * `windowSeconds`, counted across every server instance. A refusal takes none.

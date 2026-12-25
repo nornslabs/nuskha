@@ -61,6 +61,13 @@ export const fakeDatabase: DatabaseService = {
     for (const [token, link] of state.shareLinks) {
       if (link.prescriptionId === id) state.shareLinks.delete(token);
     }
+    state.callConsents.delete(id);
+    for (const [attemptId, attempt] of state.callAttempts) {
+      if (attempt.prescriptionId === id) state.callAttempts.delete(attemptId);
+    }
+    for (const key of state.dailyFamilyAlerts) {
+      if (key.startsWith(`${id}:`)) state.dailyFamilyAlerts.delete(key);
+    }
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -193,5 +200,56 @@ export const fakeDatabase: DatabaseService = {
     }
 
     return { deletedPrescriptions, deletedShareLinks, storagePaths: [...storagePaths] };
+  },
+
+  async saveCallConsent(consent) {
+    await respond("database");
+    requirePrescription(consent.prescriptionId);
+    state.callConsents.set(consent.prescriptionId, structuredClone(consent));
+  },
+
+  async findCallConsent(prescriptionId) {
+    await respond("database");
+    return structuredClone(state.callConsents.get(prescriptionId) ?? null);
+  },
+
+  async listCallConsentsWithSchedules() {
+    await respond("database");
+    return [...state.callConsents.values()]
+      .filter((consent) => consent.patientConsented && consent.dailyTimes.length > 0)
+      .map((consent) => structuredClone(consent));
+  },
+
+  async saveCallAttempt(attempt) {
+    await respond("database");
+    requirePrescription(attempt.prescriptionId);
+    state.callAttempts.set(attempt.attemptId, structuredClone(attempt));
+  },
+
+  async findCallAttempt(attemptId) {
+    await respond("database");
+    return structuredClone(state.callAttempts.get(attemptId) ?? null);
+  },
+
+  async claimCallAttemptProcessing(attemptId, patch) {
+    await respond("database");
+    const existing = state.callAttempts.get(attemptId);
+    if (!existing || existing.processedAt !== null) return false;
+    state.callAttempts.set(attemptId, structuredClone({
+      ...existing,
+      ...patch,
+      processedAt: patch.processedAt ?? new Date().toISOString(),
+    }));
+    return true;
+  },
+
+  async hasDailyFamilyAlert(prescriptionId, medicine, dayKey) {
+    await respond("database");
+    return state.dailyFamilyAlerts.has(`${prescriptionId}:${medicine.toLowerCase()}:${dayKey}`);
+  },
+
+  async recordDailyFamilyAlert(prescriptionId, medicine, dayKey) {
+    await respond("database");
+    state.dailyFamilyAlerts.add(`${prescriptionId}:${medicine.toLowerCase()}:${dayKey}`);
   },
 };
