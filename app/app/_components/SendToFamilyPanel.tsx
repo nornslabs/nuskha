@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { setSavedPerson } from "@/lib/saved/device-store";
 
@@ -84,54 +84,47 @@ export function SendToFamilyPanel({
 
   const effectivePerson = person === "Other" ? customPerson.trim() || "Other" : person;
 
-  useEffect(() => {
-    let active = true;
-    setPreparing(true);
-    setError(null);
-    readyFileRef.current = null;
-    void loadPrebuiltFamilyAudio(id, secret, effectivePerson).then((result) => {
-      if (!active) return;
-      if (result) {
-        setReadyMode(result.mode);
-        setSeparateClips(result.clips);
-        readyFileRef.current = result.file;
-      }
-      setPreparing(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [id, secret, effectivePerson]);
-
   function selectPreset(next: string) {
     setPerson(next);
     const label = next === "Other" ? customPerson.trim() || "Other" : next;
     setSavedPerson(id, label);
+    readyFileRef.current = null;
+    setReadyMode(null);
     setShareResult(null);
   }
 
   async function handleShare() {
     setError(null);
-    const file = readyFileRef.current;
-    if (
-      file &&
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }))
-    ) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: "Nuskha prescription audio",
-        });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-      }
-    }
-
     setPreparing(true);
     try {
+      let file = readyFileRef.current;
+      if (!file) {
+        const prebuilt = await loadPrebuiltFamilyAudio(id, secret, effectivePerson);
+        if (prebuilt) {
+          setReadyMode(prebuilt.mode);
+          setSeparateClips(prebuilt.clips);
+          file = prebuilt.file;
+          readyFileRef.current = file;
+        }
+      }
+
+      if (
+        file &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }))
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "Nuskha prescription audio",
+          });
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+        }
+      }
+
       const response = await fetch(`/api/scan/${id}/share`, {
         method: "POST",
         headers: {
