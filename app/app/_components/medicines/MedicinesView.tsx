@@ -10,6 +10,7 @@ import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { ChatTurns } from "./ChatTurns";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
+import { NextDoseCard } from "./NextDoseCard";
 import { PaperSnippet } from "./PaperSnippet";
 import { PlayActions } from "./PlayActions";
 import { StripCheckButton } from "./StripCheckButton";
@@ -97,6 +98,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
             {shown.summary}
           </p>
+          <NextDoseCard medicines={shown.medicines} />
           <MedicineList
             medicines={shown.medicines}
             lang={lang}
