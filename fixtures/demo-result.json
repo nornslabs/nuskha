@@ -1,3 +1,121 @@
 {
-  "TODO": "Replace with a pre-computed successful demo result."
+  "id": "demo-sample",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "person": null,
+  "language": "en-IN",
+  "status": "ready",
+  "medicines": [
+    {
+      "name": {
+        "value": "Amoxicillin",
+        "state": "ok"
+      },
+      "genericName": {
+        "value": null,
+        "state": "missing"
+      },
+      "strength": {
+        "value": "500 mg",
+        "state": "ok"
+      },
+      "form": {
+        "value": "Capsule",
+        "state": "ok"
+      },
+      "dose": {
+        "value": null,
+        "state": "missing"
+      },
+      "frequency": {
+        "value": "1-0-1",
+        "state": "ok"
+      },
+      "timesPerDay": {
+        "value": 2,
+        "state": "ok"
+      },
+      "boxes": {
+        "value": [
+          1,
+          0,
+          1
+        ],
+        "state": "ok"
+      },
+      "whenNeeded": false,
+      "foodTiming": {
+        "value": "After food",
+        "state": "ok"
+      },
+      "days": {
+        "value": 5,
+        "state": "ok"
+      },
+      "otherInstructions": {
+        "value": null,
+        "state": "missing"
+      },
+      "originalLine": "Cap. Amoxicillin 500 mg 1-0-1 PC x 5 days",
+      "spokenSentence": "Amoxicillin 500 mg capsule: morning and night, after food, for 5 days.",
+      "clipPath": null
+    },
+    {
+      "name": {
+        "value": "Pantoprazole",
+        "state": "ok"
+      },
+      "genericName": {
+        "value": null,
+        "state": "missing"
+      },
+      "strength": {
+        "value": "40 mg",
+        "state": "ok"
+      },
+      "form": {
+        "value": "Tablet",
+        "state": "ok"
+      },
+      "dose": {
+        "value": null,
+        "state": "missing"
+      },
+      "frequency": {
+        "value": "1-0-0",
+        "state": "ok"
+      },
+      "timesPerDay": {
+        "value": 1,
+        "state": "ok"
+      },
+      "boxes": {
+        "value": [
+          1,
+          0,
+          0
+        ],
+        "state": "ok"
+      },
+      "whenNeeded": false,
+      "foodTiming": {
+        "value": "Before food",
+        "state": "ok"
+      },
+      "days": {
+        "value": 5,
+        "state": "ok"
+      },
+      "otherInstructions": {
+        "value": null,
+        "state": "missing"
+      },
+      "originalLine": "Tab. Pantoprazole 40 mg 1-0-0 BF x 5 days",
+      "spokenSentence": "Pantoprazole 40 mg tablet: in the morning, before food, for 5 days.",
+      "clipPath": null
+    }
+  ],
+  "summary": "Two medicines, each for 5 days.",
+  "safetyLine": "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.",
+  "notSurePrescription": false,
+  "messages": []
 }
