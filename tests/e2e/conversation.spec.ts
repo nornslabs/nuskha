@@ -223,6 +223,9 @@ test("the mic has a ring every 2.6 s that stops when hidden or motion is reduced
 
 test("everything fits a 360-wide phone at Large text", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
+  // Holds the mic's ring still: it spreads past the box by design, and that would
+  // count as overflow at some points of its loop and not at others.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Large", exact: true }).click();
   const fits = async (element: Locator, name: string) =>
     expect(await element.evaluate((node) => node.scrollWidth - node.clientWidth), name).toBeLessThanOrEqual(0);

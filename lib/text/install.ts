@@ -9,5 +9,6 @@ export const install = {
     sentence: "It opens in its own window, and your saved prescriptions play without internet.",
     primary: "Install",
   }),
+  iosSteps: ["Tap the Share button in your browser.", "Choose “Add to Home Screen”."],
   howTo: "Open your browser menu, then choose “Add to Home screen”.",
 } as const;

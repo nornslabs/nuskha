@@ -14,6 +14,7 @@ import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
 import { PrescriptionPanel } from "./medicines/PrescriptionPanel";
 import { SideMenu } from "./SideMenu";
+import { useInstallOffer } from "./use-install-offer";
 import { useMinWidth } from "./use-min-width";
 import { useServiceWorker } from "./use-service-worker";
 
@@ -50,6 +51,11 @@ export function App({ start }: { start: ScreenId }) {
   // A first visit starts with the language, unless the test menu asked for another screen.
   const firstVisit = language === null && entry.screen !== "test-menu" && !entry.data.test;
   const screen = SCREENS.get(firstVisit ? "language" : entry.screen) ?? SCREENS.get("home")!;
+  const atHome = entry.screen === "home" && !entry.sheet && !entry.data.test && !firstVisit;
+  // A reading on its way is not finished, and a saved copy is one that was.
+  const reading = flow.uploading || (flow.scan !== null && !flow.explanation);
+  const finished = flow.explanation !== null || flow.savedItems.length > 0;
+  useInstallOffer(atHome && !reading && finished);
 
   return (
     <AppContext value={{ entry, flow }}>
