@@ -16,11 +16,11 @@ export type Medicine = {
   timesPerDay: Field<number>;
   /** Morning, noon, night. */
   boxes: Field<[number, number, number]>;
-  whenNeeded: boolean;
+  whenNeeded: Field<boolean>;
   foodTiming: Field<string>;
   days: Field<number>;
   otherInstructions: Field<string>;
-  originalLine: string;
+  originalLine: Field<string>;
   spokenSentence: string | null;
   clipPath: string | null;
 };

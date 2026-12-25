@@ -27,6 +27,15 @@ test("returns a ready-made result for the built-in sample, marked Demo", async (
   expect(fakes.sarvamCalls()).toEqual([]);
 });
 
+test("gives every value read from the paper a state, the when-needed flag and line included", async () => {
+  const { prescription } = await (await askForSample()).json();
+
+  for (const medicine of prescription.medicines) {
+    expect(medicine.whenNeeded).toEqual({ value: false, state: "ok" });
+    expect(medicine.originalLine).toEqual({ value: expect.any(String), state: "ok" });
+  }
+});
+
 const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "mine.jpg", { type: "image/jpeg" });
 const upload = (fields: Record<string, string> = {}) => {
   const form = new FormData();
