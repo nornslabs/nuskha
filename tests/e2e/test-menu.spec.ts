@@ -7,6 +7,8 @@ const ENTRIES = [
   { entry: "Home: language sheet", shows: "Choose explanation language" },
   { entry: "Reading", shows: "Reading the medicine lines…" },
   { entry: "Medicines", shows: "Pantoprazole" },
+  { entry: "Settings", shows: "Speaking speed" },
+  { entry: "Privacy and safety", shows: "What happens to your prescription" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {

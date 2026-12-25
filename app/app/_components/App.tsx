@@ -5,6 +5,7 @@ import { Haze } from "@/components/design/Haze";
 import { goToReading, goToStart, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useSavedLanguage } from "../_store/language";
+import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
 import { useScanFlow } from "./use-scan-flow";
 
@@ -21,6 +22,7 @@ export function App({ start }: { start: ScreenId }) {
   const entry = useEntry(start);
   const flow = useScanFlow(FLOW_EVENTS);
   const language = useSavedLanguage();
+  useApplyTextSize();
 
   // A first visit starts with the language, unless the test menu asked for another screen.
   const firstVisit = language === null && entry.screen !== "test-menu" && !entry.data.test;

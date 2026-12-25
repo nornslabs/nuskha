@@ -6,7 +6,7 @@ export const TEXT_SIZES = ["small", "medium", "large"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 
 // The choice lives on <html data-text-size>, where app/globals.css reads it.
-// It is not saved yet, so a full reload returns to Medium.
+// The app saves it in app/app/_store/text-size.ts; this file only applies it.
 function readTextSize(): TextSize {
   return TEXT_SIZES.find((size) => size === document.documentElement.dataset.textSize) ?? "medium";
 }

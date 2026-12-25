@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PACES, SPEEDS, saveSpeed, useSpeed } from "@/app/app/_store/speed";
 import { Button } from "@/components/design/Button";
 import { classNames } from "@/lib/design/class-names";
 import type { Medicine } from "@/lib/records";
@@ -18,8 +19,6 @@ type Props = {
   partial: boolean;
 };
 
-const PACE_KEY = "nuskha.speech.pace";
-
 function cardLook(playing: boolean): string {
   return classNames("rounded-2xl border p-4", playing ? "border-coral bg-tint" : "border-hairline bg-card");
 }
@@ -30,7 +29,7 @@ function label(field: Medicine["name"]): string {
 }
 
 export default function ExplanationPlayer(props: Props) {
-  const [pace, setPace] = useState(1);
+  const pace = PACES[useSpeed()];
   const [active, setActive] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -38,8 +37,6 @@ export default function ExplanationPlayer(props: Props) {
   const sequenceRef = useRef(0);
 
   useEffect(() => {
-    const saved = Number(window.localStorage.getItem(PACE_KEY));
-    if (Number.isFinite(saved) && saved >= 0.5 && saved <= 2) startTransition(() => setPace(saved));
     return () => {
       sequenceRef.current += 1;
       cancelRef.current?.();
@@ -136,11 +133,6 @@ export default function ExplanationPlayer(props: Props) {
     if (sequenceRef.current === sequence) setActive(null);
   }
 
-  function changePace(value: number) {
-    setPace(value);
-    window.localStorage.setItem(PACE_KEY, String(value));
-  }
-
   return (
     <section className="flex flex-col gap-4" aria-label={TEXT.explanation.prescriptionExplanation}>
       {props.notSurePrescription && (
@@ -160,10 +152,10 @@ export default function ExplanationPlayer(props: Props) {
         )}
         <label className="flex items-center gap-2 text-sm">
           {TEXT.explanation.speakingSpeed}
-          <select aria-label={TEXT.explanation.speedLabel} value={pace} onChange={(event) => changePace(Number(event.target.value))} className="rounded-lg border border-hairline bg-card px-2 py-2 text-base">
-            <option value={0.75}>{TEXT.explanation.slow}</option>
-            <option value={1}>{TEXT.explanation.normal}</option>
-            <option value={1.25}>{TEXT.explanation.fast}</option>
+          <select aria-label={TEXT.explanation.speedLabel} value={pace} onChange={(event) => saveSpeed(SPEEDS.find((value) => PACES[value] === Number(event.target.value)) ?? "normal")} className="rounded-lg border border-hairline bg-card px-2 py-2 text-base">
+            {SPEEDS.map((value) => (
+              <option key={value} value={PACES[value]}>{TEXT.settings.speeds[value]}</option>
+            ))}
           </select>
         </label>
       </div>

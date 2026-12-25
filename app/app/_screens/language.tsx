@@ -8,25 +8,11 @@ import { Haze } from "@/components/design/Haze";
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
+import { LANGUAGE_OPTIONS } from "../_components/language-options";
 import { goToStart } from "../_nav/navigation";
 import { saveLanguage } from "../_store/language";
 
 const words = TEXT.language;
-
-// English name, with the language's own script under it.
-const OPTIONS = (Object.keys(words.englishNames) as Language[]).map((value) => ({
-  value,
-  label: (
-    <span className="flex min-w-0 flex-col leading-snug">
-      {words.englishNames[value]}
-      {value !== "en-IN" && (
-        <span lang={value.slice(0, 2)} className="text-safety">
-          {TEXT.app.languages[value]}
-        </span>
-      )}
-    </span>
-  ),
-}));
 
 /** Asked once, on the first visit. English is preselected. */
 export default function LanguageScreen() {
@@ -51,7 +37,7 @@ export default function LanguageScreen() {
         <ChoiceGroup
           label={words.choose}
           hideLabel
-          options={OPTIONS}
+          options={LANGUAGE_OPTIONS}
           value={choice}
           onChange={setChoice}
           // Three across, fewer when large text needs the room.
