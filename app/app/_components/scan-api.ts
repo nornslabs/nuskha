@@ -147,9 +147,9 @@ export async function fetchSpeech(
 }
 
 /**
- * Has the summary recorded ahead of Play. A failure is not reported here: Play
- * asks again, and says so and offers a retry when it cannot.
+ * Has the summary recorded ahead of Play, and returns it. A failure is not
+ * reported here: Play asks again, and says so and offers a retry when it cannot.
  */
-export async function recordSummary(scan: Scan, pace: number, wanted: () => boolean): Promise<void> {
-  await fetchSpeech(scan, "summary", pace, wanted, AbortSignal.timeout(RECORD_TIMEOUT_MS)).catch(() => null);
+export async function recordSummary(scan: Scan, pace: number, wanted: () => boolean): Promise<Blob | null> {
+  return fetchSpeech(scan, "summary", pace, wanted, AbortSignal.timeout(RECORD_TIMEOUT_MS)).catch(() => null);
 }

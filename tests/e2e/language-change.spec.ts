@@ -49,8 +49,8 @@ test("explains the open prescription again, without reading the photo", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Language: हिन्दी" })).toBeVisible();
   expect(asked).toEqual(["hi-IN"]);
-  // The summary is recorded afresh, as after a first reading.
-  expect(speech.map(({ clip }) => clip)).toEqual(["summary"]);
+  // The audio is recorded afresh, as after a first reading.
+  await expect.poll(() => speech.map(({ clip }) => clip)).toEqual(["summary", { kind: "medicine", index: 0 }, "safety"]);
   expect(sent).toEqual([]);
 });
 

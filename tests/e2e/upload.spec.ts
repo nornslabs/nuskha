@@ -111,7 +111,9 @@ test("speech that arrives after starting over is not played", async ({ page }) =
   let speechRequests = 0;
   await page.route(`**/api/scan/${scan.id}/speech`, async (route) => {
     speechRequests += 1;
-    if (speechRequests > 1) await held;
+    // The first recording fails, so that the device has nothing to play.
+    if (speechRequests === 1) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    await held;
     await route.fulfill({ contentType: "audio/wav", body: "fake-wav" });
   });
   await page.goto("/app");
