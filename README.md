@@ -194,11 +194,14 @@ Needed once per team ([#14](https://github.com/nornslabs/nuskha/issues/14)):
 
 ### Database
 
-Apply every file in `supabase/migrations/` once, in name order. Either paste each into the Supabase SQL editor, or run the CLI with the project's connection string:
+Set `SUPABASE_DB_URL` in `.env.local` (Supabase dashboard > Connect > Session pooler), then:
 
 ```bash
-npx supabase@2 db push --db-url "<connection string>"
+pnpm db:migrate --dry-run   # list what is pending
+pnpm db:migrate             # apply it
 ```
+
+If earlier migrations were pasted into the SQL editor, record them first so they are not run again: `pnpm db:migrate --baseline <version of the last one pasted>`.
 
 | Table | Holds |
 |---|---|

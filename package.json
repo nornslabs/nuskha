@@ -12,6 +12,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:db": "sh scripts/test-db.sh",
+    "db:migrate": "sh scripts/db-migrate.sh",
     "test:e2e": "playwright test",
     "trials": "tsx --env-file=.env.local --tsconfig scripts/trials/tsconfig.json scripts/trials/run.ts",
     "phase5:copy-review": "tsx scripts/quality/phase5-copy-review.ts",
