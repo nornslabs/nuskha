@@ -11,9 +11,21 @@ const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
 function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
   const { load } = turn;
   const [first, ...others] = turn.sources.map((source) => source.originalLine);
+  const isRefusal =
+    turn.from === "nuskha" &&
+    (turn.grounded === false ||
+      (turn.sources.length === 0 && turn.text.toLowerCase().includes("does not say")));
 
   return (
     <div className="flex flex-col gap-2">
+      {isRefusal && (
+        <span
+          role="status"
+          className="text-label inline-flex w-fit items-center rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
+        >
+          Not on your prescription
+        </span>
+      )}
       <Message from={turn.from} text={turn.text} lang={turn.language} />
       {load ? (
         <AudioRow playing={chat.isPlaying(turn.id)} onToggle={() => chat.toggle(turn.id, load)} originalLine={first} />
