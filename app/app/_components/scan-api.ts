@@ -73,6 +73,10 @@ export async function fetchScan(scan: Scan): Promise<ScanResponse> {
   return await response.json() as ScanResponse;
 }
 
+/** The phone is offline, or the server has let its copy go. */
+export const isOutOfReach = (error: unknown) =>
+  error instanceof TypeError || (error instanceof Error && error.message === "scan_not_found");
+
 /** Asks the server to retry, or to read a refused photo anyway. */
 export async function continueScan(scan: Scan, body: { retry: true } | { confirmed: true }): Promise<void> {
   const response = await fetch(`/api/scan/${scan.id}`, {
@@ -95,6 +99,7 @@ export async function fetchExplanation(scan: Scan, language: Language, wanted: (
       await wait(1_000);
       continue;
     }
+    if (response.status === 404) throw new Error("scan_not_found");
     if (!response.ok) break;
     return await response.json() as Explanation;
   }

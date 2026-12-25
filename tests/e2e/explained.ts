@@ -36,7 +36,10 @@ export const explanation = {
  * A stand-in for the phone's audio. A clip ends by itself after `clipMs`, or
  * never when null. `window.sounding` counts the clips heard at this moment.
  */
-export async function openExplanation(page: Page, { clipMs = 0 as number | null, pace = 1, medicines = explanation.medicines } = {}) {
+export async function openExplanation(
+  page: Page,
+  { clipMs = 0 as number | null, pace = 1, medicines = explanation.medicines, notSurePrescription = false, partial = false } = {},
+) {
   await page.addInitScript(({ storageKey, value, clipMs, pace }) => {
     window.localStorage.setItem(storageKey, JSON.stringify(value));
     window.localStorage.setItem("nuskha.speech.pace", String(pace));
@@ -72,7 +75,7 @@ export async function openExplanation(page: Page, { clipMs = 0 as number | null,
     await route.fulfill({ json: { status: "ready", summary: null, timedOut: false, notSurePrescription: false, partial: false } });
   });
   await page.route(`**/api/scan/${id}/explain`, async (route) => {
-    await route.fulfill({ json: { ...explanation, medicines } });
+    await route.fulfill({ json: { ...explanation, medicines, notSurePrescription, partial } });
   });
 
   const speechRequests: Array<{ clip: unknown; pace: number }> = [];

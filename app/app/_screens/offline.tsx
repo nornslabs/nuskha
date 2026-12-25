@@ -17,7 +17,7 @@ export default function Offline() {
   function tryAgain() {
     if (!navigator.onLine) return setStillOffline(true);
     // Whatever the lost connection stopped picks up where it was.
-    if (flow.error) flow.resume();
+    if (flow.error || flow.savedIn) flow.resume();
     goBack();
   }
 

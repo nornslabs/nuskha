@@ -9,6 +9,7 @@ import { useApp } from "../_components/app-context";
 import { ErrorScreen } from "../_components/ErrorScreen";
 import { problemOf, tryAgain } from "../_components/reading-problem";
 import { ReadingView } from "../_components/ReadingView";
+import { SavedElsewhere } from "../_components/SavedElsewhere";
 import type { ScanFlow } from "../_components/use-scan-flow";
 import { goToStart, replaceScreen, useHoldBack } from "../_nav/navigation";
 import Home from "./home";
@@ -25,15 +26,17 @@ function sampleFlow(flow: ScanFlow, sample: SavedPrescription): ScanFlow {
     recording: false,
     timedOut: false,
     error: null,
+    savedIn: null,
     uploadFailed: false,
     explanation: null,
   };
 }
 
 /** True while leaving would lose work the patient is waiting for. */
-function isBeingRead({ uploading, scan, explanation, error, timedOut, status }: ScanFlow) {
+function isBeingRead({ uploading, scan, explanation, error, savedIn, timedOut, status }: ScanFlow) {
   if (uploading) return true;
-  return scan !== null && !explanation && !error && !timedOut && status !== "rejected" && status !== "failed";
+  const stopped = error !== null || savedIn !== null || timedOut || status === "rejected" || status === "failed";
+  return scan !== null && !explanation && !stopped;
 }
 
 export default function Reading() {
@@ -60,6 +63,8 @@ export default function Reading() {
 
   // Only the background for the moment before Not a prescription takes over.
   if (refused) return <Haze />;
+
+  if (shown.savedIn && !explained) return <SavedElsewhere language={shown.savedIn} onTryAgain={flow.resume} />;
 
   // `explained` holds the steps for the moment before Medicines takes over.
   if (problem && !explained) {

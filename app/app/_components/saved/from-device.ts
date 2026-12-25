@@ -8,7 +8,7 @@ export function fromDevice(item: DeviceSavedPrescription): SavedPrescription {
     id, createdAt, person, language, medicines, summary, safetyLine, messages,
     explanationSummary: summary,
     status: "ready",
-    notSurePrescription: false,
+    notSurePrescription: item.notSurePrescription ?? false,
     // Neither the photo nor the server's hash of the secret is kept on the phone.
     photoPath: null,
     secretHash: "",

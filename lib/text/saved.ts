@@ -21,4 +21,10 @@ export const saved = {
   deleteAllHint:
     "Every saved prescription, and the one you have open, is removed from this phone. This cannot be undone.",
   keepAll: "Keep them",
+  // A copy in another language, while it cannot be explained again (R3.17).
+  otherLanguage: {
+    headline: (language: string) => `This prescription is saved in ${language}`,
+    sentence: (language: string) => `Choose ${language} to open it, or try again when you are online.`,
+    list: "Saved prescriptions",
+  },
 } as const;
