@@ -85,7 +85,7 @@ test("saves explained prescription on device, opens offline, and deletes after c
   // Open the saved prescription even when the scan endpoint is offline
   shareOffline = true;
   await savedSection.getByRole("button", { name: /1 medicine/ }).click();
-  await expect(page.getByText("Pantoprazole")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pantoprazole" })).toBeVisible();
 
   // Return home and confirm deletion
   await page.getByRole("button", { name: "New prescription" }).click();
