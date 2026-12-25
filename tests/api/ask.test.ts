@@ -299,7 +299,7 @@ describe.each(SUITES)("Phase 6 Ask suite in $language", (suite) => {
 
     const transcribeCall = fakes.sarvamCalls().find((call) => call.operation === "transcribe");
     expect(transcribeCall).toBeDefined();
-    expect(transcribeCall?.request.language_code).toBe(suite.language);
+    expect(transcribeCall?.request.language_code).toBe("unknown");
     const keyterms = transcribeCall?.request.keyterms as string[];
     expect(keyterms).toEqual(expect.arrayContaining(["Pantoprazole", "Metformin", "Telmisartan"]));
     expect(keyterms.length).toBeLessThanOrEqual(50);
@@ -307,6 +307,44 @@ describe.each(SUITES)("Phase 6 Ask suite in $language", (suite) => {
       expect(term.length).toBeLessThanOrEqual(64);
     }
   });
+});
+
+test("detects Tamil speech on a Hindi prescription and answers in Tamil (#108)", async () => {
+  const id = await seedPrescription("hi-IN");
+  fakes.sarvamTranscribeResponse({
+    transcript: "Pantoprazole உணவுக்கு முன் எடுக்க வேண்டுமா?",
+    language_code: "ta-IN",
+  });
+
+  const voiceRes = await askVoice(id);
+  expect(voiceRes.status).toBe(200);
+  const voiceBody = await voiceRes.json();
+  expect(voiceBody).toEqual({
+    transcript: "Pantoprazole உணவுக்கு முன் எடுக்க வேண்டுமா?",
+    detectedLanguage: "ta-IN",
+  });
+
+  const tamilAnswer = "ஆம், Pantoprazole உணவுக்கு முன் எடுக்க வேண்டும்.";
+  fakes.sarvamChatResponse(modelReply("answer", tamilAnswer, [0]));
+  const answerRes = await askRoute(
+    new Request(ASK_URL, {
+      method: "POST",
+      headers: {
+        "x-real-ip": nextIp(),
+        "x-prescription-secret": SECRET,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        id,
+        question: voiceBody.transcript,
+        answerLanguage: voiceBody.detectedLanguage,
+      }),
+    }),
+  );
+  expect(answerRes.status).toBe(200);
+  const answerBody = await answerRes.json();
+  expect(answerBody.language).toBe("ta-IN");
+  expect(answerBody.text).toBe(tamilAnswer);
 });
 
 test("strips codec parameters from uploaded audio MIME type for Sarvam STT", async () => {

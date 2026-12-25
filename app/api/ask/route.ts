@@ -10,6 +10,7 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 const textRequestSchema = z.strictObject({
   id: z.string().min(1).max(128),
   question: z.string().trim().min(1).max(1_000),
+  answerLanguage: languageSchema.optional(),
   language: languageSchema.optional(),
   medicines: z.array(medicineSchema).max(25).optional(),
 }).refine(
@@ -78,7 +79,10 @@ async function transcribe(request: Request): Promise<Response> {
       );
     }
     // The recording is discarded after this response; the patient may correct the transcript before sending it.
-    return Response.json({ transcript: result.transcript }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(
+      { transcript: result.transcript, detectedLanguage: result.detectedLanguage },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     return errorResponse(error);
   }
@@ -107,6 +111,7 @@ export async function POST(request: Request): Promise<Response> {
       request.headers.get("x-prescription-secret"),
       parsed.data.question,
       fallback,
+      parsed.data.answerLanguage,
     );
     return result
       ? Response.json(result, { headers: { "Cache-Control": "no-store" } })

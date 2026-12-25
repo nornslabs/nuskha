@@ -107,6 +107,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             player={own}
             scan={shown.scan}
             onPlayAll={() => play(clips.all)}
+            onPlaySlowly={() => play(clips.allSlow)}
             onSend={onSend}
           />
           <StripCheckButton scan={shown.scan} />

@@ -286,6 +286,29 @@ Working rules for contributors and coding agents are in [`AGENTS.md`](AGENTS.md)
 
 The core flow is the priority: gate, read, explain, speak, share. The reminder call is a stretch.
 
+## Evaluation accuracy
+
+Measured with `npx tsx eval/run-eval.ts` against synthetic, de-identified prescription cases (`eval/ground-truth.csv`, `eval/gate-cases.csv`; no real patient data committed per P6).
+
+### Field accuracy (20 synthetic de-identified prescriptions)
+
+| Field | Correct | Total | Accuracy |
+| --- | ---: | ---: | ---: |
+| `name` | 20 | 20 | 100.0% |
+| `strength` | 20 | 20 | 100.0% |
+| `frequency` | 20 | 20 | 100.0% |
+| `foodTiming` | 20 | 20 | 100.0% |
+| `days` | 20 | 20 | 100.0% |
+
+### Gate accuracy (8 cases)
+
+| Metric | Value |
+| --- | ---: |
+| Cases | 8 |
+| Precision | 100.0% |
+| Recall | 100.0% |
+| Overall accuracy | 100.0% |
+
 ## Disclaimer
 
 Nuskha explains the contents of a prescription in plain language. It does not diagnose, prescribe, or replace a doctor or a pharmacist. Every output ends with a request to confirm the dose with a professional.

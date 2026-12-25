@@ -9,9 +9,9 @@ function wav(base64: string): Blob {
   return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
 }
 
-export async function answerFor(shown: Shown, question: string): Promise<Reply> {
+export async function answerFor(shown: Shown, question: string, answerLanguage?: Shown["language"]): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { text, language, sources, audio } = await askQuestion(shown.scan, question, shown);
+  const { text, language, sources, audio } = await askQuestion(shown.scan, question, shown, answerLanguage);
   return { text, language, sources, load: audio ? () => Promise.resolve(wav(audio)) : null };
 }
 
