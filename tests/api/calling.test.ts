@@ -116,7 +116,7 @@ describe("Phase 9 calling consent, encryption, and kill switch (#81)", () => {
 });
 
 describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
-  test("enforces 8 AM - 9 PM window and places instant outbound call", async () => {
+  test("places instant outbound call anytime (including late night)", async () => {
     const rx = await seedReadyPrescription();
     await putConsentRoute(
       new Request(`http://localhost/api/scan/${rx.id}/call`, {
@@ -127,7 +127,7 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
       { params: Promise.resolve({ id: rx.id }) },
     );
 
-    // 22:00 IST (16:30 UTC) -> outside hours
+    // 22:00 IST (16:30 UTC) -> allowed anytime
     vi.setSystemTime(new Date("2026-12-28T16:30:00.000Z"));
     const lateRes = await placeCallRoute(
       new Request(`http://localhost/api/scan/${rx.id}/call`, {
@@ -136,9 +136,9 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
       }),
       { params: Promise.resolve({ id: rx.id }) },
     );
-    expect(lateRes.status).toBe(409);
+    expect(lateRes.status).toBe(200);
 
-    // Back to 10:30 IST -> succeeds
+    // 10:30 IST -> succeeds
     vi.setSystemTime(new Date("2026-12-28T05:00:00.000Z"));
     const okRes = await placeCallRoute(
       new Request(`http://localhost/api/scan/${rx.id}/call`, {

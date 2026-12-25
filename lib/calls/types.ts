@@ -8,7 +8,7 @@ export type CallConsentRecord = {
   patientConsented: boolean;
   familyPhoneEncrypted: string | null;
   familyConsented: boolean;
-  /** Daily call times in "HH:MM" 24-hour local time (08:00-20:59). */
+  /** Daily call times in "HH:MM" 24-hour local time (00:00-23:59). */
   dailyTimes: string[];
   /** Patient timezone offset in minutes from UTC (default 330 for IST). */
   timezoneOffsetMinutes: number;

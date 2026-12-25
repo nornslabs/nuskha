@@ -19,7 +19,7 @@ function errorResponse(error: unknown): Response {
     const status =
       error.code === "invalid_phone" || error.code === "invalid_time"
         ? 400
-        : error.code === "not_ready" || error.code === "outside_hours" || error.code === "no_consent"
+        : error.code === "not_ready" || error.code === "no_consent"
           ? 409
           : 503;
     return Response.json({ error: error.code }, { status, headers: { "Cache-Control": "no-store" } });
