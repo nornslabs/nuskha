@@ -70,6 +70,7 @@ test.each(languages)("serves localized fixed fallback copy through the explanati
   expect(result.summary).toBeTruthy();
   expect(result.safetyLine).toBeTruthy();
   expect(result.medicines[0].spokenSentence).toBeTruthy();
+  expect(result.medicines[0].spokenSentence).not.toMatch(/\.\s*;/u);
   expect(result.medicines[0].spokenSentence).not.toContain("999");
   expect(result.medicines[0].spokenSentence).not.toContain("prevents heart attacks");
   expect(fakes.sarvamCalls().filter(({ operation }) => operation === "chat")).toHaveLength(2);

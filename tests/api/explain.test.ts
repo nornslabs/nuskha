@@ -133,6 +133,21 @@ test.each(UNSUPPORTED_WRITTEN_NUMBERS)("rejects an unsupported number word in %s
   expect(result.medicines[0].spokenSentence).not.toContain(numberWord);
 });
 
+test("rejects a compound English number even when its component numbers occur elsewhere", async () => {
+  const medicine: Medicine = {
+    ...aMedicine("Aspirin"),
+    days: { value: 20, state: "ok" },
+    otherInstructions: { value: "Use 5 ml with water", state: "ok" },
+  };
+  const id = await readyPrescription("en-IN", medicine);
+  const sentence = "Aspirin 40 mg. Take it for twenty-five days. The dose is unclear; confirm with your pharmacist.";
+  fakes.sarvamChatResponse(chatResponse(sentence), chatResponse(sentence));
+
+  const result = await (await explainRequest(id)).json();
+  expect(fakes.sarvamCalls().filter(({ operation }) => operation === "chat")).toHaveLength(2);
+  expect(result.medicines[0].spokenSentence).not.toContain("twenty-five");
+});
+
 const SUPPORTED_WRITTEN_NUMBERS: Array<[Language, string]> = [
   ["en-IN", "Aspirin 40 mg. Take two tablets twice a day for thirty days. The dose is unclear; confirm with your pharmacist."],
   ["hi-IN", "Aspirin 40 mg. दिन में दो बार लें और तीस दिन तक लें। खुराक स्पष्ट नहीं; फार्मासिस्ट से पुष्टि करें।"],
