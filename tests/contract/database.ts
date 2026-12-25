@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, test } from "vitest";
+import type { DatabaseService } from "@/lib/services/types";
+import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
+
+/** What any database service, fake or real, has to do. */
+export function databaseContract(database: () => DatabaseService) {
+  describe("prescriptions", () => {
+    test("reads back a saved prescription with its medicines in order", async () => {
+      const prescription = aPrescription({
+        medicines: [aMedicine("Pantoprazole"), aMedicine("Metformin")],
+      });
+
+      await database().savePrescription(prescription);
+
+      expect(await database().findPrescription(prescription.id)).toEqual({
+        ...prescription,
+        messages: [],
+      });
+    });
+
+    test("saving again replaces the prescription and its medicines", async () => {
+      const first = aPrescription({ status: "reading", medicines: [aMedicine("Old")] });
+      await database().savePrescription(first);
+      const second = { ...first, status: "ready" as const, medicines: [aMedicine("New")] };
+
+      await database().savePrescription(second);
+
+      expect(await database().findPrescription(first.id)).toEqual({ ...second, messages: [] });
+    });
+
+    test("saving back what was read does not duplicate or change messages", async () => {
+      const prescription = aPrescription();
+      await database().savePrescription(prescription);
+      await database().addMessage(prescription.id, aMessage());
+      const read = (await database().findPrescription(prescription.id))!;
+
+      await database().savePrescription(read);
+
+      expect(await database().findPrescription(prescription.id)).toEqual(read);
+    });
+
+    test("keeps the first creation time and device secret when saved again", async () => {
+      const first = aPrescription();
+      await database().savePrescription(first);
+
+      await database().savePrescription({
+        ...first,
+        createdAt: "2030-01-01T00:00:00.000Z",
+        secretHash: "someone-else",
+      });
+
+      expect(await database().findPrescription(first.id)).toMatchObject({
+        createdAt: first.createdAt,
+        secretHash: first.secretHash,
+      });
+    });
+
+    test("a failed save leaves the earlier one untouched", async () => {
+      const first = aPrescription({ medicines: [aMedicine("Kept")] });
+      await database().savePrescription(first);
+      const broken = aMedicine("Broken");
+
+      await expect(
+        database().savePrescription({
+          ...first,
+          status: "ready",
+          medicines: [{ ...broken, name: { value: "x", state: "sure" as "ok" } }],
+        }),
+      ).rejects.toThrow();
+
+      expect(await database().findPrescription(first.id)).toEqual({ ...first, messages: [] });
+    });
+
+    test("finds nothing for an unknown or malformed id", async () => {
+      expect(await database().findPrescription(randomUUID())).toBeNull();
+      expect(await database().findPrescription("not-an-id")).toBeNull();
+    });
+
+    test("changing a record after saving or reading it changes nothing stored", async () => {
+      const prescription = aPrescription({ medicines: [aMedicine("Stored")] });
+      await database().savePrescription(prescription);
+      prescription.medicines[0].originalLine.value = "changed";
+      const read = await database().findPrescription(prescription.id);
+      read!.medicines[0].originalLine.value = "changed";
+
+      const again = await database().findPrescription(prescription.id);
+
+      expect(again!.medicines[0].originalLine.value).toBe("Stored 1-0-1 PC x 30 days");
+    });
+  });
+
+  describe("messages", () => {
+    test("reads back messages in the order they were added", async () => {
+      const prescription = aPrescription();
+      await database().savePrescription(prescription);
+      const question = aMessage({ sender: "patient", text: "How many days?", spoken: true });
+      const answer = aMessage({
+        sender: "nuskha",
+        text: "30 days.",
+        grounded: true,
+        originalLine: "Metformin 1-0-1 x 30 days",
+        clipPath: `prescriptions/${prescription.id}/answer.wav`,
+      });
+
+      await database().addMessage(prescription.id, question);
+      await database().addMessage(prescription.id, answer);
+      // Saving the prescription again keeps the conversation.
+      await database().savePrescription(prescription);
+
+      const found = await database().findPrescription(prescription.id);
+      expect(found!.messages).toEqual([question, answer]);
+    });
+
+    test("refuses a message for a prescription that does not exist", async () => {
+      await expect(database().addMessage(randomUUID(), aMessage())).rejects.toThrow();
+    });
+  });
+
+  describe("share links", () => {
+    test("reads back a share link by its token", async () => {
+      const prescription = aPrescription();
+      await database().savePrescription(prescription);
+      const link = aShareLink(prescription.id);
+
+      await database().saveShareLink(link);
+
+      expect(await database().findShareLink(link.token)).toEqual(link);
+      expect(await database().findShareLink(`${link.token}x`)).toBeNull();
+    });
+
+    test("refuses a token that is already taken", async () => {
+      const prescription = aPrescription();
+      await database().savePrescription(prescription);
+      const link = aShareLink(prescription.id);
+      await database().saveShareLink(link);
+
+      await expect(database().saveShareLink(link)).rejects.toThrow();
+    });
+
+    test("refuses a share link for a prescription that does not exist", async () => {
+      await expect(database().saveShareLink(aShareLink(randomUUID()))).rejects.toThrow();
+    });
+  });
+}

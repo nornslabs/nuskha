@@ -1,0 +1,93 @@
+import { z } from "zod";
+import type { ConfidenceState } from "@/lib/confidence";
+
+/**
+ * The data shapes from the product rules, as the database service saves them.
+ * They are schemas so that what comes from outside the code can be checked.
+ */
+
+const confidenceState = z.enum(["ok", "check", "missing"] satisfies ConfidenceState[]);
+
+/** A value read from the paper, and how sure we are of it. */
+const field = <T extends z.ZodType>(value: T) =>
+  z.object({ value: value.nullable(), state: confidenceState });
+
+const isoTime = z.iso.datetime({ offset: true }).transform((time) => new Date(time).toISOString());
+
+export const medicineSchema = z.object({
+  name: field(z.string()),
+  genericName: field(z.string()),
+  strength: field(z.string()),
+  form: field(z.string()),
+  dose: field(z.string()),
+  /** As written on the paper. */
+  frequency: field(z.string()),
+  timesPerDay: field(z.number()),
+  /** Morning, noon, night. */
+  boxes: field(z.tuple([z.number(), z.number(), z.number()])),
+  whenNeeded: field(z.boolean()),
+  foodTiming: field(z.string()),
+  days: field(z.number()),
+  otherInstructions: field(z.string()),
+  originalLine: field(z.string()),
+  spokenSentence: z.string().nullable(),
+  clipPath: z.string().nullable(),
+});
+
+export const messageSchema = z.object({
+  sender: z.enum(["patient", "nuskha"]),
+  text: z.string(),
+  spoken: z.boolean(),
+  grounded: z.boolean(),
+  originalLine: z.string().nullable(),
+  clipPath: z.string().nullable(),
+});
+
+const languageSchema = z.enum([
+  "en-IN", "hi-IN", "bn-IN", "mr-IN", "ta-IN", "te-IN",
+  "kn-IN", "gu-IN", "pa-IN", "ml-IN", "od-IN",
+]);
+
+const statusSchema = z.enum([
+  "uploaded", "checking", "rejected", "reading", "explaining", "ready", "failed",
+]);
+
+export const prescriptionSchema = z.object({
+  /** Long and random (P3). */
+  id: z.string(),
+  /** ISO 8601, UTC. */
+  createdAt: isoTime,
+  /** Hash of the secret kept on the patient's device (P3). */
+  secretHash: z.string(),
+  /** Chosen by the user, never read from the paper. */
+  person: z.string().nullable(),
+  language: languageSchema,
+  status: statusSchema,
+  medicines: z.array(medicineSchema),
+  summary: z.string().nullable(),
+  safetyLine: z.string().nullable(),
+  notSurePrescription: z.boolean(),
+  /** Where the photo is in file storage, until it is deleted. */
+  photoPath: z.string().nullable(),
+});
+
+/** A prescription read back, with its conversation. */
+export const savedPrescriptionSchema = prescriptionSchema.extend({
+  messages: z.array(messageSchema),
+});
+
+export const shareLinkSchema = z.object({
+  token: z.string(),
+  prescriptionId: z.string(),
+  audioPath: z.string(),
+  /** ISO 8601, UTC. */
+  expiresAt: isoTime,
+});
+
+export type Medicine = z.infer<typeof medicineSchema>;
+export type Message = z.infer<typeof messageSchema>;
+export type Language = z.infer<typeof languageSchema>;
+export type PrescriptionStatus = z.infer<typeof statusSchema>;
+export type Prescription = z.infer<typeof prescriptionSchema>;
+export type SavedPrescription = z.infer<typeof savedPrescriptionSchema>;
+export type ShareLink = z.infer<typeof shareLinkSchema>;

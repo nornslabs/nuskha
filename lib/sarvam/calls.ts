@@ -1,0 +1,78 @@
+import "server-only";
+import { getServices } from "@/lib/services";
+import type {
+  ChatRequest,
+  ClassifyRequest,
+  ExtractRequest,
+  SarvamService,
+  SpeakRequest,
+  TranscribeRequest,
+} from "@/lib/services/types";
+import { attempt } from "./attempt";
+
+export { SarvamBusyError, SarvamError } from "./attempt";
+
+/** R1.9. The gate (`classify`) is missing: see `startGate`. */
+const MODELS = {
+  read: "sarvam-vision-v1",
+  explain: "sarvam-105b",
+  answer: "sarvam-105b-conversations",
+  speak: "bulbul:v4-flash",
+  listen: "saaras:v4",
+} as const;
+
+/** R1.11, counted across every server instance. */
+const LIMITS = {
+  read: { key: "sarvam:read", limit: 30, windowSeconds: 60 },
+  gate: { key: "sarvam:gate", limit: 100, windowSeconds: 60 },
+} as const;
+
+const TIMEOUT_SECONDS = 20;
+
+const sarvam = (): SarvamService => getServices().sarvam;
+const options = { timeoutInSeconds: TIMEOUT_SECONDS };
+
+/** One key for a job and its retries, so a retry cannot create a second job. */
+const withIdempotencyKey = <T extends object>(request: T) => ({
+  ...request,
+  "Idempotency-Key": crypto.randomUUID(),
+});
+
+/**
+ * The gate. R1.9 asks for `sarvam-vision-v1`, but classify has no model
+ * parameter in Sarvam's API or SDK (1.1.25), so none is sent.
+ */
+export function startGate(request: ClassifyRequest) {
+  const job = withIdempotencyKey(request);
+  return attempt("gate", () => sarvam().classify(job, options), LIMITS.gate);
+}
+
+export function startRead(request: Omit<ExtractRequest, "model">) {
+  const job = withIdempotencyKey({ ...request, model: MODELS.read });
+  return attempt("read", () => sarvam().extract(job, options), LIMITS.read);
+}
+
+/** Where a gate or read job has got to. */
+export function jobStatus(jobId: string) {
+  return attempt("job status", () => sarvam().jobStatus(jobId, options));
+}
+
+export function jobResults(jobId: string) {
+  return attempt("job results", () => sarvam().jobResults(jobId, options));
+}
+
+export function explain(request: Omit<ChatRequest, "model">) {
+  return attempt("explain", () => sarvam().chat({ ...request, model: MODELS.explain }, options));
+}
+
+export function answer(request: Omit<ChatRequest, "model">) {
+  return attempt("answer", () => sarvam().chat({ ...request, model: MODELS.answer }, options));
+}
+
+export function speak(request: Omit<SpeakRequest, "model">) {
+  return attempt("speak", () => sarvam().speak({ ...request, model: MODELS.speak }, options));
+}
+
+export function listen(request: Omit<TranscribeRequest, "model">) {
+  return attempt("listen", () => sarvam().transcribe({ ...request, model: MODELS.listen }, options));
+}
