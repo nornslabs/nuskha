@@ -18,6 +18,36 @@ function wavBlob(base64: string): Blob {
   return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
 }
 
+/** Compact client-only thumbnail for sessionStorage so strip photos survive refresh (P1: never sent to DB). */
+function createThumbnailDataUrl(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxWidth = 320;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.7));
+      } catch {
+        resolve(null);
+      } finally {
+        URL.revokeObjectURL(src);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(src);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
 type ToolsSheetProps = {
   open: boolean;
   onClose: () => void;
@@ -113,6 +143,7 @@ export function ToolsSheet({
               language,
               questionText: copy.question,
               imageUrl,
+              thumbnail: createThumbnailDataUrl(file),
               imageAlt: copy.photoAlt,
               check: async () => {
                 const formData = new FormData();
@@ -131,6 +162,7 @@ export function ToolsSheet({
                       ? { text: copy.notOnPrescription(data.detectedName ?? ""), tone: "warning" as const }
                       : { text: copy.unclear, tone: "warning" as const };
                 return {
+                  turnId: data.turnId,
                   text: data.message,
                   language,
                   sources: [],

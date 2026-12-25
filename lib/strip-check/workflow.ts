@@ -1,11 +1,13 @@
 import extractionSchema from "@/config/extract-schema.json";
 import { secretMatches } from "@/lib/access";
+import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { jobResults, jobStatus, speak, startRead } from "@/lib/sarvam/calls";
 import type { Medicine } from "@/lib/records";
 import { medicinesFromExtraction } from "@/lib/scan/medicine";
 import { getServices } from "@/lib/services";
 import type { SpeakRequest } from "@/lib/services/types";
+import { TEXT } from "@/lib/text";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
 const TERMINAL_STATES = new Set(["completed", "partially_completed", "failed"]);
@@ -15,6 +17,7 @@ const MAX_POLLS = 24;
 export type StripCheckStatus = "matched" | "not_on_prescription" | "unclear";
 
 export type StripCheckResult = {
+  turnId?: string;
   status: StripCheckStatus;
   detectedName: string | null;
   matchedMedicine: string | null;
@@ -129,7 +132,22 @@ export async function checkMedicineStrip(input: {
     audioBase64 = null;
   }
 
+  let turnId: string | undefined;
+  try {
+    const savedTurn = await services.database.saveScanTurn({
+      scanId: input.id,
+      questionText: TEXT.medicines.stripCheck.question,
+      answerText: message,
+      answerAudioUrl: audioBase64 ? `data:audio/wav;base64,${audioBase64}` : null,
+      grounded: resultStatus === "matched",
+    });
+    turnId = savedTurn.id;
+  } catch (error) {
+    console.error(`strip-check: saveScanTurn failed (${errorCode(error)})`);
+  }
+
   return {
+    ...(turnId ? { turnId } : {}),
     status: resultStatus,
     detectedName,
     matchedMedicine,

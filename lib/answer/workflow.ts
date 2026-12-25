@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { secretMatches } from "@/lib/access";
+import { errorCode } from "@/lib/errors";
 import { canonicalNumbersAndWords, supportedNumbers } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
 import { certainMedicine, valuesOf } from "@/lib/readable";
@@ -279,7 +280,8 @@ export async function answerQuestion(
       grounded: result.kind !== "refusal",
     });
     return { ...result, turnId: savedTurn.id };
-  } catch {
+  } catch (error) {
+    console.error(`ask: saveScanTurn failed (${errorCode(error)})`);
     return result;
   }
 }

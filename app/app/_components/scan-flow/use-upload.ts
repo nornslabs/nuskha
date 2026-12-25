@@ -12,7 +12,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 /** Where a photo came from, so "Take again" opens the same thing. */
 export type PhotoSource = "camera" | "files";
 
-export type Photo = { file: File; source: PhotoSource };
+export type Photo = { file: File; source: PhotoSource; conversationId?: string | null };
 
 function refusal(file: File): string | null {
   if (file.size > MAX_FILE_SIZE) return TEXT.app.tooLarge;
@@ -22,7 +22,6 @@ function refusal(file: File): string | null {
 
 type Needs = {
   language: Language;
-  conversationId?: string | null;
   show: Show;
   setScan: Dispatch<SetStateAction<api.Scan | null>>;
   generationRef: RefObject<number>;
@@ -53,35 +52,36 @@ function usePhotoCopy(photo: Photo | null) {
   return { dropLeft, keep, keepAgain };
 }
 
-export function useUpload({ language, conversationId, show, setScan, generationRef, onStart }: Needs) {
+export function useUpload({ language, show, setScan, generationRef, onStart }: Needs) {
   const [uploading, setUploading] = useState(false);
   // It is not sent until the patient says so.
   const [photo, setPhoto] = useState<Photo | null>(null);
   const copy = usePhotoCopy(photo);
 
   /** Keeps a chosen file to be checked. False when it cannot be read. */
-  function choose(file: File, source: PhotoSource): boolean {
+  function choose(file: File, source: PhotoSource, targetConversationId?: string | null): boolean {
     const refused = refusal(file);
     show({ error: refused });
     if (refused) return false;
-    setPhoto({ file, source });
+    setPhoto({ file, source, conversationId: targetConversationId ?? null });
     return true;
   }
 
-  async function upload(file: File) {
+  async function upload(file: File, targetConversationId?: string | null) {
     // The photo stays chosen, to be sent once there is a connection.
     if (stoppedOffline()) return;
     // A new file replaces whatever was on screen.
     generationRef.current += 1;
     const asked = generationRef.current;
-    const activeConversationId = conversationId ?? api.savedConversationId();
+    const joinConversationId = targetConversationId?.trim() || null;
     copy.dropLeft();
+    if (!joinConversationId) api.forgetConversationId();
     setScan(null);
     show(BLANK_VIEW);
     setUploading(true);
     onStart();
     try {
-      const next = await api.uploadScan(file, language, activeConversationId);
+      const next = await api.uploadScan(file, language, joinConversationId);
       if (generationRef.current !== asked) return;
       api.saveScan(next);
       copy.keep(next.id, file);

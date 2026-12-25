@@ -16,15 +16,18 @@ export type TurnBadge = {
 };
 
 export type Reply = {
+  turnId?: string;
   text: string;
   language: Language;
   sources: readonly Source[];
   grounded?: boolean;
-  /** Optional photo preview (in-memory only, e.g. a medicine strip check). */
+  /** Optional photo preview (client-only, e.g. a medicine strip check). */
   imageUrl?: string | null;
   imageAlt?: string;
   /** Optional status pill above an assistant turn (e.g. strip-check match result). */
   badge?: TurnBadge;
+  /** Client-only marker so strip-check turns survive tab refresh via sessionStorage. */
+  isStripCheck?: boolean;
   /** Null when speech is unavailable. */
   load: Clip["load"] | null;
 };
@@ -41,6 +44,99 @@ type Conversation = {
 
 const listeners = new Set<() => void>();
 let conversations: ReadonlyMap<string, Conversation> = new Map();
+const hydratedKeys = new Set<string>();
+const sessionLoadedKeys = new Set<string>();
+
+const SESSION_PREFIX = "nuskha.session-turns.v1:";
+
+type StoredSessionTurn = {
+  turnId?: string;
+  from: "patient" | "nuskha";
+  text: string;
+  language: Language;
+  grounded?: boolean;
+  imageUrl?: string | null;
+  imageAlt?: string;
+  badge?: TurnBadge;
+};
+
+function readSessionStripTurns(key: string): Turn[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(`${SESSION_PREFIX}${key}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is StoredSessionTurn => {
+        return (
+          typeof item === "object" &&
+          item !== null &&
+          (item.from === "patient" || item.from === "nuskha") &&
+          typeof item.text === "string" &&
+          typeof item.language === "string"
+        );
+      })
+      .map((item, idx) => ({
+        id: idx + 1,
+        ...(typeof item.turnId === "string" ? { turnId: item.turnId } : {}),
+        from: item.from,
+        text: item.text,
+        language: item.language,
+        grounded: item.grounded,
+        imageUrl: typeof item.imageUrl === "string" && !item.imageUrl.startsWith("blob:") ? item.imageUrl : null,
+        imageAlt: item.imageAlt,
+        badge: item.badge,
+        isStripCheck: true,
+        sources: [],
+        load: null,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writeSessionStripTurns(key: string, turns: readonly Turn[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const stripTurns: StoredSessionTurn[] = turns
+      .filter((t) => t.isStripCheck)
+      .map((t) => ({
+        ...(t.turnId ? { turnId: t.turnId } : {}),
+        from: t.from,
+        text: t.text,
+        language: t.language,
+        grounded: t.grounded,
+        imageUrl: t.imageUrl && !t.imageUrl.startsWith("blob:") ? t.imageUrl : null,
+        imageAlt: t.imageAlt,
+        badge: t.badge,
+      }));
+    if (stripTurns.length === 0) window.sessionStorage.removeItem(`${SESSION_PREFIX}${key}`);
+    else window.sessionStorage.setItem(`${SESSION_PREFIX}${key}`, JSON.stringify(stripTurns));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
+function removeSessionStripTurns(key?: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (key !== undefined) {
+      window.sessionStorage.removeItem(`${SESSION_PREFIX}${key}`);
+      return;
+    }
+    for (let i = window.sessionStorage.length - 1; i >= 0; i -= 1) {
+      const k = window.sessionStorage.key(i);
+      if (k?.startsWith(SESSION_PREFIX)) window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function renumberTurns(turns: readonly Turn[]): Turn[] {
+  return turns.map((turn, index) => ({ ...turn, id: index + 1 }));
+}
 
 const blank = (turns: readonly Turn[]): Conversation => ({ turns, pending: false, error: null, unheard: null });
 
@@ -109,6 +205,7 @@ type StripCheckTurnInput = {
   language: Language;
   questionText: string;
   imageUrl: string;
+  thumbnail?: Promise<string | null>;
   imageAlt?: string;
   check: () => Promise<Reply>;
 };
@@ -120,32 +217,61 @@ export async function sendStripCheck({
   language,
   questionText,
   imageUrl,
+  thumbnail,
   imageAlt,
   check,
 }: StripCheckTurnInput) {
   if (conversations.get(key)?.pending) return;
+  let storedImageUrl: string | null = imageUrl.startsWith("blob:") ? null : imageUrl;
+  const thumbPromise = thumbnail?.catch(() => null) ?? Promise.resolve(storedImageUrl);
   update(
     key,
-    (old) => ({
-      turns: withTurn(old.turns, {
+    (old) => {
+      const turns = withTurn(old.turns, {
         from: "patient",
         text: questionText,
         language,
         imageUrl,
         imageAlt,
+        isStripCheck: true,
         sources: [],
         load: null,
-      }),
-      pending: true,
-      error: null,
-    }),
+      });
+      writeSessionStripTurns(key, turns);
+      return { turns, pending: true, error: null };
+    },
     seed,
   );
+  void thumbPromise.then((dataUrl) => {
+    if (!dataUrl || !conversations.has(key)) return;
+    storedImageUrl = dataUrl;
+    update(key, (old) => {
+      const turns = old.turns.map((turn) =>
+        turn.imageUrl === imageUrl && turn.isStripCheck ? { ...turn, imageUrl: dataUrl } : turn,
+      );
+      writeSessionStripTurns(key, turns);
+      return { turns };
+    });
+  });
   try {
     const reply = await check();
     if (!conversations.has(key)) return;
+    const resolvedThumb = await thumbPromise;
     update(key, (old) => {
-      const turns = withTurn(old.turns, { ...reply, from: "nuskha" });
+      const baseTurns = old.turns.map((turn) => {
+        if (!turn.isStripCheck) return turn;
+        const withThumb =
+          resolvedThumb && !storedImageUrl && turn.imageUrl === imageUrl
+            ? { ...turn, imageUrl: resolvedThumb }
+            : turn;
+        // Tag the matching pending patient turn with the DB turnId for refresh dedupe/enrichment.
+        if (reply.turnId && withThumb.from === "patient" && !withThumb.turnId && withThumb.text === questionText) {
+          return { ...withThumb, turnId: reply.turnId };
+        }
+        return withThumb;
+      });
+      const turns = withTurn(baseTurns, { ...reply, isStripCheck: true, from: "nuskha" });
+      writeSessionStripTurns(key, turns);
       const unheard = reply.load && listeners.size > 0 ? turns.length : null;
       return { turns, pending: false, unheard, error: null };
     });
@@ -166,9 +292,14 @@ function revokeTurnImages(conv: Conversation | undefined) {
 export function forgetConversations(key?: string) {
   if (key === undefined) {
     for (const conv of conversations.values()) revokeTurnImages(conv);
+    hydratedKeys.clear();
+    sessionLoadedKeys.clear();
   } else {
     revokeTurnImages(conversations.get(key));
+    hydratedKeys.delete(key);
+    sessionLoadedKeys.delete(key);
   }
+  removeSessionStripTurns(key);
   const kept = key === undefined ? [] : [...conversations].filter(([other]) => other !== key);
   conversations = new Map(kept);
   listeners.forEach((listener) => listener());
@@ -178,6 +309,41 @@ export const answerHeard = (key: string) => update(key, () => ({ unheard: null }
 
 export const hasConversation = (key: string) => conversations.has(key);
 
+export const isHydrated = (key: string) => hydratedKeys.has(key);
+
+function turnMatches(a: Turn, b: Turn): boolean {
+  if (a.from !== b.from) return false;
+  if (a.turnId && b.turnId) return a.turnId === b.turnId;
+  return a.text === b.text;
+}
+
+/** Restores any client-only strip-check turns saved in sessionStorage across refresh. */
+export function loadSessionTurns(key: string) {
+  if (sessionLoadedKeys.has(key)) return;
+  sessionLoadedKeys.add(key);
+  const saved = readSessionStripTurns(key);
+  if (saved.length === 0) return;
+  update(key, (old) => {
+    const used = new Set<number>();
+    const enriched = old.turns.map((turn) => {
+      const matchIndex = saved.findIndex((s, i) => !used.has(i) && turnMatches(turn, s));
+      if (matchIndex === -1) return turn;
+      used.add(matchIndex);
+      const local = saved[matchIndex];
+      return {
+        ...turn,
+        imageUrl: turn.imageUrl ?? local.imageUrl ?? null,
+        imageAlt: turn.imageAlt ?? local.imageAlt,
+        badge: turn.badge ?? local.badge,
+        isStripCheck: true,
+      };
+    });
+    const extra = saved.filter((_, i) => !used.has(i));
+    if (extra.length === 0 && enriched.every((t, i) => t === old.turns[i])) return {};
+    return { turns: renumberTurns([...enriched, ...extra]) };
+  });
+}
+
 function audioFromUrl(url: string): Clip["load"] {
   return async () => {
     const response = await fetch(url);
@@ -185,21 +351,28 @@ function audioFromUrl(url: string): Clip["load"] {
   };
 }
 
-/** Hydrates persisted scan_turns into the conversation store if not already loaded. */
+/**
+ * Hydrates persisted scan_turns into the conversation store, merging safely
+ * with any live or sessionStorage strip-check turns (preserving thumbnails and badges).
+ */
 export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], language: Language) {
-  if (conversations.has(key) || records.length === 0) return;
-  const turns: Turn[] = [];
+  if (hydratedKeys.has(key)) return;
+  hydratedKeys.add(key);
+  if (records.length === 0) return;
+  const dbTurns: Turn[] = [];
   for (const record of records) {
-    turns.push({
-      id: turns.length + 1,
+    dbTurns.push({
+      id: dbTurns.length + 1,
+      turnId: record.id,
       from: "patient",
       text: record.questionText,
       language,
       sources: [],
       load: null,
     });
-    turns.push({
-      id: turns.length + 1,
+    dbTurns.push({
+      id: dbTurns.length + 1,
+      turnId: record.id,
       from: "nuskha",
       text: record.answerText,
       language,
@@ -208,7 +381,27 @@ export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], la
       load: record.answerAudioUrl ? audioFromUrl(record.answerAudioUrl) : null,
     });
   }
-  update(key, () => ({ turns, pending: false, error: null, unheard: null }));
+  update(key, (old) => {
+    if (old.turns.length === 0) {
+      return { turns: dbTurns, pending: false, error: null, unheard: null };
+    }
+    const used = new Set<number>();
+    const enrichedDb = dbTurns.map((dbTurn) => {
+      const matchIndex = old.turns.findIndex((t, i) => !used.has(i) && turnMatches(dbTurn, t));
+      if (matchIndex === -1) return dbTurn;
+      used.add(matchIndex);
+      const local = old.turns[matchIndex];
+      return {
+        ...dbTurn,
+        imageUrl: local.imageUrl ?? null,
+        imageAlt: local.imageAlt,
+        badge: local.badge,
+        isStripCheck: local.isStripCheck,
+      };
+    });
+    const extraLive = old.turns.filter((_, i) => !used.has(i));
+    return { turns: renumberTurns([...enrichedDb, ...extraLive]) };
+  });
 }
 
 export const clearError = (key: string) => {

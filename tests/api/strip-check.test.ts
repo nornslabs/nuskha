@@ -104,7 +104,18 @@ describe("POST /api/scan/[id]/strip-check (#110)", () => {
     expect(body.status).toBe("matched");
     expect(body.matchedMedicine).toBe("Telma 40");
     expect(body.audioBase64).toBeTruthy();
+    expect(typeof body.turnId).toBe("string");
     expect(saveSpy).not.toHaveBeenCalled();
+
+    const savedTurns = await fakeServices.database.listScanTurns(scanId);
+    expect(savedTurns).toHaveLength(1);
+    expect(savedTurns[0]).toMatchObject({
+      id: body.turnId,
+      scanId,
+      questionText: "Check this medicine strip",
+      answerText: body.message,
+      grounded: true,
+    });
   });
 
   it("reports not_on_prescription when a different medicine is read", async () => {

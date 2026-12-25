@@ -96,4 +96,38 @@ describe("Multi-scan conversations API", () => {
     expect(conv.comparison?.hasMismatch).toBe(true);
     expect(conv.comparison?.spokenLine).toContain("Same medicine, different strength");
   });
+
+  test("two scans posted with no conversation_id produce two conversation rows; one with conversation_id joins it", async () => {
+    const post = async (name: string, ip: string, conversationId?: string) => {
+      const form = new FormData();
+      form.set("file", await photoFile(name));
+      form.set("language", "en-IN");
+      if (conversationId) form.set("conversation_id", conversationId);
+      const res = await scanRoute(
+        new Request("http://localhost/api/scan", {
+          method: "POST",
+          headers: { "x-real-ip": ip },
+          body: form,
+        }),
+      );
+      expect(res.status).toBe(201);
+      return res.json() as Promise<{ id: string; secret: string; conversationId: string }>;
+    };
+
+    const first = await post("home1.jpg", "203.0.113.93");
+    const second = await post("home2.jpg", "203.0.113.94");
+    expect(second.conversationId).not.toBe(first.conversationId);
+    expect(state.conversations.size).toBe(2);
+
+    const joined = await post("followup.jpg", "203.0.113.95", first.conversationId);
+    expect(joined.conversationId).toBe(first.conversationId);
+    expect(state.conversations.size).toBe(2);
+
+    const rx1 = await fakeServices.database.findPrescription(first.id);
+    const rx2 = await fakeServices.database.findPrescription(second.id);
+    const rxJoined = await fakeServices.database.findPrescription(joined.id);
+    expect(rx1?.conversationId).toBe(first.conversationId);
+    expect(rxJoined?.conversationId).toBe(first.conversationId);
+    expect(rx2?.conversationId).toBe(second.conversationId);
+  });
 });
