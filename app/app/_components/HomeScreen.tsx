@@ -32,20 +32,29 @@ function FileButtons({ pickers }: Pick<HomeScreenProps, "pickers">) {
   );
 }
 
+/**
+ * A phone and a tablet show the capsule over the words. From 1100 wide the words
+ * are on the left, on the clean side of the haze (R8.9).
+ */
 export function HomeScreen({ error, pickers }: HomeScreenProps) {
   const words = TEXT.home;
 
   return (
-    <main className="flex flex-1 flex-col px-5">
-      {/* Shrinks on a short screen, so the buttons stay in view. */}
-      <DottedCapsule label={words.capsule} className="mx-auto mt-1 max-w-[42dvh]" />
-      <div className="min-h-4 flex-1" />
-      <h1 className="animate-rise text-home">
-        {words.headline} <span className="block text-ink-faded">{words.headlineFaded}</span>
-      </h1>
-      <div className="min-h-4 flex-1" />
-      {error && <div className="mb-3"><ErrorAlert message={error} /></div>}
-      <FileButtons pickers={pickers} />
+    <main className="flex flex-1 flex-col px-5 tablet:mx-auto tablet:w-full tablet:max-w-140 large:max-w-6xl large:flex-row-reverse large:items-center large:gap-10 large:px-10">
+      <div className="contents tablet:flex tablet:flex-1 tablet:items-start tablet:pt-8 large:items-center large:pt-0">
+        {/* Shrinks on a short screen, so the buttons stay in view. */}
+        <DottedCapsule label={words.capsule} className="mx-auto mt-1 max-w-[42dvh] tablet:max-w-[38dvh] large:max-w-[min(32rem,65dvh)]" />
+      </div>
+      <div className="min-h-4 flex-1 tablet:flex-none large:hidden" />
+      <div className="contents large:flex large:w-105 large:flex-col">
+        <h1 className="animate-rise text-home">
+          {words.headline} <span className="block text-ink-faded">{words.headlineFaded}</span>
+        </h1>
+        <p className="mt-3 hidden text-body text-ink-secondary large:block">{words.sentence}</p>
+        <div className="min-h-4 flex-1 tablet:flex-none" />
+        {error && <div className="mb-3"><ErrorAlert message={error} /></div>}
+        <FileButtons pickers={pickers} />
+      </div>
     </main>
   );
 }

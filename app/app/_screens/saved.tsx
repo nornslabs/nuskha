@@ -11,12 +11,10 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
 import { DeleteConfirm } from "../_components/DeleteConfirm";
-import { forgetPrescription } from "../_components/forget-prescription";
-import { toListItem } from "../_components/saved/from-device";
 import { groupSaved } from "../_components/saved/group";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
+import { useSavedList } from "../_components/saved/use-saved-list";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
-import { savedSample } from "../_sample/prescriptions";
 
 const words = TEXT.saved;
 
@@ -77,31 +75,6 @@ function Actions() {
       </div>
     </footer>
   );
-}
-
-/** The phone's own list. A test-menu state shows a sample one instead, which deleting only hides. */
-function useSavedList(now: Date) {
-  const { entry, flow } = useApp();
-  const sample = entry.data.saved ?? (entry.data.test ? savedSample(now) : null);
-  const [hidden, setHidden] = useState<readonly string[]>([]);
-  const list = sample ? sample.filter(({ id }) => !hidden.includes(id)) : flow.savedItems.map(toListItem);
-
-  function open(prescription: SavedPrescription) {
-    if (sample) return navigate("medicines", { prescription });
-    const item = flow.savedItems.find(({ id }) => id === prescription.id);
-    if (!item) return;
-    flow.openSaved(item);
-    navigate("medicines", { test: undefined, saved: undefined, prescription: undefined });
-  }
-
-  function remove({ id }: SavedPrescription) {
-    const item = flow.savedItems.find((saved) => saved.id === id);
-    if (sample) setHidden((ids) => [...ids, id]);
-    else if (item) void flow.deleteSaved(item);
-    forgetPrescription(id);
-  }
-
-  return { list, open, remove };
 }
 
 export default function Saved() {

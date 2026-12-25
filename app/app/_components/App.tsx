@@ -10,6 +10,7 @@ import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
 import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
+import { SideMenu } from "./SideMenu";
 
 // Every file in _screens is the screen of that name. Adding one needs no change here.
 const files = import.meta.glob<{ default: ComponentType }>("../_screens/*.tsx", { eager: true });
@@ -19,7 +20,11 @@ const SCREENS = new Map(
 
 const FLOW_EVENTS = { onStart: goToReading };
 
-/** The whole phone app: one screen at a time, over one prescription flow. */
+/**
+ * The whole app: one screen at a time, over one prescription flow. From 720 wide
+ * the side menu sits beside it. The layouts differ by CSS only, so the screen is
+ * never drawn afresh and resizing or rotating loses nothing (R8.10).
+ */
 export function App({ start }: { start: ScreenId }) {
   const entry = useEntry(start);
   const flow = useScanFlow(FLOW_EVENTS);
@@ -34,9 +39,14 @@ export function App({ start }: { start: ScreenId }) {
 
   return (
     <AppContext value={{ entry, flow }}>
-      <div className="relative isolate mx-auto flex w-full max-w-md flex-1 flex-col">
-        {/* Until the phone says whether a language is saved, only the background. */}
-        {language === undefined ? <Haze /> : createElement(screen)}
+      <div className="flex flex-1">
+        {/* A first visit has only the language to choose, so nowhere else to go. */}
+        {language !== undefined && !firstVisit && <SideMenu />}
+        {/* The main area. A phone's column is narrow; wider screens give each screen all of it. */}
+        <div className="relative isolate mx-auto flex w-full min-w-0 max-w-md flex-1 flex-col tablet:max-w-none">
+          {/* Until the phone says whether a language is saved, only the background. */}
+          {language === undefined ? <Haze /> : createElement(screen)}
+        </div>
       </div>
     </AppContext>
   );
