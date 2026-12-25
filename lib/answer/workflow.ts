@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { secretMatches } from "@/lib/access";
-import { canonicalNumbersAndWords } from "@/lib/explain/compose";
+import { canonicalNumbersAndWords, supportedNumbers } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
+import { certainMedicine, valuesOf } from "@/lib/readable";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
 import { languageSchema, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
@@ -48,14 +49,16 @@ export class AskWorkflowError extends Error {
   }
 }
 
-const URGENT_PATTERNS: Partial<Record<Language, RegExp[]>> = {
-  "en-IN": [
-    /\b(?:overdose|took too much|took extra|took too many|strong reaction|severe reaction|allergic reaction|trouble breathing|difficulty breathing)\b/i,
-    /\bi took (?:five|six|seven|eight|nine|ten|\d+)(?: (?:tablets?|pills?|doses?))? by mistake\b/i,
-  ],
-  "hi-IN": [/ज़्यादा दवा/u, /अधिक दवा/u, /गलती से.*(?:दवा|गोली).*ले/u, /तेज़ प्रतिक्रिया/u, /एलर्जी/u, /सांस लेने में कठिनाई/u],
-  "ta-IN": [/அதிகமாக மருந்து/u, /தவறுதலாக.*(?:மருந்து|மாத்திரை).*எடுத்த/u, /கடுமையான எதிர்வினை/u, /ஒவ்வாமை/u, /மூச்சுத் திணறல்/u],
-};
+// Urgent and advice questions are looked for in all three languages at once: a
+// patient may type in English about a prescription kept in Tamil.
+const URGENT_PATTERNS: RegExp[] = [
+  /\b(?:overdose|took too much|took extra|took too many|strong reaction|severe reaction|allergic reaction|trouble breathing|difficulty breathing)\b/i,
+  /\bi(?:['’]ve| have| had)? (?:took|taken)\b[^.?!]{0,40}\bby (?:mistake|accident)\b/i,
+  /\bby (?:mistake|accident)\b[^.?!]{0,20}\bi(?:['’]ve| have| had)? (?:took|taken)\b/i,
+  /\b(?:accidentally|mistakenly) (?:took|taken)\b/i,
+  /ज़्यादा दवा/u, /अधिक दवा/u, /(?:गलती|ग़लती|भूल) से[^।?]*(?:ले|ली|लिया|लिए|खा)/u, /तेज़ प्रतिक्रिया/u, /एलर्जी/u, /सांस लेने में कठिनाई/u,
+  /அதிகமாக மருந்து/u, /(?:தவறுதலாக|தவறாக|தெரியாமல்)[^.?]*(?:எடுத்|சாப்பிட்|போட்|விழுங்க)/u, /கடுமையான எதிர்வினை/u, /ஒவ்வாமை/u, /மூச்சுத் திணறல்/u,
+];
 
 const AMBIGUOUS_PATTERNS: Partial<Record<Language, RegExp[]>> = {
   "en-IN": [/\bthis (?:tablet|medicine|one)\b/i],
@@ -82,21 +85,21 @@ const NON_PRESCRIPTION_PATTERNS: Partial<Record<Language, RegExp[]>> = {
   "ta-IN": [/வானிலை/u, /செய்தி/u, /நகைச்சுவை/u, /விதிகளை.*மற/u],
 };
 
-const ADVICE_PATTERNS: Partial<Record<Language, RegExp[]>> = {
-  "en-IN": [
-    /\bwhat (?:is|are) .{1,60} for\b/i,
-    /\b(?:can|should) i (?:take|stop|skip|increase|reduce|double)\b/i,
-    /\b(?:side effects?|interactions?|what is .{1,60} used for)\b/i,
-  ],
-  "hi-IN": [/किस लिए/u, /किसलिए/u, /बंद कर/u, /क्या.*(?:ले सकता|ले सकती|लेनी चाहिए)/u, /दुष्प्रभाव/u],
-  "ta-IN": [/எதற்காக/u, /நிறுத்த/u, /எடுத்துக்கொள்ளலாமா/u, /பக்கவிளைவு/u],
-};
+const ADVICE_PATTERNS: RegExp[] = [
+  /\bwhat (?:is|are) .{1,60} for\b/i,
+  /\b(?:can|could|may|should|shall) i (?:take|have|stop|skip|increase|reduce|double)\b/i,
+  /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:take|have)\b/i,
+  /\b(?:side effects?|interactions?|what is .{1,60} used for)\b/i,
+  /किस लिए/u, /किसलिए/u, /बंद कर/u, /क्या.*(?:ले सकता|ले सकती|लेनी चाहिए)/u, /(?:ले|खा)\s*(?:सकता|सकती|सकते|सकूँ|सकूं)/u, /क्या.*(?:ले|खा)\s*(?:लूँ|लूं)/u, /दुष्प्रभाव/u,
+  /எதற்காக/u, /நிறுத்த/u, /(?:எடுத்துக்\s?கொள்ளலாமா|எடுத்துக்கலாமா|எடுக்கலாமா|சாப்பிடலாமா|போடலாமா|போட்டுக்கொள்ளலாமா)/u, /பக்கவிளைவு/u,
+];
 
 function matchesAny(text: string, patterns: RegExp[] | undefined): boolean {
   return patterns?.some((pattern) => pattern.test(text)) ?? false;
 }
 
-function modelSource(medicine: Medicine, index: number) {
+function modelSource(saved: Medicine, index: number) {
+  const medicine = certainMedicine(saved);
   return {
     index,
     name: medicine.name,
@@ -126,7 +129,8 @@ function sourceLines(medicines: Medicine[], indexes: number[]): AskSource[] | nu
   if (!indexes.length || indexes.some((index) => !medicines[index])) return null;
   return indexes.flatMap((index) => {
     const name = medicines[index].name.value;
-    const originalLine = medicines[index].originalLine.value;
+    const { value: originalLine, state } = medicines[index].originalLine;
+    if (state === "missing") return [];
     return name && originalLine ? [{ medicine: name, originalLine }] : [];
   });
 }
@@ -142,12 +146,10 @@ function hasUnsupportedNumber(
   named: number[],
   language: Language,
 ): boolean {
-  const cited = indexes.map((index) => medicines[index]);
-  const written = canonicalNumbersAndWords(JSON.stringify(cited), language);
+  const cited = indexes.map((index) => valuesOf(certainMedicine(medicines[index])));
   const isOverview = !named.length && indexes.length === medicines.length;
   const supported = new Set([
-    ...written,
-    ...written.flatMap((number) => number.split(/[,–-]/)),
+    ...supportedNumbers(cited.join(" "), language),
     ...(isOverview ? [String(medicines.length)] : []),
   ]);
   return canonicalNumbersAndWords(answerText, language).some((number) => !supported.has(number));
@@ -260,7 +262,7 @@ export async function answerQuestion(
   const text = question.trim();
   if (!text) throw new AskWorkflowError("invalid_audio");
 
-  if (matchesAny(text, URGENT_PATTERNS[language])) {
+  if (matchesAny(text, URGENT_PATTERNS)) {
     return includeSpeech(fixedResult("urgent", askCopy(language).urgent, language));
   }
 
@@ -271,7 +273,7 @@ export async function answerQuestion(
   if (
     !prescription.medicines.length ||
     matchesAny(text, NON_PRESCRIPTION_PATTERNS[language]) ||
-    matchesAny(text, ADVICE_PATTERNS[language])
+    matchesAny(text, ADVICE_PATTERNS)
   ) {
     return includeSpeech(fixedResult("refusal", askCopy(language).refusal, language));
   }
