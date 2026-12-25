@@ -1,0 +1,47 @@
+import type { SavedPrescription } from "@/lib/records";
+
+/** Every full screen. `_screens/<id>.tsx` draws it; until that file exists, Home is shown. */
+export type ScreenId =
+  | "language"
+  | "home"
+  | "check-photo"
+  | "reading"
+  | "not-prescription"
+  | "medicines"
+  | "voice"
+  | "answers"
+  | "saved"
+  | "settings"
+  | "privacy"
+  | "mic-off"
+  | "offline"
+  | "install"
+  | "test-menu";
+
+/** The sheets that slide over a screen. */
+export type SheetId = "language" | "medicine" | "share";
+
+/**
+ * What a screen is shown with, kept in the history entry, so it must be plain
+ * data. It is handed on to the next screen unless that one is given its own.
+ * A screen with no `prescription` here shows the real one.
+ */
+export type ScreenData = {
+  /** Opened from the test menu. */
+  test?: boolean;
+  prescription?: SavedPrescription;
+  /** The saved prescriptions, newest first. */
+  saved?: readonly SavedPrescription[];
+  /** Which medicine the medicine sheet shows. */
+  medicine?: number;
+  /** A screen's extra state, such as "audio-loading". */
+  variant?: string;
+};
+
+export type Entry = {
+  screen: ScreenId;
+  sheet: SheetId | null;
+  data: ScreenData;
+  /** How many screens and sheets Back can close before leaving the app. */
+  depth: number;
+};

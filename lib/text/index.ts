@@ -1,0 +1,51 @@
+// R1.3: every piece of screen text lives in this folder, one file per area.
+// Labels are English for now.
+import { app } from "./app";
+import { chat, conversation } from "./chat";
+import { checkPhoto } from "./check-photo";
+import { common } from "./common";
+import { detail } from "./detail";
+import { errors } from "./errors";
+import { health } from "./health";
+import { header, home } from "./home";
+import { install } from "./install";
+import { language } from "./language";
+import { explanation, medicine, medicines } from "./medicines";
+import { notPrescription, notPrescriptionStatus } from "./not-prescription";
+import { offlineStatus } from "./offline";
+import { privacy } from "./privacy";
+import { reading } from "./reading";
+import { saved } from "./saved";
+import { scan } from "./scan";
+import { settings } from "./settings";
+import { share } from "./share";
+import { testMenu } from "./test-menu";
+import { micOffStatus, voice } from "./voice";
+
+export const TEXT = {
+  ...common,
+  app,
+  chat,
+  checkPhoto,
+  conversation,
+  detail,
+  errors,
+  explanation,
+  header,
+  health,
+  home,
+  install,
+  language,
+  medicine,
+  medicines,
+  notPrescription,
+  privacy,
+  reading,
+  saved,
+  scan,
+  settings,
+  share,
+  status: { notPrescription: notPrescriptionStatus, micOff: micOffStatus, offline: offlineStatus },
+  testMenu,
+  voice,
+} as const;

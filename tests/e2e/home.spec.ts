@@ -89,8 +89,15 @@ for (const textSize of ["small", "medium", "large"]) {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/app");
+      // The screen is drawn once the phone is read; measure it after it has risen.
+      for (const name of RISING) await expect.poll(() => rising(page, name), { message: name }).toEqual([]);
       await page.evaluate((size) => (document.documentElement.dataset.textSize = size), textSize);
-
+      // Let the new size take: with reduced motion even a transition needs a frame or two.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        await Promise.all(document.getAnimations().filter((a) => !(a.effect?.getTiming().iterations === Infinity)).map((a) => a.finished));
+      });
       // Nothing runs off the side.
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
       // Each part starts below the one before it.

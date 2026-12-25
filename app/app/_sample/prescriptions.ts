@@ -1,0 +1,72 @@
+// Sample data for the screens, in the shapes of the product rules.
+import type { Language, Medicine, Message, SavedPrescription } from "@/lib/records";
+import { TEXT } from "@/lib/text";
+import { amoxicillin, metformin, pantoprazole, paracetamol, telmisartan } from "./medicines";
+
+const REFUSAL = "Your prescription does not say this. Please ask your pharmacist.";
+
+const messages: Message[] = [
+  { sender: "patient", text: "Metformin before food or after?", spoken: true, grounded: false, originalLine: null, clipPath: null },
+  {
+    sender: "nuskha",
+    text: "Take Metformin after food, in the morning and at night.",
+    spoken: false,
+    grounded: true,
+    originalLine: "Metformin 500 mg 1-0-1 PC x 30 days",
+    clipPath: null,
+  },
+  { sender: "patient", text: "Can I stop it if I feel fine?", spoken: false, grounded: false, originalLine: null, clipPath: null },
+  { sender: "nuskha", text: REFUSAL, spoken: false, grounded: false, originalLine: null, clipPath: null },
+];
+
+function prescription(id: string, medicines: Medicine[], changes: Partial<SavedPrescription> = {}): SavedPrescription {
+  const summary = medicines.length === 1 ? "1 medicine." : `${medicines.length} medicines.`;
+  return {
+    id: `sample-${id}`,
+    createdAt: "2026-12-25T10:30:00.000Z",
+    secretHash: "sample",
+    person: "Mom",
+    language: "en-IN",
+    status: "ready",
+    medicines,
+    summary,
+    explanationSummary: summary,
+    safetyLine: TEXT.safetyLine,
+    notSurePrescription: false,
+    photoPath: null,
+    messages: [],
+    ...changes,
+  };
+}
+
+/** One medicine per language sample, said in that language (R3.12). */
+function inLanguage(language: Language, explanationSummary: string, spokenSentence: string) {
+  return prescription(language, [{ ...metformin, spokenSentence }], { language, explanationSummary });
+}
+
+const three = [pantoprazole, metformin, telmisartan];
+const fifteen = Array.from({ length: 15 }, (_, index) => [...three, paracetamol, amoxicillin][index % 5]);
+
+export const SAMPLE = {
+  three: prescription("three", three, { messages }),
+  one: prescription("one", [metformin], { person: "Dad" }),
+  none: prescription("none", []),
+  fifteen: prescription("fifteen", fifteen),
+  /** Times a day as text, and only when needed. */
+  withoutBoxes: prescription("without-boxes", [amoxicillin, paracetamol], { person: "Me" }),
+  notSure: prescription("not-sure", [telmisartan], { notSurePrescription: true }),
+  reading: prescription("reading", [], { status: "reading", summary: null, explanationSummary: null }),
+  hindi: inLanguage("hi-IN", "1 दवा।", "Metformin 500 mg की एक गोली सुबह और रात को, खाने के बाद, 30 दिन तक लें।"),
+  tamil: inLanguage(
+    "ta-IN",
+    "1 மருந்து.",
+    "Metformin 500 mg மாத்திரை ஒன்றை காலையிலும் இரவிலும், உணவுக்குப் பிறகு, 30 நாட்கள் எடுக்கவும்.",
+  ),
+};
+
+/** The saved prescriptions, newest first. */
+export const SAMPLE_SAVED: readonly SavedPrescription[] = [
+  SAMPLE.three,
+  { ...SAMPLE.one, createdAt: "2026-12-20T09:00:00.000Z" },
+  { ...SAMPLE.withoutBoxes, createdAt: "2026-11-02T09:00:00.000Z" },
+];
