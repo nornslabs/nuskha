@@ -21,6 +21,7 @@ export type ScanResponse = {
 
 const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
 const EXPLAIN_ATTEMPTS = 90;
+const RECORD_TIMEOUT_MS = 30_000;
 const SPEECH_ATTEMPTS = 90;
 
 export type SpeechClip = "summary" | "safety" | { kind: "medicine"; index: number };
@@ -101,12 +102,19 @@ export async function fetchExplanation(scan: Scan, wanted: () => boolean): Promi
 }
 
 /** Waits for one clip's audio. Null when the caller no longer wants it. */
-export async function fetchSpeech(scan: Scan, clip: SpeechClip, pace: number, wanted: () => boolean): Promise<Blob | null> {
+export async function fetchSpeech(
+  scan: Scan,
+  clip: SpeechClip,
+  pace: number,
+  wanted: () => boolean,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
   for (let attempt = 0; attempt < SPEECH_ATTEMPTS && wanted(); attempt += 1) {
     const response = await fetch(`/api/scan/${scan.id}/speech`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
       body: JSON.stringify({ clip, pace }),
+      signal,
     });
     if (response.status === 202) {
       await wait(1_000);
@@ -117,4 +125,12 @@ export async function fetchSpeech(scan: Scan, clip: SpeechClip, pace: number, wa
   }
   if (!wanted()) return null;
   throw new Error("speech_unavailable");
+}
+
+/**
+ * Has the summary recorded ahead of Play. A failure is not reported here: Play
+ * asks again, and says so and offers a retry when it cannot.
+ */
+export async function recordSummary(scan: Scan, pace: number, wanted: () => boolean): Promise<void> {
+  await fetchSpeech(scan, "summary", pace, wanted, AbortSignal.timeout(RECORD_TIMEOUT_MS)).catch(() => null);
 }

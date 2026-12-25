@@ -42,5 +42,5 @@ export function persisted<Value extends string>(key: string, values: readonly Va
   /** Undefined until the phone has been asked. */
   const useStored = () => useSyncExternalStore(subscribe, read, () => undefined);
 
-  return { save, useStored };
+  return { read, save, useStored };
 }

@@ -4,9 +4,15 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 import type { Language } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
+import { PACES, savedSpeed } from "../_store/speed";
 import * as api from "./scan-api";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+/** Where a photo came from, so "Take again" opens the same thing. */
+export type PhotoSource = "camera" | "files";
+
+export type Photo = { file: File; source: PhotoSource };
 
 export type ScanStatus = api.ScanResponse["status"] | "idle";
 
@@ -31,10 +37,14 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [summary, setSummary] = useState<string | null>(null);
   const [explanation, setExplanation] = useState<api.Explanation | null>(null);
+  // Written, and the audio is being recorded. The explanation is kept back until then.
+  const [recording, setRecording] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restartPolling, setRestartPolling] = useState(0);
   const [uploading, setUploading] = useState(false);
+  // The chosen file. It is not sent until the patient says so.
+  const [photo, setPhoto] = useState<Photo | null>(null);
   const language: Language = useSavedLanguage() ?? "en-IN";
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generation = useRef(0);
@@ -52,7 +62,12 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     setError(null);
     try {
       const result = await api.fetchExplanation(current, wanted);
-      if (result && wanted()) setExplanation(result);
+      if (!result || !wanted()) return;
+      setRecording(true);
+      await api.recordSummary(current, PACES[savedSpeed()], wanted);
+      if (!wanted()) return;
+      setExplanation(result);
+      setRecording(false);
     } catch {
       if (wanted()) setError(TEXT.app.retryExplanation);
     }
@@ -92,13 +107,21 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     setStatus("idle");
     setSummary(null);
     setExplanation(null);
+    setRecording(false);
     setTimedOut(false);
     setError(null);
   }
 
-  async function upload(file: File) {
+  /** Keeps a chosen file to be checked. False when it cannot be read. */
+  function choose(file: File, source: PhotoSource): boolean {
     const refused = refusal(file);
-    if (refused) return setError(refused);
+    setError(refused);
+    if (refused) return false;
+    setPhoto({ file, source });
+    return true;
+  }
+
+  async function upload(file: File) {
     // A new file replaces whatever was on screen.
     generation.current += 1;
     const asked = generation.current;
@@ -148,12 +171,13 @@ export function useScanFlow({ onStart, onUploadFailed }: ScanFlowEvents) {
     api.forgetScan();
     setScan(null);
     setUploading(false);
+    setPhoto(null);
     clear();
   }
 
   return {
-    scan, status, summary, explanation, timedOut, error, language, uploading,
-    setLanguage: saveLanguage, upload, retry, readAnyway, startOver,
+    scan, status, summary, explanation, recording, timedOut, error, language, uploading, photo,
+    setLanguage: saveLanguage, choose, upload, retry, readAnyway, startOver,
     retryExplanation: () => { if (scan) void explain(scan); },
   };
 }

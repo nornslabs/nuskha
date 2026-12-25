@@ -1,12 +1,13 @@
 "use client";
 
-// The reading steps. Once the explanation is ready, Medicines takes their place.
+// The reading steps, or why they stopped. Once the explanation is ready, Medicines takes their place.
 import { useEffect } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Haze } from "@/components/design/Haze";
 import type { SavedPrescription } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
+import { ReadingView } from "../_components/ReadingView";
 import { ScanScreen } from "../_components/ScanScreen";
 import type { ScanFlow } from "../_components/use-scan-flow";
 import { goToStart, replaceScreen, useHoldBack } from "../_nav/navigation";
@@ -20,6 +21,8 @@ function sampleFlow(flow: ScanFlow, sample: SavedPrescription): ScanFlow {
     status: sample.status === "explaining" ? "ready" : sample.status,
     summary: sample.summary,
     uploading: false,
+    photo: null,
+    recording: false,
     timedOut: false,
     error: null,
     explanation: null,
@@ -35,6 +38,7 @@ function isBeingRead({ uploading, scan, explanation, error, timedOut, status }: 
 export default function Reading() {
   const { entry, flow } = useApp();
   const sample = entry.data.prescription;
+  const shown = sample ? sampleFlow(flow, sample) : flow;
   useHoldBack(!sample && isBeingRead(flow));
   const explained = !sample && flow.scan !== null && flow.explanation !== null;
   useEffect(() => {
@@ -49,11 +53,18 @@ export default function Reading() {
     goToStart();
   }
 
+  // A sample stays on the steps: it has no explanation to move on with.
+  // `explained` holds the steps for the moment before Medicines takes over.
+  if (explained || isBeingRead(shown)) {
+    // Cancelling a sample must not forget the real prescription.
+    return <ReadingView flow={shown} sample={entry.data.test === true} onCancel={sample ? goToStart : startOver} />;
+  }
+
   return (
     <>
       <Haze size="strip" />
       <AppHeader title={TEXT.appName} onNewPrescription={startOver} />
-      <ScanScreen flow={{ ...(sample ? sampleFlow(flow, sample) : flow), startOver }} />
+      <ScanScreen flow={{ ...shown, startOver }} />
       <footer className="px-3 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <p className="px-2 text-safety text-ink-secondary">{TEXT.safetyLine}</p>
       </footer>

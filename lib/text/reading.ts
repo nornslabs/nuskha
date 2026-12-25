@@ -1,4 +1,6 @@
 export const reading = {
+  title: "Reading your prescription",
+  cancel: "Cancel",
   steps: {
     gate: "It is a prescription",
     read: "Reading the medicines",

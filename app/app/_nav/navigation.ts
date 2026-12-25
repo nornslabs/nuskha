@@ -43,16 +43,30 @@ function push(change: Partial<Entry>, data: ScreenData = {}) {
   emit();
 }
 
+function replace(change: Partial<Entry>, data: ScreenData = {}) {
+  const from = current ?? stored() ?? rootEntry("home");
+  current = { ...from, sheet: null, ...change, data: { ...from.data, ...data } };
+  window.history.replaceState({ ...window.history.state, nuskha: current }, "");
+  emit();
+}
+
+/** Shows Check the photo for a newly chosen file, or R3.8 when the camera is off. */
+export function showPhoto(variant?: "camera-refused") {
+  // A chosen file is real, even if the screen it was chosen on came from the test menu.
+  const data: ScreenData = variant
+    ? { variant }
+    : { variant: undefined, test: undefined, prescription: undefined, saved: undefined };
+  if (stored()?.screen === "check-photo") replace({}, data);
+  else push({ screen: "check-photo" }, data);
+}
+
 export function navigate(screen: ScreenId, data?: ScreenData, sheet: SheetId | null = null) {
   push({ screen, sheet }, data);
 }
 
 /** Shows another screen in place of this one, so Back skips the one replaced. */
 export function replaceScreen(screen: ScreenId) {
-  const from = current ?? stored() ?? rootEntry("home");
-  current = { ...from, screen, sheet: null };
-  window.history.replaceState({ ...window.history.state, nuskha: current }, "");
-  emit();
+  replace({ screen });
 }
 
 /** Back to the first screen: Home, or the test menu. */
@@ -68,7 +82,10 @@ export function goBack() {
 
 /** A prescription is on its way, so Home gives way to the Reading screen. */
 export function goToReading() {
-  if ((stored()?.screen ?? "home") === "home" && window.location.pathname === "/app") navigate("reading");
+  const screen = stored()?.screen ?? "home";
+  // Replaced, so Back from a finished reading does not return to the photo.
+  if (screen === "check-photo") replaceScreen("reading");
+  else if (screen === "home" && window.location.pathname === "/app") navigate("reading");
 }
 
 /** The history entry on screen. `start` is the screen under all the others. */
