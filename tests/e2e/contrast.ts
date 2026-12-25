@@ -8,8 +8,8 @@ const textBoxes = (screen: Locator) =>
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const boxes = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      // Text on its own white or black control is not over the haze.
-      if (node.parentElement!.closest(".bg-card, .bg-ink")) continue;
+      // Text on its own opaque control (white, black or a switch's bar) is not over the haze.
+      if (node.parentElement!.closest(".bg-card, .bg-ink, .bg-dot-empty")) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const style = getComputedStyle(node.parentElement!);

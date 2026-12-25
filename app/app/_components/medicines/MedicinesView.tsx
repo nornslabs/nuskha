@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Button } from "@/components/design/Button";
 import { TEXT } from "@/lib/text";
-import { prescriptionClips } from "../../_audio/prescription-clips";
+import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { ChatTurns } from "./ChatTurns";
@@ -67,7 +67,7 @@ export function MedicinesView({ shown, variant, onRetake, onSend }: MedicinesVie
   const player = useClipPlayer();
   const { play } = player;
   const lang = shown.language.slice(0, 2);
-  const clips = prescriptionClips(shown.scan, shown.medicines.length);
+  const clips = usePrescriptionClips(shown.scan, shown.medicines.length);
   const heard = player.status === "playing" ? player.key : null;
 
   useEffect(() => {

@@ -5,8 +5,8 @@ import { goBack } from "../_nav/navigation";
 
 const BACK = "M15 5l-7 7 7 7";
 
-/** Back and the screen's name. Sits on the haze, so ink only. */
-export function BackHeader({ title }: { title: string }) {
+/** Back and, if it has one, the screen's name. Sits on the haze, so ink only. */
+export function BackHeader({ title }: { title?: string }) {
   return (
     <header className="flex items-center px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
       <IconButton variant="text" label={TEXT.back} onClick={goBack}>

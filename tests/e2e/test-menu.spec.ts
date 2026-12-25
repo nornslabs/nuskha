@@ -16,6 +16,8 @@ const ENTRIES = [
   { entry: "Medicines: audio loading", shows: "Loading audio…" },
   { entry: "Medicines: audio failed", shows: "Audio did not load. Try again." },
   { entry: "Medicines: not sure", shows: "We are not fully sure this is a prescription. Please check the result." },
+  { entry: "Settings", shows: "Speaking speed" },
+  { entry: "Privacy and safety", shows: "What happens to your prescription" },
 ];
 
 test("the test menu lists the screens that exist and opens each one, with Back returning", async ({ page }) => {
