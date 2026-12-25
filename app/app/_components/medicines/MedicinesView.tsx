@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
@@ -17,9 +17,83 @@ import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
 import { NextDoseCard } from "./NextDoseCard";
+import { PanelPhoto } from "./PanelPhoto";
 import { PaperSnippet } from "./PaperSnippet";
 import type { Shown } from "./shown";
 import { isAnswerKey, type Conversation } from "./use-conversation";
+import { readStripTurns, type Turn, type TurnBadge } from "../../_store/conversation";
+
+function StatusBadge({ badge }: { badge: TurnBadge }) {
+  return (
+    <span
+      role="status"
+      className={`text-label inline-flex w-fit items-center rounded-full border px-3 py-1 font-semibold ${
+        badge.tone === "warning"
+          ? "border-warning bg-tint text-warning"
+          : "border-line bg-card text-ink"
+      }`}
+    >
+      {badge.text}
+    </span>
+  );
+}
+
+function EarlierScanTurns({ scan }: { scan: ConversationResponse["scans"][number] }) {
+  const lang = scan.language.slice(0, 2);
+  const { dbItems, extraLocal } = useMemo(() => {
+    const saved = readStripTurns(scan.id);
+    const used = new Set<number>();
+    const takeLocal = (from: "patient" | "nuskha", turnId: string, text: string): Turn | undefined => {
+      const idx = saved.findIndex(
+        (s, i) =>
+          !used.has(i) &&
+          s.from === from &&
+          (s.turnId ? s.turnId === turnId : s.text === text),
+      );
+      if (idx === -1) return undefined;
+      used.add(idx);
+      return saved[idx];
+    };
+    const matched = scan.turns.map((t) => ({
+      key: t.id,
+      patientLocal: takeLocal("patient", t.id, t.questionText),
+      nuskhaLocal: takeLocal("nuskha", t.id, t.answerText),
+      questionText: t.questionText,
+      answerText: t.answerText,
+    }));
+    return { dbItems: matched, extraLocal: saved.filter((_, i) => !used.has(i)) };
+  }, [scan.id, scan.turns]);
+
+  return (
+    <>
+      {dbItems.map((item) => (
+        <div key={item.key} className="flex flex-col gap-2">
+          <Message
+            from="patient"
+            text={item.questionText}
+            lang={lang}
+            imageUrl={item.patientLocal?.imageUrl}
+            imageAlt={item.patientLocal?.imageAlt}
+          />
+          {item.nuskhaLocal?.badge && <StatusBadge badge={item.nuskhaLocal.badge} />}
+          <Message from="nuskha" text={item.answerText} lang={lang} />
+        </div>
+      ))}
+      {extraLocal.map((local, idx) => (
+        <div key={`local-${local.turnId ?? local.id}-${idx}`} className="flex flex-col gap-2">
+          {local.badge && <StatusBadge badge={local.badge} />}
+          <Message
+            from={local.from}
+            text={local.text}
+            lang={local.language.slice(0, 2)}
+            imageUrl={local.imageUrl}
+            imageAlt={local.imageAlt}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
 
 const BANNER = "rounded-2xl border border-warning bg-card p-3 text-warning";
 
@@ -145,6 +219,11 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
     <>
       <main className="flex flex-1 flex-col gap-3 px-5 pt-2 pb-6">
         <PaperSnippet medicines={shown.medicines} />
+        {shown.scan && (
+          <div className="large:hidden">
+            <PanelPhoto id={shown.scan.id} />
+          </div>
+        )}
         <Heading count={shown.medicines.length} person={shown.person} />
         <p className="text-label text-ink-secondary">{TEXT.language.englishNames[shown.language]}</p>
         <Banners shown={shown} />
@@ -213,6 +292,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             <p className="text-label font-semibold text-ink-secondary">
               {TEXT.medicines.earlierPrescription}
             </p>
+            <PanelPhoto id={older.id} />
             {older.explanationSummary && <p className="text-body">{older.explanationSummary}</p>}
             <MedicineList
               medicines={older.medicines}
@@ -223,12 +303,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
                 sheet.show({ medicine });
               }}
             />
-            {older.turns.map((t) => (
-              <div key={t.id} className="flex flex-col gap-2">
-                <Message from="patient" text={t.questionText} lang={older.language.slice(0, 2)} />
-                <Message from="nuskha" text={t.answerText} lang={older.language.slice(0, 2)} />
-              </div>
-            ))}
+            <EarlierScanTurns scan={older} />
           </section>
         ))}
         <MedicineSheet

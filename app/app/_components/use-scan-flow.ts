@@ -6,7 +6,6 @@ import { getSavedPrescription, listSavedPrescriptions, type DeviceSavedPrescript
 import { TEXT } from "@/lib/text";
 import { stoppedOffline } from "../_nav/navigation";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
-import { dropPhotoCopy } from "../_photo/keep-photo";
 import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
 import { flushPendingDeletes } from "./scan-flow/pending-deletes";
@@ -114,8 +113,6 @@ function recovery({ scan, offlineOpened, show, explain, restartPolling, keepPhot
 function useStartOver(generationRef: RefObject<number>, show: Show, clear: () => void) {
   return function startOver() {
     generationRef.current += 1;
-    const left = api.savedScan();
-    if (left) void dropPhotoCopy(left.id);
     api.forgetScan();
     api.forgetConversationId();
     clear();
