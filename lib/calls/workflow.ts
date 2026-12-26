@@ -272,7 +272,12 @@ export async function placeFamilyCall(
   }
 
   const firstMedicine = prescription.medicines[0]?.name.value ?? "medicine";
-  const share = await createShareLink(prescription.id, null).catch(() => null);
+  const share = await createShareLink(
+    prescription.id,
+    null,
+    null,
+    prescription.userId ?? options.userId ?? null,
+  ).catch(() => null);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   const result = await placeOutbound({
@@ -301,19 +306,21 @@ export type WebhookPayload = {
   duration?: number | null;
   failure_reason?: string | null;
   output_agent_variables?: {
-    took_medicine?: string;
-    mentions_side_effect?: boolean | string;
-    missed_medicines?: string;
-    family_name?: string;
-    family_relation?: string;
-    medicine?: string;
-  };
+    took_medicine?: string | null;
+    mentions_side_effect?: boolean | string | null;
+    missed_medicines?: string | string[] | null;
+    family_name?: string | null;
+    family_relation?: string | null;
+    medicine?: string | string[] | null;
+    family_acknowledged?: boolean | string | null;
+  } | null;
   final_agent_variables?: {
-    taken?: CallTakenStatus;
-    medicine?: string;
-    side_effect?: boolean | string;
-    wants_callback?: boolean | string;
-  };
+    taken?: string | null;
+    medicine?: string | string[] | null;
+    side_effect?: boolean | string | null;
+    wants_callback?: boolean | string | null;
+    family_acknowledged?: boolean | string | null;
+  } | null;
   interaction_transcript?: unknown;
 };
 
@@ -350,8 +357,16 @@ function secretEquals(a: string, b: string): boolean {
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
-function asBool(value: boolean | string | undefined): boolean {
+function asBool(value: boolean | string | null | undefined): boolean {
   return value === true || value === "true";
+}
+
+function asText(value: string | string[] | null | undefined): string | null {
+  if (Array.isArray(value)) {
+    const joined = value.map((v) => v.trim()).filter(Boolean).join(", ");
+    return joined || null;
+  }
+  return value?.trim() || null;
 }
 
 export async function processCallWebhook(
@@ -378,36 +393,68 @@ export async function processCallWebhook(
 
   const outVars = payload.output_agent_variables ?? {};
   const finalVars = payload.final_agent_variables ?? {};
-  const rawTook = outVars.took_medicine;
-  const rawFinalTaken = finalVars.taken as string | undefined;
+  const rawTook = outVars.took_medicine ?? undefined;
+  const rawFinalTaken = finalVars.taken ?? undefined;
   const taken: CallTakenStatus | null =
-    rawTook === "no_not_yet" || rawTook === "no" || rawFinalTaken === "no"
+    rawTook === "no_not_yet" || rawTook === "no" || rawFinalTaken === "no" || rawFinalTaken === "not_yet"
       ? "not_yet"
-      : rawTook === "no_stopped" || rawTook === "stopped"
+      : rawTook === "no_stopped" || rawTook === "stopped" || rawFinalTaken === "stopped"
         ? "stopped"
         : rawTook === "yes" || rawTook === "unknown"
           ? rawTook
-          : (finalVars.taken ?? null);
+          : rawFinalTaken === "yes" || rawFinalTaken === "unknown"
+            ? rawFinalTaken
+            : null;
 
   const sideEffect = asBool(outVars.mentions_side_effect) || asBool(finalVars.side_effect);
   const wantsCallback = asBool(finalVars.wants_callback);
-  const medicine = (outVars.missed_medicines ?? outVars.medicine ?? finalVars.medicine)?.trim() || null;
+  const medicine =
+    asText(outVars.missed_medicines) ?? asText(outVars.medicine) ?? asText(finalVars.medicine);
+  const explicitFamilyAck =
+    outVars.family_acknowledged !== undefined
+      ? asBool(outVars.family_acknowledged)
+      : finalVars.family_acknowledged !== undefined
+        ? asBool(finalVars.family_acknowledged)
+        : undefined;
+  const familyAcknowledged =
+    attempt.kind === "family" ? (explicitFamilyAck ?? payload.status === "connected") : false;
+  const needsWhatsapp =
+    attempt.kind === "family" &&
+    (payload.status === "no_answer" || payload.status === "busy" || payload.status === "failed");
 
   const claimed = await database.claimCallAttemptProcessing(attempt.attemptId, {
     status: payload.status,
-    duration: payload.duration ?? null,
+    duration: payload.duration != null ? Math.round(payload.duration) : null,
     transcript: payload.interaction_transcript ?? null,
     variables: (payload.output_agent_variables ?? payload.final_agent_variables ?? null) as Record<string, unknown> | null,
     taken,
     medicine,
     sideEffect,
     wantsCallback,
+    familyAcknowledged,
+    needsWhatsapp,
     processedAt: now.toISOString(),
   });
   if (!claimed) return { outcome: "duplicate" };
 
-  if (attempt.kind === "family" || payload.status === "failed") {
-    return { outcome: payload.status === "failed" ? "failed" : "recorded" };
+  if (attempt.kind === "family") {
+    if (needsWhatsapp) {
+      console.warn(
+        `calling: family fallback needs_whatsapp=true attempt_id=${attempt.attemptId} scan_id=${attempt.prescriptionId} status=${payload.status}`,
+      );
+      const share = await createShareLink(attempt.prescriptionId, null, null, attempt.userId ?? null).catch(
+        () => null,
+      );
+      return {
+        outcome: payload.status === "failed" ? "failed" : "recorded",
+        ...(share ? { shareUrl: share.url } : {}),
+      };
+    }
+    return { outcome: "recorded" };
+  }
+
+  if (payload.status === "failed") {
+    return { outcome: "failed" };
   }
 
   const prescription = await database.findPrescription(attempt.prescriptionId);
@@ -439,7 +486,9 @@ export async function processCallWebhook(
       if (!retry.disabled) return { outcome: "retry_scheduled", followUpAttemptId: retry.attemptId };
     }
     if (familyPhone) {
-      const share = await createShareLink(prescription.id, null).catch(() => null);
+      const share = await createShareLink(prescription.id, null, null, attempt.userId ?? prescription.userId ?? null).catch(
+        () => null,
+      );
       return { outcome: "family_audio_sent", ...(share ? { shareUrl: share.url } : {}) };
     }
     return { outcome: "recorded" };
@@ -490,17 +539,13 @@ export async function processCallWebhook(
 
   const dayKey = localDayKey(now, tzOffset);
   const { startIso, endIso } = localDayBoundsIso(now, tzOffset);
-  if (
-    (await database.hasFamilyCallAttemptBetween(prescription.id, startIso, endIso)) ||
-    (await database.hasDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey)) ||
-    (await database.hasDailyFamilyAlert(prescription.id, exactMedicine, dayKey))
-  ) {
+  if ((await database.countFamilyCallAttemptsBetween(prescription.id, startIso, endIso)) >= 5) {
     return { outcome: "daily_limit_skipped" };
   }
 
-  await database.recordDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey);
-  await database.recordDailyFamilyAlert(prescription.id, exactMedicine, dayKey);
-  const share = await createShareLink(prescription.id, null).catch(() => null);
+  const share = await createShareLink(prescription.id, null, null, attempt.userId ?? prescription.userId ?? null).catch(
+    () => null,
+  );
   const escalationReason = sideEffect
     ? "side_effect"
     : rawTook === "no_not_yet" || taken === "not_yet"
@@ -524,6 +569,8 @@ export async function processCallWebhook(
   });
 
   if (familyResult.disabled) return { outcome: "recorded" };
+  await database.recordDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey);
+  await database.recordDailyFamilyAlert(prescription.id, exactMedicine, dayKey);
   return { outcome: "family_called", followUpAttemptId: familyResult.attemptId };
 }
 

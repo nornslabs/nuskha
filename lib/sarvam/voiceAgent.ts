@@ -124,14 +124,10 @@ export async function placeOutboundCall({
           user_config: {
             user_phone_number: to,
           },
-          ...(baseUrl.startsWith("https://")
-            ? {
-                webhook_config: {
-                  url: webhookUrl,
-                  metadata: { scan_id: scanId, kind },
-                },
-              }
-            : {}),
+          webhook_config: {
+            url: webhookUrl,
+            metadata: { scan_id: scanId, kind },
+          },
         }),
         signal: AbortSignal.timeout(15_000),
       },
@@ -167,6 +163,8 @@ export async function placeOutboundCall({
     medicine: null,
     sideEffect: false,
     wantsCallback: false,
+    familyAcknowledged: false,
+    needsWhatsapp: false,
     scheduledFor: null,
     createdAt: new Date().toISOString(),
     processedAt: null,

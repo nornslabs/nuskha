@@ -5,9 +5,10 @@ import { POST as webhookRoute } from "@/app/api/calls/webhook/route";
 import { POST as placeCallRoute, PUT as putConsentRoute } from "@/app/api/scan/[id]/call/route";
 import { GET as getCallRoute } from "@/app/api/scan/[id]/call/status/route";
 import { hashSecret } from "@/lib/access";
-import { runScheduledCalls } from "@/lib/calls/workflow";
+import { placeFamilyCall, runScheduledCalls, saveConsent } from "@/lib/calls/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { placeOutboundCall } from "@/lib/sarvam/voiceAgent";
+import { supabaseDatabase } from "@/lib/services/database";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const SECRET = "patient-device-secret";
@@ -229,21 +230,44 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
     expect(await dupRes.json()).toEqual({ outcome: "duplicate" });
     expect(fakes.sarvamCalls().filter((c) => c.request.kind === "voice_agent_outbound")).toHaveLength(2); // 1 patient + 1 family
 
-    // Second patient call same day with "stopped" on same medicine -> daily limit skips family alert (R9.7)
-    const call2 = await (await placeCallRoute(
+    // Up to 5 family alerts per day are allowed; the 6th is skipped (daily_limit_skipped)
+    for (let i = 2; i <= 5; i += 1) {
+      const nextCall = await (await placeCallRoute(
+        new Request(`http://localhost/api/scan/${rx.id}/call`, {
+          method: "POST",
+          headers: callHeaders(`203.0.113.${60 + i}`),
+        }),
+        { params: Promise.resolve({ id: rx.id }) },
+      )).json();
+      const nextAttempt = (await fakeServices.database.findCallAttempt(nextCall.attemptId))!;
+      const nextRes = await webhookRoute(
+        new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(nextAttempt.webhookSecret)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            attempt_id: nextCall.attemptId,
+            status: "connected",
+            final_agent_variables: { taken: "stopped", medicine: "Telmisartan" },
+          }),
+        }),
+      );
+      expect((await nextRes.json()).outcome).toBe("family_called");
+    }
+
+    const call6 = await (await placeCallRoute(
       new Request(`http://localhost/api/scan/${rx.id}/call`, {
         method: "POST",
-        headers: callHeaders("203.0.113.60"),
+        headers: callHeaders("203.0.113.66"),
       }),
       { params: Promise.resolve({ id: rx.id }) },
     )).json();
-    const attempt2 = (await fakeServices.database.findCallAttempt(call2.attemptId))!;
+    const attempt6 = (await fakeServices.database.findCallAttempt(call6.attemptId))!;
     const dailySkipRes = await webhookRoute(
-      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt2.webhookSecret)}`, {
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt6.webhookSecret)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          attempt_id: call2.attemptId,
+          attempt_id: call6.attemptId,
           status: "connected",
           final_agent_variables: { taken: "stopped", medicine: "Telmisartan" },
         }),
@@ -483,21 +507,45 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     expect(await dupNoRes.json()).toEqual({ outcome: "duplicate" });
     expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(2);
 
-    // Cooldown: another patient call same day with mentions_side_effect=true -> skipped because family attempt exists today
-    const call3 = await (await placeCallRoute(
+    // Cooldown: up to 5 family calls per day; the 6th patient escalation is skipped (daily_limit_skipped)
+    for (let i = 2; i <= 5; i += 1) {
+      const nextCall = await (await placeCallRoute(
+        new Request(`http://localhost/api/scan/${rx2.id}/call`, {
+          method: "POST",
+          headers: callHeaders(`203.0.113.${74 + i}`),
+        }),
+        { params: Promise.resolve({ id: rx2.id }) },
+      )).json();
+      const nextAttempt = (await fakeServices.database.findCallAttempt(nextCall.attemptId))!;
+      const nextRes = await webhookRoute(
+        new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(nextAttempt.webhookSecret)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            attempt_id: nextCall.attemptId,
+            status: "connected",
+            output_agent_variables: { took_medicine: "yes", mentions_side_effect: true },
+          }),
+        }),
+      );
+      expect(nextRes.status).toBe(200);
+      expect((await nextRes.json()).outcome).toBe("family_called");
+    }
+
+    const call6 = await (await placeCallRoute(
       new Request(`http://localhost/api/scan/${rx2.id}/call`, {
         method: "POST",
-        headers: callHeaders("203.0.113.74"),
+        headers: callHeaders("203.0.113.80"),
       }),
       { params: Promise.resolve({ id: rx2.id }) },
     )).json();
-    const attempt3 = (await fakeServices.database.findCallAttempt(call3.attemptId))!;
+    const attempt6 = (await fakeServices.database.findCallAttempt(call6.attemptId))!;
     const cooldownRes = await webhookRoute(
-      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt3.webhookSecret)}`, {
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt6.webhookSecret)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          attempt_id: call3.attemptId,
+          attempt_id: call6.attemptId,
           status: "connected",
           output_agent_variables: { took_medicine: "yes", mentions_side_effect: true },
         }),
@@ -505,7 +553,7 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     );
     expect(cooldownRes.status).toBe(200);
     expect(await cooldownRes.json()).toEqual({ outcome: "daily_limit_skipped" });
-    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(2);
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(6);
   });
 
   test("returns { disabled: true } for family call when SARVAM_FAMILY_VOICE_AGENT_APP_ID is unset", async () => {
@@ -519,5 +567,155 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     });
     expect(res).toEqual({ disabled: true });
     expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(0);
+  });
+
+  test("always passes webhook_config.url on family outbound calls", async () => {
+    const rx = await seedReadyPrescription();
+    vi.stubEnv("NUSKHA_FAKES", "0");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
+    vi.stubEnv("SARVAM_VOICE_AGENTS_API_KEY", "va-key");
+    vi.stubEnv("SARVAM_ORG_ID", "org-1");
+    vi.stubEnv("SARVAM_WORKSPACE_ID", "ws-1");
+    vi.stubEnv("SARVAM_VOICE_AGENT_APP_ID", "patient-app-id");
+    vi.stubEnv("SARVAM_VOICE_AGENT_APP_VERSION", "1");
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "family-app-id");
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_VERSION", "1");
+    vi.stubEnv("SARVAM_TELEPHONY_CONNECTION_ID", "conn-1");
+    vi.stubEnv("SARVAM_AGENT_PHONE_NUMBER", "+918000000000");
+
+    const findRxSpy = vi.spyOn(supabaseDatabase, "findPrescription").mockResolvedValueOnce({ ...rx, messages: [] });
+    const saveAttemptSpy = vi.spyOn(supabaseDatabase, "saveCallAttempt").mockResolvedValueOnce();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ attempt_id: "live-family-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    try {
+      const res = await placeOutboundCall({
+        to: "+919123456789",
+        kind: "family",
+        scanId: rx.id,
+        variables: { escalation_reason: "no" },
+      });
+      expect(res).toEqual({ disabled: false, attemptId: "live-family-1" });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+      expect(body.webhook_config).toMatchObject({
+        url: expect.stringMatching(/^http:\/\/localhost:3000\/api\/calls\/webhook\?secret=/),
+        metadata: { scan_id: rx.id, kind: "family" },
+      });
+    } finally {
+      fetchSpy.mockRestore();
+      findRxSpy.mockRestore();
+      saveAttemptSpy.mockRestore();
+    }
+  });
+
+  test("family webhook records status, duration, transcript, family_acknowledged and never re-escalates", async () => {
+    const rx = await seedReadyPrescription();
+    await putConsentRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "PUT",
+        headers: callHeaders("203.0.113.80"),
+        body: JSON.stringify({
+          patientPhone: "+919876543210",
+          patientConsented: true,
+          familyPhone: "+919123456789",
+          familyConsented: true,
+        }),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+
+    const familyCallRes = await placeCallRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/call`, {
+        method: "POST",
+        headers: callHeaders("203.0.113.80"),
+        body: JSON.stringify({ kind: "family" }),
+      }),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(familyCallRes.status).toBe(200);
+    const { attemptId } = (await familyCallRes.json()) as { attemptId: string };
+    const attempt = (await fakeServices.database.findCallAttempt(attemptId))!;
+
+    const webhookRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: attemptId,
+          status: "connected",
+          duration: 24,
+          interaction_transcript: [{ role: "user", text: "Okay I will call her." }],
+          output_agent_variables: { family_acknowledged: true },
+        }),
+      }),
+    );
+    expect(webhookRes.status).toBe(200);
+    expect(await webhookRes.json()).toEqual({ outcome: "recorded" });
+
+    const updated = (await fakeServices.database.findCallAttempt(attemptId))!;
+    expect(updated.status).toBe("connected");
+    expect(updated.duration).toBe(24);
+    expect(updated.transcript).toEqual([{ role: "user", text: "Okay I will call her." }]);
+    expect(updated.familyAcknowledged).toBe(true);
+    expect(updated.needsWhatsapp).toBe(false);
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(1);
+  });
+
+  test("family webhook sets needs_whatsapp=true and logs fallback on no_answer, busy, and failed without re-escalating", async () => {
+    const rx = { ...(await seedReadyPrescription()), userId: "user-1" };
+    await fakeServices.database.savePrescription(rx);
+    await saveConsent(
+      rx.id,
+      null,
+      {
+        patientPhone: "+919876543210",
+        patientConsented: true,
+        familyPhone: "+919123456789",
+        familyConsented: true,
+      },
+      "user-1",
+    );
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (const status of ["no_answer", "busy", "failed"] as const) {
+        const placed = await placeFamilyCall(rx.id, null, { userId: "user-1" });
+        expect(placed).toMatchObject({ attemptId: expect.any(String) });
+        const attemptId = (placed as { attemptId: string }).attemptId;
+        const attempt = (await fakeServices.database.findCallAttempt(attemptId))!;
+
+        const res = await webhookRoute(
+          new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              attempt_id: attemptId,
+              status,
+              duration: 0,
+            }),
+          }),
+        );
+        expect(res.status).toBe(200);
+        const body = await res.json();
+        expect(body.outcome).toBe(status === "failed" ? "failed" : "recorded");
+        expect(body.shareUrl).toMatch(/^\/s\//);
+
+        const updated = (await fakeServices.database.findCallAttempt(attemptId))!;
+        expect(updated.status).toBe(status);
+        expect(updated.familyAcknowledged).toBe(false);
+        expect(updated.needsWhatsapp).toBe(true);
+      }
+
+      expect(warnSpy).toHaveBeenCalledTimes(3);
+      expect(warnSpy.mock.calls[0]?.[0]).toContain("needs_whatsapp=true");
+      expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(3);
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

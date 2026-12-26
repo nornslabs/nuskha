@@ -290,7 +290,12 @@ export const fakeDatabase: DatabaseService = {
   },
 
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
+    return (await this.countFamilyCallAttemptsBetween(prescriptionId, startIso, endIso)) > 0;
+  },
+
+  async countFamilyCallAttemptsBetween(prescriptionId, startIso, endIso) {
     await respond("database");
+    let count = 0;
     for (const attempt of state.callAttempts.values()) {
       if (
         attempt.prescriptionId === prescriptionId &&
@@ -298,10 +303,10 @@ export const fakeDatabase: DatabaseService = {
         attempt.createdAt >= startIso &&
         attempt.createdAt < endIso
       ) {
-        return true;
+        count += 1;
       }
     }
-    return false;
+    return count;
   },
 
   async hasPatientCallAttemptBetween(prescriptionId, startIso, endIso) {
