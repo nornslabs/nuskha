@@ -370,12 +370,17 @@ export const fakeDatabase: DatabaseService = {
     return structuredClone([...state.reminders.values()].filter((r) => r.enabled));
   },
 
-  async createConversation(id, userId) {
+  async createConversation(id, userId, sessionId) {
     await respond("database");
     const convId = id ?? randomUUID();
     const existing = state.conversations.get(convId);
     if (existing) return structuredClone(existing);
-    const record = { id: convId, userId: userId ?? null, createdAt: new Date().toISOString() };
+    const record = {
+      id: convId,
+      userId: userId ?? null,
+      sessionId: sessionId ?? null,
+      createdAt: new Date().toISOString(),
+    };
     state.conversations.set(convId, structuredClone(record));
     return structuredClone(record);
   },

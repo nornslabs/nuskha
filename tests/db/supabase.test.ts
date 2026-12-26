@@ -33,7 +33,7 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
     );
   });
 
-  databaseContract(() => realServices.database, OWNER);
+  databaseContract(() => realServices.database, OWNER, process.env.NUSKHA_TEST_SESSION_ID);
 
   test("answers the health check", async () => {
     await expect(realServices.database.ping()).resolves.toBeUndefined();

@@ -5,6 +5,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export type SessionUser = {
   id: string;
   email: string | null;
+  /** The `auth.sessions` row this login belongs to. */
+  sessionId?: string | null;
 };
 
 const DEFAULT_FAKE_USER: SessionUser = {
@@ -16,6 +18,20 @@ function isFakesEnabled(): boolean {
   if (process.env.NUSKHA_FAKES !== "1") return false;
   if (["production", "preview"].includes(process.env.VERCEL_ENV ?? "")) return false;
   return true;
+}
+
+type ServerClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+/** A login without a readable session id is still a login, so failure gives null. */
+async function readSessionId(supabase: ServerClient): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    if (error) console.warn(`auth: session id unavailable: ${error.message}`);
+    return data?.claims.session_id ?? null;
+  } catch (error) {
+    console.warn("auth: session id unavailable", error);
+    return null;
+  }
 }
 
 /**
@@ -41,7 +57,7 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
       error,
     } = await supabase.auth.getUser();
     if (error || !user) return null;
-    return { id: user.id, email: user.email ?? null };
+    return { id: user.id, email: user.email ?? null, sessionId: await readSessionId(supabase) };
   } catch {
     return null;
   }

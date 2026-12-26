@@ -5,6 +5,7 @@ import { GET as getScan, POST as confirmScan } from "@/app/api/scan/[id]/route";
 import { GET as getFile } from "@/app/api/scan/[id]/files/[name]/route";
 import { POST as createScan } from "@/app/api/scan/route";
 import { fakes } from "@/lib/fakes";
+import { state } from "@/lib/fakes/state";
 import { TEXT } from "@/lib/text";
 
 const url = "http://localhost/api/scan";
@@ -309,4 +310,17 @@ test("hides scan data when the device secret is missing or incorrect", async () 
   expect(missing.status).toBe(404);
   expect(wrong.status).toBe(404);
   expect(fakes.sarvamCalls()).toEqual([]);
+});
+
+test("links a new conversation to the login session that started it", async () => {
+  const sessionId = "00000000-0000-4000-8000-0000000000aa";
+  state.authUser.set("current", {
+    id: "00000000-0000-4000-8000-000000000001",
+    email: null,
+    sessionId,
+  });
+
+  const { body } = await upload(await jpeg());
+
+  expect(state.conversations.get(body.conversationId)).toMatchObject({ sessionId });
 });

@@ -50,6 +50,7 @@ export async function POST(request: Request): Promise<Response> {
       person: typeof form.get("person") === "string" ? String(form.get("person")) : null,
       conversationId,
       userId: user.id,
+      sessionId: user.sessionId,
     });
     return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {

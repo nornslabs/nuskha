@@ -7,9 +7,20 @@ import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
 /**
  * What any database service, fake or real, has to do. `owner` is merged into
  * every prescription, for a database that requires one to have a user.
+ * `sessionId` is a login session of that user.
  */
-export function databaseContract(database: () => DatabaseService, owner: Partial<Prescription> = {}) {
+export function databaseContract(database: () => DatabaseService, owner: Partial<Prescription> = {}, sessionId: string = randomUUID()) {
   const owned = (changes: Partial<Prescription> = {}) => aPrescription({ ...owner, ...changes });
+
+  describe("conversations", () => {
+    test("keeps the login session a conversation was started in", async () => {
+      const userId = owner.userId ?? randomUUID();
+
+      const created = await database().createConversation(undefined, userId, sessionId);
+
+      expect(await database().findConversation(created.id)).toMatchObject({ userId, sessionId });
+    });
+  });
 
   describe("prescriptions", () => {
     test("reads back a saved prescription with its medicines in order", async () => {
