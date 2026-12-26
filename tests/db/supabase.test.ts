@@ -9,12 +9,14 @@ import { aMedicine, aMessage, aPrescription, aShareLink } from "../contract/reco
 // (the API Supabase runs). `pnpm test:db` starts both; otherwise this is skipped.
 const POSTGREST = process.env.NUSKHA_TEST_POSTGREST_URL;
 const URL_BASE = "http://supabase.test";
+// The one row `pnpm test:db` adds to auth.users.
+const OWNER = { userId: process.env.NUSKHA_TEST_USER_ID, conversationId: null };
 
 const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-/** A key for one database role, signed as Supabase signs its own. */
-function keyFor(role: "anon" | "authenticated" | "service_role") {
-  const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ role })}`;
+/** A key for one database role, signed as Supabase signs its own; `sub` is the signed-in user. */
+function keyFor(role: "anon" | "authenticated" | "service_role", sub?: string) {
+  const body = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ role, sub })}`;
   const secret = process.env.NUSKHA_TEST_JWT_SECRET ?? "";
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }
@@ -31,7 +33,7 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
     );
   });
 
-  databaseContract(() => realServices.database);
+  databaseContract(() => realServices.database, OWNER);
 
   test("answers the health check", async () => {
     await expect(realServices.database.ping()).resolves.toBeUndefined();
@@ -52,14 +54,15 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
     beforeEach(async () => {
       if (await realServices.database.findPrescription(id)) return;
       await realServices.database.savePrescription(
-        aPrescription({ id, medicines: [aMedicine("Private")] }),
+        aPrescription({ ...OWNER, id, medicines: [aMedicine("Private")] }),
       );
       await realServices.database.addMessage(id, aMessage());
       await realServices.database.saveShareLink(aShareLink(id));
     });
 
+    // Signed-in users may use their own prescriptions; that is covered below.
     test.each([
-      ["prescriptions", "id"],
+      ...(role === "anon" ? [["prescriptions", "id"]] : []),
       ["medicines", "prescription_id"],
       ["messages", "prescription_id"],
       ["share_links", "prescription_id"],
@@ -93,6 +96,39 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
 
       expect(found?.medicines).toHaveLength(1);
       expect(found?.messages).toHaveLength(1);
+    });
+  });
+
+  test("a signed-in user reaches only their own prescriptions", async () => {
+    const prescription = aPrescription({ ...OWNER });
+    await realServices.database.savePrescription(prescription);
+    const as = (userId: string) =>
+      createClient(URL_BASE, keyFor("authenticated", userId), {
+        auth: { persistSession: false },
+      }).from("prescriptions");
+    const stranger = randomUUID();
+
+    const own = await as(OWNER.userId!).select("id").eq("id", prescription.id);
+    const [read, changed, deleted] = await Promise.all([
+      as(stranger).select("id").eq("id", prescription.id),
+      as(stranger).update({ person: "Dad" }).eq("id", prescription.id).select("id"),
+      as(stranger).delete().eq("id", prescription.id).select("id"),
+    ]);
+    const forged = await as(stranger).insert({
+      id: randomUUID(),
+      user_id: OWNER.userId,
+      created_at: prescription.createdAt,
+      secret_hash: "forged",
+      language: "en-IN",
+      status: "ready",
+      not_sure_prescription: false,
+    } as never);
+
+    expect(own.data).toEqual([{ id: prescription.id }]);
+    expect([read.data, changed.data, deleted.data]).toEqual([[], [], []]);
+    expect(forged.error?.code).toBe("42501");
+    expect(await realServices.database.findPrescription(prescription.id)).toMatchObject({
+      person: prescription.person,
     });
   });
 });

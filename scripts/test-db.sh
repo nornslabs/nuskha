@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 
 name="nuskha-testdb-$$"
 secret="local-test-secret-not-used-anywhere-else"
+user_id="00000000-0000-4000-8000-000000000001"
 
 cleanup() {
   docker rm -f "$name-rest" "$name-db" >/dev/null 2>&1 || true
@@ -41,6 +42,14 @@ create role service_role nologin bypassrls;
 create role authenticator login noinherit password 'authenticator';
 grant anon, authenticated, service_role to authenticator;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- What the migrations use of Supabase Auth, which a bare Postgres does not have.
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as
+  \$\$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid \$\$;
+grant usage on schema auth to anon, authenticated, service_role;
+insert into auth.users values ('$user_id');
 SQL
   if [ "$1" = "open-defaults" ]; then
     sql <<SQL
@@ -67,7 +76,8 @@ SQL
   done
 
   echo "== migrations on a database with $1"
-  NUSKHA_TEST_POSTGREST_URL="$url" NUSKHA_TEST_JWT_SECRET="$secret" pnpm exec vitest run tests/db
+  NUSKHA_TEST_POSTGREST_URL="$url" NUSKHA_TEST_JWT_SECRET="$secret" \
+    NUSKHA_TEST_USER_ID="$user_id" pnpm exec vitest run tests/db
 
   # Second line of defence: even if a browser role were granted a table by
   # mistake, row level security with no policies still shows and takes nothing.
