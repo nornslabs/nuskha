@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord } from "./types";
+import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 // Anything else is not an id we made, and Postgres would reject the query.
@@ -396,10 +396,13 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data?.length ?? 0) > 0;
   },
 
-  async createConversation(id) {
-    const query = id && UUID.test(id)
-      ? createAdminClient().from("conversations").upsert({ id }, { onConflict: "id" })
-      : createAdminClient().from("conversations").insert({});
+  async createConversation(id, userId) {
+    const row: Record<string, unknown> = {};
+    if (id && UUID.test(id)) row.id = id;
+    if (userId) row.user_id = userId;
+    const query = row.id
+      ? createAdminClient().from("conversations").upsert(row, { onConflict: "id", ignoreDuplicates: true })
+      : createAdminClient().from("conversations").insert(row);
     const result = await query.select("*").single();
     check("create conversation", result);
     return camelKeys(result.data) as ConversationRecord;
@@ -417,6 +420,18 @@ export const supabaseDatabase: DatabaseService = {
     return result.data ? (camelKeys(result.data) as ConversationRecord) : null;
   },
 
+  async listConversations(userId) {
+    if (!UUID.test(userId)) return [];
+    const result = await createAdminClient()
+      .from("conversations")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list conversations", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ConversationRecord);
+  },
+
   async listConversationScans(conversationId) {
     if (!UUID.test(conversationId)) return [];
     const result = await createAdminClient()
@@ -429,5 +444,34 @@ export const supabaseDatabase: DatabaseService = {
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list conversation scans", result);
     return (result.data ?? []).map(toSavedPrescription);
+  },
+
+  async getPrefs(userId) {
+    if (!UUID.test(userId)) return null;
+    const result = await createAdminClient()
+      .from("prefs")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("get prefs", result);
+    return result.data ? (camelKeys(result.data) as UserPrefsRecord) : null;
+  },
+
+  async upsertPrefs(userId, patch) {
+    const existing = await this.getPrefs(userId);
+    const row = {
+      user_id: userId,
+      language: patch.language !== undefined ? (patch.language ?? "en-IN") : (existing?.language ?? "en-IN"),
+      answer_mode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      updated_at: new Date().toISOString(),
+    };
+    const result = await createAdminClient()
+      .from("prefs")
+      .upsert(row, { onConflict: "user_id" })
+      .select("*")
+      .single();
+    check("upsert prefs", result);
+    return camelKeys(result.data) as UserPrefsRecord;
   },
 };

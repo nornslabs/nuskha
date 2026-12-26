@@ -1,13 +1,14 @@
 "use client";
 
-import { createElement, type ComponentType } from "react";
+import { useEffect, createElement, type ComponentType } from "react";
 import { Haze } from "@/components/design/Haze";
 import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useKeepErrorClips } from "../_audio/error-clips";
 import { useFillSavedAudio } from "../_audio/use-fill-saved-audio";
 import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
-import { useSavedLanguage } from "../_store/language";
+import { hydrateAnswerMode, type AnswerMode } from "../_store/answer-mode";
+import { hydrateLanguage, useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
 import { useBlockFileDrops } from "./use-file-drop";
@@ -35,7 +36,22 @@ const FLOW_EVENTS = { onStart: goToReading };
  * other side. The screen keeps its place in the tree at every
  * width, so it is never drawn afresh and resizing or rotating loses nothing (R8.10).
  */
-export function App({ start }: { start: ScreenId }) {
+export function App({
+  start,
+  isSignedIn = false,
+  initialLanguage = null,
+  initialAnswerMode = "voice",
+}: {
+  start: ScreenId;
+  isSignedIn?: boolean;
+  initialLanguage?: string | null;
+  initialAnswerMode?: AnswerMode;
+}) {
+  useEffect(() => {
+    hydrateLanguage(initialLanguage);
+    hydrateAnswerMode(initialAnswerMode);
+  }, [initialLanguage, initialAnswerMode]);
+
   const entry = useEntry(start);
   const flow = useScanFlow(FLOW_EVENTS);
   const language = useSavedLanguage();
@@ -56,7 +72,7 @@ export function App({ start }: { start: ScreenId }) {
   useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
 
   return (
-    <AppContext value={{ entry, flow }}>
+    <AppContext value={{ entry, flow, isSignedIn }}>
       <div className="flex flex-1">
         {/* A first visit has only the language to choose, so nowhere else to go. */}
         {wide && language !== undefined && !firstVisit && <SideMenu />}

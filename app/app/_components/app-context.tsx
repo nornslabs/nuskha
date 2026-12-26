@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { Entry } from "../_nav/screens";
 import type { ScanFlow } from "./use-scan-flow";
 
-export type AppContextValue = { entry: Entry; flow: ScanFlow };
+export type AppContextValue = { entry: Entry; flow: ScanFlow; isSignedIn?: boolean };
 
 export const AppContext = createContext<AppContextValue | null>(null);
 

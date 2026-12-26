@@ -72,24 +72,11 @@ export function useInstall(): Install {
 
 /** Whether "Not now" was said in the last 30 days. */
 export function installSnoozed(): boolean {
-  let at = unsaved;
-  try {
-    at = Number(window.localStorage.getItem(SNOOZE_KEY)) || unsaved;
-  } catch (error) {
-    // Private browsing: `unsaved` holds it.
-    console.warn("Install snooze not read:", error);
-  }
-  return at !== null && Date.now() - at < SNOOZE_MS;
+  return unsaved !== null && Date.now() - unsaved < SNOOZE_MS;
 }
 
 export function snoozeInstall() {
   unsaved = Date.now();
-  try {
-    window.localStorage.setItem(SNOOZE_KEY, String(unsaved));
-  } catch (error) {
-    // Private browsing: `unsaved` holds it.
-    console.warn("Install snooze not kept:", error);
-  }
 }
 
 /** Opens the browser's own prompt. Saying no there counts as "Not now". */

@@ -3,45 +3,41 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * One setting kept on the phone: a string out of `values`, or null before the
- * first choice. Every reader sees a change at once, in this tab and in others.
- * `oldKey` is where an earlier version kept it: read until a new choice is saved.
+ * One setting kept in memory and hydrated from server prefs.
+ * Every reader sees a change at once.
  */
-export function persisted<Value extends string>(key: string, values: readonly Value[], oldKey?: string) {
+export function persisted<Value extends string>(
+  values: readonly Value[],
+  options?: { onSave?: (value: Value) => void },
+) {
   const listeners = new Set<() => void>();
-  // Kept when the phone refuses storage, so the choice still lasts for this visit.
-  let unsaved: Value | null = null;
+  let current: Value | null = null;
 
   function read(): Value | null {
-    try {
-      const stored = window.localStorage.getItem(key) ?? (oldKey ? window.localStorage.getItem(oldKey) : null);
-      return values.find((value) => value === stored) ?? unsaved;
-    } catch {
-      return unsaved;
-    }
+    return current;
   }
 
   function subscribe(onChange: () => void) {
     listeners.add(onChange);
-    window.addEventListener("storage", onChange);
     return () => {
       listeners.delete(onChange);
-      window.removeEventListener("storage", onChange);
     };
   }
 
-  function save(value: Value) {
-    unsaved = value;
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // Private browsing: `unsaved` holds it.
-    }
+  function hydrate(value: string | null | undefined) {
+    const matched = values.find((v) => v === value) ?? null;
+    if (matched === current) return;
+    current = matched;
     listeners.forEach((listener) => listener());
   }
 
-  /** Undefined until the phone has been asked. */
+  function save(value: Value) {
+    current = value;
+    options?.onSave?.(value);
+    listeners.forEach((listener) => listener());
+  }
+
   const useStored = () => useSyncExternalStore(subscribe, read, () => undefined);
 
-  return { read, save, useStored };
+  return { read, save, hydrate, useStored };
 }

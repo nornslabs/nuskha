@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { askCopy } from "@/lib/answer/copy";
 import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answer/workflow";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
 import { languageSchema, medicineSchema } from "@/lib/records";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
@@ -89,6 +90,8 @@ async function transcribe(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "ask");
   if (refusal) return refusal;
   if (request.headers.get("content-type")?.includes("multipart/form-data")) return transcribe(request);

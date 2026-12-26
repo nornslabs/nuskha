@@ -32,14 +32,32 @@ export type PendingServerDelete = {
 const SAVED_KEY = "nuskha:saved-prescriptions:v1";
 const PENDING_DELETES_KEY = "nuskha:pending-deletes:v1";
 
+const memoryStore = new Map<string, string>();
+const fallbackStorage: Storage = {
+  get length() {
+    return memoryStore.size;
+  },
+  clear() {
+    memoryStore.clear();
+  },
+  getItem(key: string) {
+    return memoryStore.get(key) ?? null;
+  },
+  key(index: number) {
+    return [...memoryStore.keys()][index] ?? null;
+  },
+  removeItem(key: string) {
+    memoryStore.delete(key);
+  },
+  setItem(key: string, value: string) {
+    memoryStore.set(key, value);
+  },
+};
+
 function getStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
   if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
+  return fallbackStorage;
 }
 
 function readJson<T>(storage: Storage | null, key: string, fallback: T): T {

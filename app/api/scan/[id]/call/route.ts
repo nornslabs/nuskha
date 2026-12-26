@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { CallWorkflowError, getConsentSummary, placeFamilyCall, placePatientCall, saveConsent } from "@/lib/calls/workflow";
 import { errorCode } from "@/lib/errors";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -29,6 +30,8 @@ function errorResponse(error: unknown): Response {
 }
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
@@ -43,6 +46,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 }
 
 export async function PUT(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
@@ -71,6 +76,8 @@ const callKindSchema = z.strictObject({
 });
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;

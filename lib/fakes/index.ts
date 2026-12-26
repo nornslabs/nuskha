@@ -44,6 +44,10 @@ export const fakes = {
     state.serviceWaiters.get(name)?.forEach((resolve) => resolve());
     state.serviceWaiters.delete(name);
   },
+  /** Sets the fake session user for tests (pass null to simulate signed-out). */
+  setUser(user: { id: string; email?: string | null } | null) {
+    state.authUser.set("current", user ? { id: user.id, email: user.email ?? null } : null);
+  },
   /** Forgets failures, calls and everything saved. */
   reset: resetState,
 };

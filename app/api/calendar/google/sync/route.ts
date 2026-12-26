@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { secretMatches } from "@/lib/access";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import {
   decryptGoogleToken,
   GOOGLE_CALENDAR_COOKIE,
@@ -25,6 +26,8 @@ function readCookie(request: Request, name: string): string | undefined {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const oauthConfigured = isGoogleCalendarOAuthConfigured();
   const token = decryptGoogleToken(readCookie(request, GOOGLE_CALENDAR_COOKIE));
   return Response.json(
@@ -34,6 +37,8 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const token = decryptGoogleToken(readCookie(request, GOOGLE_CALENDAR_COOKIE));
   if (!token) {
     return Response.json({ error: "not_connected" }, { status: 401 });

@@ -1,4 +1,5 @@
 import { secretMatches } from "@/lib/access";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { comparePrescriptions } from "@/lib/scan/compare";
 import { getServices } from "@/lib/services";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -6,6 +7,9 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
+
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
 
@@ -17,9 +21,13 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   if (!conversation) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
+  if (conversation.userId && conversation.userId !== user.id) {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
 
   const scans = await database.listConversationScans(id);
-  const authorized = Boolean(secret && scans.some((rx) => secretMatches(secret, rx.secretHash)));
+  const ownedByUser = conversation.userId === user.id;
+  const authorized = ownedByUser || Boolean(secret && scans.some((rx) => secretMatches(secret, rx.secretHash)));
   if (!authorized) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }

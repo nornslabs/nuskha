@@ -1,6 +1,7 @@
 // R1.3: every piece of screen text lives in this folder, one file per area.
 // Labels are English for now.
 import { app } from "./app";
+import { auth } from "./auth";
 import { chat, conversation } from "./chat";
 import { checkPhoto } from "./check-photo";
 import { common } from "./common";
@@ -26,6 +27,7 @@ import { micOffStatus, voice } from "./voice";
 export const TEXT = {
   ...common,
   app,
+  auth,
   chat,
   checkPhoto,
   conversation,

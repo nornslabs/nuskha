@@ -4,7 +4,7 @@ import { useLayoutEffect } from "react";
 import { setTextSize, TEXT_SIZES, type TextSize } from "@/lib/design/text-size";
 import { persisted } from "./persisted";
 
-const store = persisted("nuskha.text-size.v1", TEXT_SIZES);
+const store = persisted(TEXT_SIZES);
 
 export const saveTextSize = store.save;
 export const useSavedTextSize = (): TextSize => store.useStored() ?? "medium";

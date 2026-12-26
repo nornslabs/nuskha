@@ -1,0 +1,52 @@
+import "server-only";
+import { state } from "@/lib/fakes/state";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export type SessionUser = {
+  id: string;
+  email: string | null;
+};
+
+const DEFAULT_FAKE_USER: SessionUser = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "patient@example.test",
+};
+
+function isFakesEnabled(): boolean {
+  if (process.env.NUSKHA_FAKES !== "1") return false;
+  if (["production", "preview"].includes(process.env.VERCEL_ENV ?? "")) return false;
+  return true;
+}
+
+/**
+ * Reads the authenticated user from the Supabase session cookie, or from
+ * fake auth state when NUSKHA_FAKES=1 in local dev/tests.
+ */
+export async function getSessionUser(request?: Request): Promise<SessionUser | null> {
+  if (isFakesEnabled()) {
+    if (state.authUser.has("current")) {
+      return state.authUser.get("current") ?? null;
+    }
+    const headerUserId = request?.headers.get("x-test-user-id")?.trim();
+    if (headerUserId) {
+      return { id: headerUserId, email: null };
+    }
+    return DEFAULT_FAKE_USER;
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) return null;
+    return { id: user.id, email: user.email ?? null };
+  } catch {
+    return null;
+  }
+}
+
+export function unauthorizedResponse(): Response {
+  return Response.json({ error: "unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+}

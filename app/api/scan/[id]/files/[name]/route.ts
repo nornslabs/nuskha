@@ -1,4 +1,5 @@
 import { secretMatches } from "@/lib/access";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -13,6 +14,9 @@ const notFound = () => Response.json({ error: "not_found" }, { status: 404 });
 
 /** R1.5: files are private, and reach the patient's device only through here. */
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
+
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
 

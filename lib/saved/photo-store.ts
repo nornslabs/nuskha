@@ -20,24 +20,16 @@ export function onPhotoChange(listener: () => void): () => void {
 const changed = () => listeners.forEach((listener) => listener());
 
 /** Deletes that did not go through, to be tried again. `ALL` stands for every copy. */
-const UNDELETED_KEY = "nuskha:photo-deletes:v1";
 const ALL = "*";
+const pendingDeletes = new Set<string>();
 
 function undeleted(): string[] {
-  try {
-    return JSON.parse(window.localStorage.getItem(UNDELETED_KEY) ?? "[]") as string[];
-  } catch (error) {
-    console.warn("Photo deletes to retry not read:", error);
-    return [];
-  }
+  return [...pendingDeletes];
 }
 
 function noteUndeleted(ids: string[]) {
-  try {
-    window.localStorage.setItem(UNDELETED_KEY, JSON.stringify([...new Set(ids)]));
-  } catch (error) {
-    console.error("Photo delete to retry not noted:", error);
-  }
+  pendingDeletes.clear();
+  for (const id of ids) pendingDeletes.add(id);
 }
 
 const remove = (id: string) => transact("readwrite", (store) => (id === ALL ? store.clear() : store.delete(id)));

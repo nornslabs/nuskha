@@ -18,6 +18,7 @@ export type CallConsentRecord = {
 export type CallAttemptRecord = {
   attemptId: string;
   prescriptionId: string;
+  userId?: string | null;
   kind: "patient" | "family";
   webhookSecret: string;
   retryCount: number;

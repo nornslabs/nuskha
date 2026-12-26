@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { buildGoogleAuthUrl, isGoogleCalendarOAuthConfigured } from "@/lib/calendar/google";
 
 export async function GET(request: Request): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   if (!isGoogleCalendarOAuthConfigured()) {
     return Response.json({ error: "google_calendar_not_configured" }, { status: 503 });
   }
