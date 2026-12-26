@@ -17,7 +17,6 @@ import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
-import { NextDoseCard } from "./NextDoseCard";
 import { PanelPhoto } from "./PanelPhoto";
 import { PaperSnippet } from "./PaperSnippet";
 import type { Shown } from "./shown";
@@ -280,7 +279,6 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
               {shown.summary}
             </p>
-            <NextDoseCard medicines={shown.medicines} demo={shown.demo} />
             <MedicineList
               medicines={shown.medicines}
               lang={lang}

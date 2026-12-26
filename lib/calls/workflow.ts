@@ -602,6 +602,75 @@ export async function resolveInboundCall(
 }
 
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
+function localClockInZone(now: Date, timeZone: string): {
+  minutesOfDay: number;
+  dayStartIso: string;
+  dayEndIso: string;
+} {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const hour = get("hour") % 24;
+  const minute = get("minute");
+  const second = get("second");
+  const elapsedMs = ((hour * 60 + minute) * 60 + second) * 1_000;
+  const dayStartMs = now.getTime() - elapsedMs;
+  return {
+    minutesOfDay: hour * 60 + minute,
+    dayStartIso: new Date(dayStartMs).toISOString(),
+    dayEndIso: new Date(dayStartMs + 86_400_000).toISOString(),
+  };
+}
+
+function isWithinFiveMinutes(localMinutes: number, targetTime: string): boolean {
+  const [h, m] = targetTime.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
+  const targetMinutes = h * 60 + m;
+  const diff = Math.abs(localMinutes - targetMinutes);
+  return diff <= 5 || 1440 - diff <= 5;
+}
+
+export async function runReminderCron(now = new Date()): Promise<{
+  checked: number;
+  placed: number;
+  skipped: number;
+}> {
+  const database = getServices().database;
+  const reminders = await database.listEnabledReminders();
+  let placed = 0;
+  let skipped = 0;
+
+  for (const reminder of reminders) {
+    const { minutesOfDay, dayStartIso, dayEndIso } = localClockInZone(now, reminder.timezone || "Asia/Kolkata");
+    if (!isWithinFiveMinutes(minutesOfDay, reminder.timeOfDay)) {
+      skipped += 1;
+      continue;
+    }
+    const alreadyCalledToday = await database.hasPatientCallAttemptBetween(reminder.scanId, dayStartIso, dayEndIso);
+    if (alreadyCalledToday) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const res = await placePatientCall(reminder.scanId, null, { now, userId: reminder.userId });
+      if (res && !("disabled" in res)) placed += 1;
+      else skipped += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+
+  return { checked: reminders.length, placed, skipped };
+}
+
 export async function runScheduledCalls(now = new Date()): Promise<{ triggered: number }> {
   if (!isCallingEnabled()) return { triggered: 0 };
   const { database } = getServices();

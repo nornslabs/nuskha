@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
+import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
@@ -406,6 +406,59 @@ export const supabaseDatabase: DatabaseService = {
       .limit(1);
     check("check family call attempt cooldown", result);
     return (result.data?.length ?? 0) > 0;
+  },
+
+  async hasPatientCallAttemptBetween(prescriptionId, startIso, endIso) {
+    const result = await createAdminClient()
+      .from("call_attempts")
+      .select("attempt_id")
+      .eq("prescription_id", prescriptionId)
+      .eq("kind", "patient")
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .limit(1);
+    check("check patient call attempt today", result);
+    return (result.data?.length ?? 0) > 0;
+  },
+
+  async getReminderForScan(scanId, userId) {
+    if (!UUID.test(scanId) || !UUID.test(userId)) return null;
+    const result = await createAdminClient()
+      .from("reminders")
+      .select("*")
+      .eq("scan_id", scanId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("get reminder", result);
+    return result.data ? (camelKeys(result.data) as ReminderRecord) : null;
+  },
+
+  async upsertReminder(input) {
+    const row = {
+      user_id: input.userId,
+      scan_id: input.scanId,
+      time_of_day: input.timeOfDay,
+      timezone: input.timezone ?? "Asia/Kolkata",
+      enabled: input.enabled,
+    };
+    const result = await createAdminClient()
+      .from("reminders")
+      .upsert(row, { onConflict: "user_id,scan_id" })
+      .select("*")
+      .single();
+    check("upsert reminder", result);
+    return camelKeys(result.data) as ReminderRecord;
+  },
+
+  async listEnabledReminders() {
+    const result = await createAdminClient()
+      .from("reminders")
+      .select("*")
+      .eq("enabled", true);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list enabled reminders", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ReminderRecord);
   },
 
   async createConversation(id, userId) {

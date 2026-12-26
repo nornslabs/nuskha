@@ -4,10 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_API_PREFIXES = [
   "/api/health",
   "/api/cleanup",
+  "/api/cron/reminders",
   "/api/calls/schedule",
   "/api/calls/webhook",
   "/api/calls/inbound",
-  "/api/calendar/google/callback",
 ];
 
 const PROTECTED_PAGE_PREFIXES = ["/scan", "/conversations"];

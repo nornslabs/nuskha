@@ -303,6 +303,48 @@ export const fakeDatabase: DatabaseService = {
     return false;
   },
 
+  async hasPatientCallAttemptBetween(prescriptionId, startIso, endIso) {
+    await respond("database");
+    for (const attempt of state.callAttempts.values()) {
+      if (
+        attempt.prescriptionId === prescriptionId &&
+        attempt.kind === "patient" &&
+        attempt.createdAt >= startIso &&
+        attempt.createdAt < endIso
+      ) {
+        return true;
+      }
+    }
+    return false;
+  },
+
+  async getReminderForScan(scanId, userId) {
+    await respond("database");
+    return structuredClone(state.reminders.get(`${userId}:${scanId}`) ?? null);
+  },
+
+  async upsertReminder(input) {
+    await respond("database");
+    const key = `${input.userId}:${input.scanId}`;
+    const existing = state.reminders.get(key);
+    const record = {
+      id: existing?.id ?? randomUUID(),
+      userId: input.userId,
+      scanId: input.scanId,
+      timeOfDay: input.timeOfDay,
+      timezone: input.timezone ?? "Asia/Kolkata",
+      enabled: input.enabled,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    state.reminders.set(key, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async listEnabledReminders() {
+    await respond("database");
+    return structuredClone([...state.reminders.values()].filter((r) => r.enabled));
+  },
+
   async createConversation(id, userId) {
     await respond("database");
     const convId = id ?? randomUUID();

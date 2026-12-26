@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import { Sheet } from "@/components/design/Sheet";
@@ -10,8 +9,8 @@ import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import { sendStripCheck } from "../../_store/conversation";
 import type { Scan } from "../scan-api";
-import { GoogleCalendarTool } from "./NextDoseCard";
 import { PharmacistPrintout } from "./PharmacistPrintout";
+import { ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
 function wavBlob(base64: string): Blob {
@@ -71,70 +70,12 @@ export function ToolsSheet({
   language,
   onLanguageChange,
 }: ToolsSheetProps) {
-  const [callingEnabled, setCallingEnabled] = useState(false);
-  const [callNote, setCallNote] = useState<string | null>(null);
   const answerMode = useAnswerMode();
-
-  const scanId = scan?.id ?? null;
-  const scanSecret = scan?.secret ?? "";
-
-  useEffect(() => {
-    if (!scanId) return;
-    let active = true;
-    void fetch(`/api/scan/${scanId}/call/status`, {
-      headers: scanSecret ? { "x-prescription-secret": scanSecret } : {},
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { callingEnabled?: boolean } | null) => {
-        if (active && data?.callingEnabled) setCallingEnabled(true);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [scanId, scanSecret]);
-
-  async function triggerCall() {
-    if (!scan) return;
-    setCallNote(TEXT.medicines.call.calling);
-    try {
-      const res = await fetch(`/api/scan/${scan.id}/call`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-prescription-secret": scan.secret,
-        },
-        body: JSON.stringify({ kind: "patient" }),
-      });
-      const data = (await res.json().catch(() => null)) as { disabled?: boolean } | null;
-      if (data?.disabled) {
-        setCallingEnabled(false);
-        setCallNote(null);
-        return;
-      }
-      if (!res.ok) {
-        setCallNote(TEXT.medicines.call.failed);
-        return;
-      }
-      setCallNote(TEXT.medicines.call.placed);
-    } catch {
-      setCallNote(TEXT.medicines.call.failed);
-    }
-  }
 
   return (
     <Sheet open={open} onClose={onClose} title={TEXT.medicines.tools}>
       <div className="flex flex-col gap-4">
-        <GoogleCalendarTool medicines={medicines} scan={scan} />
-
-        {callingEnabled && (
-          <div className="flex flex-col gap-2">
-            <Button variant="white" className="min-h-12 w-full border border-line" onClick={() => void triggerCall()}>
-              {TEXT.medicines.call.button}
-            </Button>
-            {callNote && <p role="status" className="text-label text-ink-secondary">{callNote}</p>}
-          </div>
-        )}
+        <ReminderControl scan={scan} />
 
         <StripCheckButton
           scan={scan}

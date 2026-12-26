@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isAuthorizedPrescription } from "@/lib/access";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
+import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { getServices } from "@/lib/services";
 import { deleteFiles, listFiles } from "@/lib/services/files";
 import { SAFETY_LINE_BY_LANGUAGE } from "./copy";
@@ -126,6 +127,21 @@ async function explainUnderLease(
     }
     const updated = await explainAfresh(current, language, workflow);
     const saved = await database.finishScanStep(id, leaseToken, workflow.state, updated);
+    if (saved && updated.userId) {
+      const derivedTime = buildDoseTimeline(updated.medicines).dailyTimes[0];
+      if (derivedTime) {
+        const existing = await database.getReminderForScan(id, updated.userId).catch(() => null);
+        if (!existing) {
+          await database.upsertReminder({
+            userId: updated.userId,
+            scanId: id,
+            timeOfDay: derivedTime,
+            timezone: "Asia/Kolkata",
+            enabled: true,
+          }).catch(() => {});
+        }
+      }
+    }
     return saved ? explanationResult(updated, workflow, false) : await overtakenResult(id, workflow, language);
   } catch (error) {
     await release().catch(() => false);
