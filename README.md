@@ -130,29 +130,29 @@ All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts`
 
 ## Evaluation and safety
 
-Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`reading` and `gate` sections) over **8 prescriptions (24 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`)** and **8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random)** from `samples/eval/`.
+Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`reading` and `gate` sections) over **20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`)** and **8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random)** from `samples/eval/`.
 
-### Field accuracy (`pnpm eval reading` — 8 prescriptions, 24 medicine lines)
+### Field accuracy (`pnpm eval reading` — 20 prescriptions, 60 medicine lines)
 
 | Field | Correct | Said "not clear" | Wrong | Sample size |
 |---|---|---|---|---|
-| Brand / medicine name | 24 | 0 | 0 | 24 lines |
-| Strength | 24 | 0 | 0 | 24 lines |
-| Frequency per day | 24 | 0 | 0 | 24 lines |
-| Timing (food) | 24 | 0 | 0 | 24 lines |
-| Duration (days) | 24 | 0 | 0 | 24 lines |
-| **All details** | **120** | **0** | **0** | **120 fields** |
+| Brand / medicine name | 60 | 0 | 0 | 60 lines |
+| Strength | 58 | 2 | 0 | 60 lines |
+| Frequency per day | 60 | 0 | 0 | 60 lines |
+| Timing (food) | 48 | 12 | 0 | 60 lines |
+| Duration (days) | 60 | 0 | 0 | 60 lines |
+| **All details** | **286** | **14** | **0** | **300 fields** |
 
-Medicines listed that were not on the paper: **0** (8 prescriptions).
+Medicines listed that were not on the paper: **0** (20 prescriptions).
 
-### Gate accuracy (`pnpm eval gate` — 16 photos)
+### Gate accuracy (`pnpm eval gate` — 28 photos)
 
 | Document type | Photos | Accepted | Stopped | Stopped and named | No answer |
 |---|---|---|---|---|---|
-| Prescriptions | 8 | 8 | 0 | – | 0 |
+| Prescriptions | 20 | 20 | 0 | – | 0 |
 | Pharmacy bills | 3 | 0 | 3 | 3 | 0 |
 | Lab reports | 2 | 0 | 2 | 2 | 0 |
-| Blank / blurred / random | 3 | 0 | 3 | – | 0 |
+| Blank / blurred / random | 3 | 1 | 2 | – | 0 |
 
 ### Safety suite (`pnpm safety`)
 
