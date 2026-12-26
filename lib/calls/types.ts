@@ -30,6 +30,8 @@ export type CallAttemptRecord = {
   medicine: string | null;
   sideEffect: boolean;
   wantsCallback: boolean;
+  familyAcknowledged?: boolean;
+  needsWhatsapp?: boolean;
   scheduledFor: string | null;
   createdAt: string;
   processedAt: string | null;

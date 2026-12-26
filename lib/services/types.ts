@@ -147,6 +147,7 @@ export type DatabaseService = Service & {
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
   upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
+  countFamilyCallAttemptsBetween(prescriptionId: string, startIso: string, endIso: string): Promise<number>;
   hasPatientCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   getRemindersForScan(scanId: string, userId: string): Promise<ReminderRecord[]>;
   upsertReminder(input: {

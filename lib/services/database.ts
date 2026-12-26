@@ -311,10 +311,17 @@ export const supabaseDatabase: DatabaseService = {
   },
 
   async saveCallAttempt(attempt) {
-    check(
-      "save call attempt",
-      await createAdminClient().from("call_attempts").insert(toRow(attempt)),
-    );
+    const row = toRow(attempt);
+    const result = await createAdminClient().from("call_attempts").insert(row);
+    if (result.error?.code === "PGRST204") {
+      const legacyRow = omit(row, "family_acknowledged", "needs_whatsapp");
+      check(
+        "save call attempt",
+        await createAdminClient().from("call_attempts").insert(legacyRow),
+      );
+      return;
+    }
+    check("save call attempt", result);
   },
 
   async findCallAttempt(attemptId) {
@@ -329,12 +336,22 @@ export const supabaseDatabase: DatabaseService = {
 
   async claimCallAttemptProcessing(attemptId, patch) {
     const processedAt = patch.processedAt ?? new Date().toISOString();
-    const result = await createAdminClient()
+    const row = { ...toRow(patch), processed_at: processedAt };
+    let result = await createAdminClient()
       .from("call_attempts")
-      .update({ ...toRow(patch), processed_at: processedAt })
+      .update(row)
       .eq("attempt_id", attemptId)
       .is("processed_at", null)
       .select("attempt_id");
+    if (result.error?.code === "PGRST204") {
+      const legacyRow = omit(row, "family_acknowledged", "needs_whatsapp");
+      result = await createAdminClient()
+        .from("call_attempts")
+        .update(legacyRow)
+        .eq("attempt_id", attemptId)
+        .is("processed_at", null)
+        .select("attempt_id");
+    }
     check("claim call attempt", result);
     return (result.data?.length ?? 0) > 0;
   },
@@ -396,16 +413,19 @@ export const supabaseDatabase: DatabaseService = {
   },
 
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
+    return (await this.countFamilyCallAttemptsBetween(prescriptionId, startIso, endIso)) > 0;
+  },
+
+  async countFamilyCallAttemptsBetween(prescriptionId, startIso, endIso) {
     const result = await createAdminClient()
       .from("call_attempts")
-      .select("attempt_id")
+      .select("attempt_id", { count: "exact", head: true })
       .eq("prescription_id", prescriptionId)
       .eq("kind", "family")
       .gte("created_at", startIso)
-      .lt("created_at", endIso)
-      .limit(1);
-    check("check family call attempt cooldown", result);
-    return (result.data?.length ?? 0) > 0;
+      .lt("created_at", endIso);
+    check("count family call attempts", result);
+    return result.count ?? 0;
   },
 
   async hasPatientCallAttemptBetween(prescriptionId, startIso, endIso) {
