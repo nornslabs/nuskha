@@ -7,7 +7,6 @@ import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { useClipPlayer } from "../../_audio/use-clip-player";
 import type { Scan } from "../scan-api";
-import { PharmacistPrintout } from "./PharmacistPrintout";
 import { ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
@@ -57,7 +56,6 @@ export function PlayActions({ player, scan, medicines = [], person, safetyLine, 
         <div className="flex flex-col gap-3">
           <ReminderControl scan={scan ?? null} />
           <StripCheckButton scan={scan ?? null} />
-          <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
         </div>
       </Sheet>
       <p role="status" className="text-label">

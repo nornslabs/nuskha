@@ -9,7 +9,6 @@ import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import { sendStripCheck } from "../../_store/conversation";
 import type { Scan } from "../scan-api";
-import { PharmacistPrintout } from "./PharmacistPrintout";
 import { ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
@@ -119,7 +118,6 @@ export function ToolsSheet({
             onClose();
           }}
         />
-        <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
 
         <div className="border-t border-hairline pt-3">
           <SegmentedSwitch<AnswerMode>
