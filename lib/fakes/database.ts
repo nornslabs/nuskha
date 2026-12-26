@@ -331,6 +331,19 @@ export const fakeDatabase: DatabaseService = {
     );
   },
 
+  async listUserPrescriptions(userId) {
+    await respond("database");
+    const matches = [...state.prescriptions.values()]
+      .filter((rx) => rx.userId === userId && rx.status === "ready")
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return structuredClone(
+      matches.map((rx) => ({
+        ...rx,
+        messages: [...(state.messages.get(rx.id) ?? [])],
+      })),
+    );
+  },
+
   async getPrefs(userId) {
     await respond("database");
     return structuredClone(state.prefs.get(userId) ?? null);

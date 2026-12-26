@@ -1,5 +1,5 @@
 import extractionSchema from "@/config/extract-schema.json";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { jobResults, jobStatus, speak, startRead } from "@/lib/sarvam/calls";
@@ -65,11 +65,12 @@ function findMatchingMedicine(detectedName: string, prescriptionNames: string[])
 export async function checkMedicineStrip(input: {
   id: string;
   secret: string | null;
+  userId?: string | null;
   photo: { data: Buffer; filename: string; contentType: string };
 }): Promise<StripCheckResult | null> {
   const services = getServices();
   const prescription = await services.database.findPrescription(input.id);
-  if (!prescription || !input.secret || !secretMatches(input.secret, prescription.secretHash)) {
+  if (!isAuthorizedPrescription(prescription, input.secret, input.userId)) {
     return null;
   }
 
@@ -136,7 +137,7 @@ export async function checkMedicineStrip(input: {
   try {
     const savedTurn = await services.database.saveScanTurn({
       scanId: input.id,
-      userId: prescription.userId ?? null,
+      userId: prescription.userId ?? input.userId ?? null,
       questionText: TEXT.medicines.stripCheck.question,
       answerText: message,
       answerAudioUrl: audioBase64 ? `data:audio/wav;base64,${audioBase64}` : null,

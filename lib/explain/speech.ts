@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SpeakRequest } from "@/lib/services/types";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
 import { speak, SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
@@ -60,12 +60,13 @@ function audioResponse(body: ReadableStream<Uint8Array>): Response {
 export async function speakPrescriptionClip(input: {
   id: string;
   secret: string | null;
+  userId?: string | null;
   clip: SpeechClip;
   pace: number;
 }): Promise<Response | null> {
   const services = getServices();
   const prescription = await services.database.findPrescription(input.id);
-  if (!prescription || !input.secret || !secretMatches(input.secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, input.secret, input.userId)) return null;
 
   const rawText = input.clip.kind === "summary"
     ? prescription.explanationSummary

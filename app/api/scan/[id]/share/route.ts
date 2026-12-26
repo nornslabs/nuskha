@@ -43,7 +43,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const personParam = url.searchParams.has("person") ? url.searchParams.get("person") : undefined;
 
   try {
-    const prepared = await prepareFamilyAudio(id, secret, personParam);
+    const prepared = await prepareFamilyAudio(id, secret, personParam, user.id);
     if (!prepared) return Response.json({ error: "not_found" }, { status: 404 });
 
     if (url.searchParams.get("download") === "1" && prepared.mode === "combined") {
@@ -87,7 +87,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   }
 
   try {
-    const created = await createShareLink(id, request.headers.get("x-prescription-secret"), person);
+    const created = await createShareLink(id, request.headers.get("x-prescription-secret"), person, user.id);
     if (!created) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(created, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

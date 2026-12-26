@@ -1,4 +1,4 @@
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
@@ -22,12 +22,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
   const { id, name } = await context.params;
   const secret = request.headers.get("x-prescription-secret");
-  if (!secret || !FILE_NAME.test(name)) return notFound();
+  if (!FILE_NAME.test(name)) return notFound();
 
   try {
     const { database, storage } = getServices();
     const prescription = await database.findPrescription(id);
-    if (!prescription || !secretMatches(secret, prescription.secretHash)) return notFound();
+    if (!isAuthorizedPrescription(prescription, secret, user.id)) return notFound();
 
     const file = await storage.read(`prescriptions/${prescription.id}/${name}`);
     if (!file) return notFound();

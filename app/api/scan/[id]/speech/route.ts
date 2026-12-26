@@ -36,6 +36,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
     const response = await speakPrescriptionClip({
       id,
       secret: request.headers.get("x-prescription-secret"),
+      userId: user.id,
       clip,
       pace: parsed.data.pace,
     });

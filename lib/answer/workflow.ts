@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { canonicalNumbersAndWords, supportedNumbers } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
@@ -162,12 +162,13 @@ async function authorizedPrescription(
   id: string,
   secret: string | null,
   fallback?: { language: Language; medicines: Medicine[] },
+  userId?: string | null,
 ): Promise<Pick<SavedPrescription, "language" | "medicines"> | null> {
   const prescription = await getServices().database.findPrescription(id);
   if (!prescription) {
     return fallback && secret ? fallback : null;
   }
-  if (!secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready") throw new AskWorkflowError("not_ready");
   return prescription;
 }
@@ -178,8 +179,9 @@ export async function transcribeQuestion(
   secret: string | null,
   file: UploadFile,
   fallback?: { language: Language; medicines: Medicine[] },
+  userId?: string | null,
 ): Promise<{ transcript: string; language: Language; detectedLanguage: Language } | null> {
-  const prescription = await authorizedPrescription(id, secret, fallback);
+  const prescription = await authorizedPrescription(id, secret, fallback, userId);
   if (!prescription) return null;
   if (!file.contentType.startsWith("audio/")) throw new AskWorkflowError("invalid_audio");
   if (file.data.byteLength === 0) throw new AskWorkflowError("invalid_audio");
@@ -238,8 +240,9 @@ export async function answerQuestion(
   question: string,
   fallback?: { language: Language; medicines: Medicine[] },
   answerLanguage?: Language,
+  userId?: string | null,
 ): Promise<AskResult | null> {
-  const prescription = await authorizedPrescription(id, secret, fallback);
+  const prescription = await authorizedPrescription(id, secret, fallback, userId);
   if (!prescription) return null;
   const language = answerLanguage ?? prescription.language;
   const text = question.trim();
@@ -274,7 +277,7 @@ export async function answerQuestion(
   try {
     const savedTurn = await database.saveScanTurn({
       scanId: id,
-      userId: persisted.userId ?? null,
+      userId: persisted.userId ?? userId ?? null,
       questionText: text,
       answerText: result.text,
       answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,
@@ -282,7 +285,7 @@ export async function answerQuestion(
     });
     return { ...result, turnId: savedTurn.id };
   } catch (error) {
-    console.error(`ask: saveScanTurn failed (${errorCode(error)})`);
+    console.error("ask: saveScanTurn failed", { code: errorCode(error), scanId: id });
     return result;
   }
 }

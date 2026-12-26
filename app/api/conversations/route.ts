@@ -9,6 +9,10 @@ export async function GET(request: Request): Promise<Response> {
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
 
-  const conversations = await getServices().database.listConversations(user.id);
-  return Response.json({ conversations }, { headers: { "Cache-Control": "no-store" } });
+  const database = getServices().database;
+  const [conversations, prescriptions] = await Promise.all([
+    database.listConversations(user.id),
+    database.listUserPrescriptions(user.id),
+  ]);
+  return Response.json({ conversations, prescriptions }, { headers: { "Cache-Control": "no-store" } });
 }

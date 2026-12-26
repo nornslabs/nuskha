@@ -32,7 +32,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   if (!body.success) return Response.json({ error: "bad_language" }, { status: 400 });
 
   try {
-    const result = await explainPrescription(id, request.headers.get("x-prescription-secret"), body.data.language);
+    const result = await explainPrescription(id, request.headers.get("x-prescription-secret"), body.data.language, user.id);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(result, {
       status: result.status === "ready" ? 200 : 202,

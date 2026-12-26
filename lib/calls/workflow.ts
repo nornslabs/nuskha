@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription, secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { readableMedicine } from "@/lib/readable";
 import type { Language, SavedPrescription } from "@/lib/records";
@@ -65,9 +65,9 @@ export function localTimeKey(now = new Date(), offsetMinutes = 330): string {
   return localDate(now, offsetMinutes).toISOString().slice(11, 16);
 }
 
-async function authorizedPrescription(id: string, secret: string | null): Promise<SavedPrescription | null> {
+async function authorizedPrescription(id: string, secret: string | null, userId?: string | null): Promise<SavedPrescription | null> {
   const prescription = await getServices().database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready") throw new CallWorkflowError("not_ready");
   return prescription;
 }
@@ -91,8 +91,8 @@ export type ConsentSummary = {
   timezoneOffsetMinutes: number;
 };
 
-export async function getConsentSummary(id: string, secret: string | null): Promise<ConsentSummary | null> {
-  const prescription = await authorizedPrescription(id, secret);
+export async function getConsentSummary(id: string, secret: string | null, userId?: string | null): Promise<ConsentSummary | null> {
+  const prescription = await authorizedPrescription(id, secret, userId);
   if (!prescription) return null;
   const consent = await getServices().database.findCallConsent(id);
   const derivedTimes = buildDoseTimeline(prescription.medicines).dailyTimes.filter((t) => TIME_HHMM.test(t));
@@ -111,8 +111,9 @@ export async function saveConsent(
   id: string,
   secret: string | null,
   input: ConsentInput,
+  userId?: string | null,
 ): Promise<ConsentSummary | null> {
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, userId);
   if (!prescription) return null;
 
   const { database } = getServices();
@@ -211,11 +212,11 @@ async function placeOutbound(input: {
 export async function placePatientCall(
   id: string,
   secret: string | null,
-  options: { now?: Date; retryCount?: number } = {},
+  options: { now?: Date; retryCount?: number; userId?: string | null } = {},
 ): Promise<{ attemptId: string; disabled?: false } | { disabled: true } | null> {
   if (!isVoiceAgentConfigured()) return { disabled: true };
   if (process.env.CALLING_ENABLED === "0") throw new CallWorkflowError("calling_disabled");
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, options.userId);
   if (!prescription) return null;
 
   const consent = await getServices().database.findCallConsent(id);
@@ -255,11 +256,11 @@ export async function placePatientCall(
 export async function placeFamilyCall(
   id: string,
   secret: string | null,
-  options: { retryCount?: number } = {},
+  options: { retryCount?: number; userId?: string | null } = {},
 ): Promise<{ attemptId: string; disabled?: false } | { disabled: true } | null> {
   if (!isVoiceAgentConfigured()) return { disabled: true };
   if (process.env.CALLING_ENABLED === "0") throw new CallWorkflowError("calling_disabled");
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, options.userId);
   if (!prescription) return null;
 
   const consent = await getServices().database.findCallConsent(id);

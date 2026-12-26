@@ -142,6 +142,7 @@ export type DatabaseService = Service & {
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
+  listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
   upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;

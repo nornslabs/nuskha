@@ -24,9 +24,11 @@ export async function askQuestion(
   { language, medicines }: Fallback,
   answerLanguage?: Language,
 ): Promise<Answer> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (scan.secret) headers["x-prescription-secret"] = scan.secret;
   const response = await fetch("/api/ask", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+    headers,
     body: JSON.stringify({ id: scan.id, question, language, medicines, ...(answerLanguage ? { answerLanguage } : {}) }),
   });
   const result = await response.json() as Answer & { error?: string };

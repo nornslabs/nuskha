@@ -11,6 +11,7 @@ import { hydrateAnswerMode, type AnswerMode } from "../_store/answer-mode";
 import { hydrateLanguage, useSavedLanguage } from "../_store/language";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
+import type { ConversationResponse } from "./scan-api";
 import { useBlockFileDrops } from "./use-file-drop";
 import { useOfflineScreen } from "./use-offline-screen";
 import { useScanFlow } from "./use-scan-flow";
@@ -41,11 +42,13 @@ export function App({
   isSignedIn = false,
   initialLanguage = null,
   initialAnswerMode = "voice",
+  initialConversation = null,
 }: {
   start: ScreenId;
   isSignedIn?: boolean;
   initialLanguage?: string | null;
   initialAnswerMode?: AnswerMode;
+  initialConversation?: ConversationResponse | null;
 }) {
   useEffect(() => {
     hydrateLanguage(initialLanguage);
@@ -53,7 +56,7 @@ export function App({
   }, [initialLanguage, initialAnswerMode]);
 
   const entry = useEntry(start);
-  const flow = useScanFlow(FLOW_EVENTS);
+  const flow = useScanFlow({ ...FLOW_EVENTS, initialConversation });
   const language = useSavedLanguage();
   const wide = useMinWidth("tablet");
   const large = useMinWidth("large");
@@ -72,7 +75,7 @@ export function App({
   useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
 
   return (
-    <AppContext value={{ entry, flow, isSignedIn }}>
+    <AppContext value={{ entry, flow, isSignedIn, initialConversation }}>
       <div className="flex flex-1">
         {/* A first visit has only the language to choose, so nowhere else to go. */}
         {wide && language !== undefined && !firstVisit && <SideMenu />}

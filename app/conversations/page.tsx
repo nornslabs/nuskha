@@ -35,7 +35,7 @@ async function ConversationsList() {
             {conversations.map((conv) => (
               <li key={conv.id}>
                 <Link
-                  href={`/app?conversation_id=${encodeURIComponent(conv.id)}`}
+                  href={`/conversations/${encodeURIComponent(conv.id)}`}
                   className="block rounded-2xl bg-card border border-hairline px-5 py-4 hover:border-coral transition-colors"
                 >
                   <p className="text-medicine text-ink">{TEXT.auth.conversationLabel}</p>

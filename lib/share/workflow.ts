@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { EXPRESSIVENESS, speechText } from "@/lib/explain/speech";
@@ -84,9 +84,9 @@ async function synthesizeWav(text: string, language: Language): Promise<Buffer> 
   return Buffer.from(base64, "base64");
 }
 
-async function authorizedPrescription(id: string, secret: string | null): Promise<SavedPrescription | null> {
+async function authorizedPrescription(id: string, secret: string | null, userId?: string | null): Promise<SavedPrescription | null> {
   const prescription = await getServices().database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready") throw new ShareWorkflowError("not_ready");
   return prescription;
 }
@@ -113,8 +113,9 @@ export async function prepareFamilyAudio(
   id: string,
   secret: string | null,
   person?: string | null,
+  userId?: string | null,
 ): Promise<FamilyAudioResult | null> {
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, userId);
   if (!prescription) return null;
 
   const { database, storage } = getServices();
@@ -203,8 +204,9 @@ export async function createShareLink(
   id: string,
   secret: string | null,
   person?: string | null,
+  userId?: string | null,
 ): Promise<ShareLinkCreated | null> {
-  const prepared = await prepareFamilyAudio(id, secret, person);
+  const prepared = await prepareFamilyAudio(id, secret, person, userId);
   if (!prepared) return null;
 
   const token = randomBytes(18).toString("base64url");
@@ -245,10 +247,10 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
 }
 
 /** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
-export async function deletePrescriptionData(id: string, secret: string | null): Promise<boolean> {
+export async function deletePrescriptionData(id: string, secret: string | null, userId?: string | null): Promise<boolean> {
   const { database } = getServices();
   const prescription = await database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return false;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return false;
 
   const paths = new Set<string>();
   if (prescription.photoPath) paths.add(prescription.photoPath);

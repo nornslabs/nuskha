@@ -446,6 +446,21 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map(toSavedPrescription);
   },
 
+  async listUserPrescriptions(userId) {
+    if (!UUID.test(userId)) return [];
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("*, medicines(*), messages(*)")
+      .eq("user_id", userId)
+      .eq("status", "ready")
+      .order("created_at", { ascending: false })
+      .order("position", { referencedTable: "medicines" })
+      .order("id", { referencedTable: "messages" });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list user prescriptions", result);
+    return (result.data ?? []).map(toSavedPrescription);
+  },
+
   async getPrefs(userId) {
     if (!UUID.test(userId)) return null;
     const result = await createAdminClient()

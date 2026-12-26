@@ -30,7 +30,7 @@ function openKeptCopy({ id }: api.Scan, cause: unknown, { show, fallBack }: Pick
 
 export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId }: Poll) {
   useEffect(() => {
-    if (!scan || offlineOpened) return;
+    if (!scan || offlineOpened || scan.hydrated) return;
     const current = scan;
     let active = true;
 

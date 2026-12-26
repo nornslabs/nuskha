@@ -25,7 +25,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
-  return response(await pollScan(id, request.headers.get("x-prescription-secret")));
+  return response(await pollScan(id, request.headers.get("x-prescription-secret"), user.id));
 }
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
@@ -47,8 +47,8 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   try {
     const secret = request.headers.get("x-prescription-secret");
     const result = "confirmed" in action.data
-      ? await confirmReadAnyway(id, secret, true)
-      : await retryTimedOutScan(id, secret);
+      ? await confirmReadAnyway(id, secret, true, user.id)
+      : await retryTimedOutScan(id, secret, user.id);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     return response(result);
   } catch (error) {
@@ -65,7 +65,7 @@ export async function DELETE(request: Request, context: RouteContext): Promise<R
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;
-  const deleted = await deletePrescriptionData(id, request.headers.get("x-prescription-secret"));
+  const deleted = await deletePrescriptionData(id, request.headers.get("x-prescription-secret"), user.id);
   if (!deleted) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
 }

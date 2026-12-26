@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
@@ -141,10 +141,11 @@ export async function explainPrescription(
   id: string,
   secret: string | null,
   wanted?: Language,
+  userId?: string | null,
 ): Promise<ExplanationResult | null> {
   const { database } = getServices();
   const prescription = await database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready" && prescription.status !== "explaining") {
     throw new Error("explanation_not_ready");
   }
