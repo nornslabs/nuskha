@@ -30,6 +30,8 @@ const createState = () => ({
   dailyFamilyAlerts: new Set<string>(),
   scanTurns: new Map<string, ScanTurnRecord[]>(),
   conversations: new Map<string, ConversationRecord>(),
+  prefs: new Map<string, { userId: string; language: string | null; answerMode: "voice" | "text"; updatedAt: string }>(),
+  authUser: new Map<"current", { id: string; email: string | null } | null>(),
 });
 
 // Held on globalThis because a production Next server may load this module once

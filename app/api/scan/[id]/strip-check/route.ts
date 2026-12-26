@@ -1,3 +1,4 @@
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { checkMedicineStrip } from "@/lib/strip-check/workflow";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -7,6 +8,9 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
+
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
 

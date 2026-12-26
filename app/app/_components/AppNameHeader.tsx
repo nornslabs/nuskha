@@ -1,21 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useContext, type ComponentProps } from "react";
 import { classNames } from "@/lib/design/class-names";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { TEXT } from "@/lib/text";
+import { AppContext } from "./app-context";
 import { WideLanguage } from "./WideLanguage";
-import type { ComponentProps } from "react";
 
 type AppNameHeaderProps = ComponentProps<typeof WideLanguage> & { className?: string };
 
 /** The app's name on a phone. Wider screens have it in the side menu, and the language here. */
 export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
+  const ctx = useContext(AppContext);
+  const router = useRouter();
+
+  async function handleSignOut() {
+    try {
+      const supabase = createBrowserSupabaseClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore client config errors in fake mode.
+    }
+    router.refresh();
+  }
+
   return (
     <header
       className={classNames(
-        "flex items-center px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] tablet:justify-end",
+        "flex items-center justify-between gap-2 px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] tablet:justify-end",
         className,
       )}
     >
       <span className="text-medicine tablet:hidden">{TEXT.appName}</span>
-      <WideLanguage choice={choice} />
+      <div className="flex items-center gap-2">
+        <WideLanguage choice={choice} />
+        {ctx?.isSignedIn ? (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="rounded-full border border-hairline bg-card px-4 py-1.5 text-label text-ink-secondary cursor-pointer"
+          >
+            {TEXT.auth.signOut}
+          </button>
+        ) : (
+          <Link
+            href="/login?next=/app"
+            className="rounded-full bg-ink text-page px-4 py-1.5 text-label"
+          >
+            {TEXT.auth.signIn}
+          </Link>
+        )}
+      </div>
     </header>
   );
 }

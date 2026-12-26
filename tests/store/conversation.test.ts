@@ -72,17 +72,17 @@ describe("conversation hydration and refresh persistence", () => {
     hydrateTurns(key, dbRecords, "en-IN");
     expect(isHydrated(key)).toBe(true);
 
-    // Strip turns persisted in localStorage so images survive refresh and reopening
-    const stored = globalThis.window.localStorage.getItem(`nuskha.session-turns.v1:${key}`);
+    // Strip turns persisted in sessionStorage so images survive refresh
+    const stored = globalThis.window.sessionStorage.getItem(`nuskha.session-turns.v1:${key}`);
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as Array<{ from: string; text: string; imageUrl?: string }>;
     expect(parsed).toHaveLength(2);
     expect(parsed[0].imageUrl).toBe("data:image/jpeg;base64,thumb");
   });
 
-  test("loadSessionTurns restores strip-check turns from localStorage and clears on delete", async () => {
+  test("loadSessionTurns restores strip-check turns from sessionStorage and clears on delete", async () => {
     const key = "scan-strip";
-    globalThis.window.localStorage.setItem(
+    globalThis.window.sessionStorage.setItem(
       `nuskha.session-turns.v1:${key}`,
       JSON.stringify([
         {
@@ -103,9 +103,9 @@ describe("conversation hydration and refresh persistence", () => {
     );
 
     loadSessionTurns(key);
-    expect(globalThis.window.localStorage.getItem(`nuskha.session-turns.v1:${key}`)).toBeTruthy();
+    expect(globalThis.window.sessionStorage.getItem(`nuskha.session-turns.v1:${key}`)).toBeTruthy();
 
     forgetConversations(key);
-    expect(globalThis.window.localStorage.getItem(`nuskha.session-turns.v1:${key}`)).toBeNull();
+    expect(globalThis.window.sessionStorage.getItem(`nuskha.session-turns.v1:${key}`)).toBeNull();
   });
 });

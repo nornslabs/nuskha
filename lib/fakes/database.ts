@@ -261,6 +261,7 @@ export const fakeDatabase: DatabaseService = {
     const record = {
       id: randomUUID(),
       scanId: turn.scanId,
+      userId: turn.userId ?? null,
       createdAt: new Date().toISOString(),
       questionText: turn.questionText,
       answerText: turn.answerText,
@@ -293,12 +294,12 @@ export const fakeDatabase: DatabaseService = {
     return false;
   },
 
-  async createConversation(id) {
+  async createConversation(id, userId) {
     await respond("database");
     const convId = id ?? randomUUID();
     const existing = state.conversations.get(convId);
     if (existing) return structuredClone(existing);
-    const record = { id: convId, createdAt: new Date().toISOString() };
+    const record = { id: convId, userId: userId ?? null, createdAt: new Date().toISOString() };
     state.conversations.set(convId, structuredClone(record));
     return structuredClone(record);
   },
@@ -306,6 +307,15 @@ export const fakeDatabase: DatabaseService = {
   async findConversation(id) {
     await respond("database");
     return structuredClone(state.conversations.get(id) ?? null);
+  },
+
+  async listConversations(userId) {
+    await respond("database");
+    return structuredClone(
+      [...state.conversations.values()]
+        .filter((conv) => conv.userId === userId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
   },
 
   async listConversationScans(conversationId) {
@@ -319,5 +329,23 @@ export const fakeDatabase: DatabaseService = {
         messages: [...(state.messages.get(rx.id) ?? [])],
       })),
     );
+  },
+
+  async getPrefs(userId) {
+    await respond("database");
+    return structuredClone(state.prefs.get(userId) ?? null);
+  },
+
+  async upsertPrefs(userId, patch) {
+    await respond("database");
+    const existing = state.prefs.get(userId);
+    const record = {
+      userId,
+      language: patch.language !== undefined ? patch.language : (existing?.language ?? "en-IN"),
+      answerMode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      updatedAt: new Date().toISOString(),
+    };
+    state.prefs.set(userId, structuredClone(record));
+    return structuredClone(record);
   },
 };

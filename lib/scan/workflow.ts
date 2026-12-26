@@ -73,6 +73,7 @@ export async function createScan(input: {
   language?: string | null;
   person?: string | null;
   conversationId?: string | null;
+  userId?: string | null;
 }): Promise<ScanResult> {
   const language = input.language || "en-IN";
   if (!LANGUAGES.has(language as Language)) throw new ScanRequestError("bad_language");
@@ -85,10 +86,14 @@ export async function createScan(input: {
   const photoPath = `prescriptions/${id}/${prepared.contentType === "application/pdf" ? "source.pdf" : "photo.jpg"}`;
   const services = getServices();
   const requestedConvId = input.conversationId?.trim() || null;
+  const userId = input.userId?.trim() || null;
   let conversationId: string | undefined;
   try {
     const existingConv = requestedConvId ? await services.database.findConversation(requestedConvId) : null;
-    const conversation = existingConv ?? (await services.database.createConversation(requestedConvId ?? undefined));
+    const ownedExistingConv =
+      existingConv && (!userId || !existingConv.userId || existingConv.userId === userId) ? existingConv : null;
+    const targetConvId = existingConv && !ownedExistingConv ? undefined : (requestedConvId ?? undefined);
+    const conversation = ownedExistingConv ?? (await services.database.createConversation(targetConvId, userId ?? undefined));
     conversationId = conversation.id;
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? (error as { code: string | number }).code : null;
@@ -99,6 +104,7 @@ export async function createScan(input: {
   const prescription: Prescription = {
     id,
     ...(conversationId ? { conversationId } : {}),
+    ...(userId ? { userId } : {}),
     createdAt: new Date().toISOString(),
     secretHash: hashSecret(secret),
     person: person as ScanPerson | null,

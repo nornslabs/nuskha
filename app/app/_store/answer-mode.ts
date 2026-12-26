@@ -6,7 +6,17 @@ import { persisted } from "./persisted";
 export const ANSWER_MODES = ["voice", "text"] as const;
 export type AnswerMode = (typeof ANSWER_MODES)[number];
 
-const store = persisted("nuskha.answer-mode.v1", ANSWER_MODES);
+const store = persisted(ANSWER_MODES, {
+  onSave(answerMode) {
+    if (typeof window === "undefined") return;
+    void fetch("/api/prefs", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ answerMode }),
+    }).catch(() => {});
+  },
+});
 
 export const saveAnswerMode = store.save;
+export const hydrateAnswerMode = store.hydrate;
 export const useAnswerMode = (): AnswerMode => store.useStored() ?? "voice";

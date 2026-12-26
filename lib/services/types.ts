@@ -62,6 +62,7 @@ export type SpeechCacheClaim = "claimed" | "pending" | "ready";
 export type ScanTurnRecord = {
   id: string;
   scanId: string;
+  userId?: string | null;
   createdAt: string;
   questionText: string;
   answerText: string;
@@ -73,7 +74,15 @@ export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 
 export type ConversationRecord = {
   id: string;
+  userId?: string | null;
   createdAt: string;
+};
+
+export type UserPrefsRecord = {
+  userId: string;
+  language: string | null;
+  answerMode: "voice" | "text";
+  updatedAt: string;
 };
 
 export type DatabaseService = Service & {
@@ -129,9 +138,12 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
-  createConversation(id?: string): Promise<ConversationRecord>;
+  createConversation(id?: string, userId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
+  listConversations(userId: string): Promise<ConversationRecord[]>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
+  getPrefs(userId: string): Promise<UserPrefsRecord | null>;
+  upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of

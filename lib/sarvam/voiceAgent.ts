@@ -151,9 +151,11 @@ export async function placeOutboundCall({
     attemptId = data.attempt_id;
   }
 
+  const prescription = await getServices().database.findPrescription(scanId);
   await getServices().database.saveCallAttempt({
     attemptId,
     prescriptionId: scanId,
+    userId: prescription?.userId ?? null,
     kind,
     webhookSecret,
     retryCount,

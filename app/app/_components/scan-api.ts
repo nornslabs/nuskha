@@ -47,11 +47,11 @@ export type ConversationResponse = {
   comparison: PrescriptionComparison | null;
 };
 
-const DEVICE_SCAN_KEY = "nuskha.active-scan.v1";
-const CONVERSATION_KEY = "nuskha.conversation-id.v1";
 const EXPLAIN_ATTEMPTS = 90;
 const RECORD_TIMEOUT_MS = 30_000;
 const SPEECH_ATTEMPTS = 90;
+
+let activeScan: Scan | null = null;
 
 export type SpeechClip = "summary" | "safety" | { kind: "medicine"; index: number };
 
@@ -60,22 +60,7 @@ export function wait(milliseconds: number): Promise<void> {
 }
 
 export function savedScan(): Scan | null {
-  try {
-    const value = window.localStorage.getItem(DEVICE_SCAN_KEY);
-    if (!value) return null;
-    const saved = JSON.parse(value) as Partial<Scan>;
-    if (typeof saved.id === "string" && typeof saved.secret === "string") {
-      return {
-        id: saved.id,
-        secret: saved.secret,
-        ...(typeof saved.conversationId === "string" ? { conversationId: saved.conversationId } : {}),
-      };
-    }
-  } catch {
-    // Unreadable, so it is removed below.
-  }
-  forgetScan();
-  return null;
+  return activeScan;
 }
 
 export function urlScanId(): string | null {
@@ -83,11 +68,11 @@ export function urlScanId(): string | null {
   return new URLSearchParams(window.location.search).get("scan");
 }
 
-function setScanUrlParam(id: string | null) {
+function setUrlParam(name: string, value: string | null) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  if (id) url.searchParams.set("scan", id);
-  else url.searchParams.delete("scan");
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
   window.history.replaceState(window.history.state, "", url.toString());
 }
 
@@ -95,39 +80,34 @@ export function urlConversationId(): string | null {
   if (typeof window === "undefined") return null;
   const pathMatch = window.location.pathname.match(/^\/conversations\/([^/]+)/);
   if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
-  return new URLSearchParams(window.location.search).get("conversation");
+  const params = new URLSearchParams(window.location.search);
+  return params.get("conversation_id") ?? params.get("conversation");
 }
 
 export function savedConversationId(): string | null {
-  const fromUrl = urlConversationId();
-  if (fromUrl) return fromUrl;
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(CONVERSATION_KEY) || null;
-  } catch {
-    return null;
-  }
+  return urlConversationId();
 }
 
 export function saveConversationId(id: string | null | undefined) {
   if (typeof window === "undefined" || !id) return;
-  window.localStorage.setItem(CONVERSATION_KEY, id);
+  setUrlParam("conversation_id", id);
 }
 
 export function forgetConversationId() {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(CONVERSATION_KEY);
+  setUrlParam("conversation_id", null);
+  setUrlParam("conversation", null);
 }
 
 export function saveScan(scan: Scan) {
-  window.localStorage.setItem(DEVICE_SCAN_KEY, JSON.stringify(scan));
+  activeScan = scan;
   if (scan.conversationId) saveConversationId(scan.conversationId);
-  setScanUrlParam(scan.id);
+  setUrlParam("scan", scan.id);
 }
 
 export function forgetScan() {
-  window.localStorage.removeItem(DEVICE_SCAN_KEY);
-  setScanUrlParam(null);
+  activeScan = null;
+  setUrlParam("scan", null);
 }
 
 export async function uploadScan(

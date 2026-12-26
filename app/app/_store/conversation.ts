@@ -26,7 +26,7 @@ export type Reply = {
   imageAlt?: string;
   /** Optional status pill above an assistant turn (e.g. strip-check match result). */
   badge?: TurnBadge;
-  /** Client-only marker so strip-check turns persist on-device via localStorage. */
+  /** Client-only marker so strip-check turns stay in sessionStorage. */
   isStripCheck?: boolean;
   /** Null when speech is unavailable. */
   load: Clip["load"] | null;
@@ -63,11 +63,7 @@ type StoredSessionTurn = {
 function readSessionStripTurns(key: string): Turn[] {
   if (typeof window === "undefined") return [];
   try {
-    // Prefer persistent localStorage so strip images stay across tab close/reopen;
-    // fall back to sessionStorage for turns written before this change.
-    const raw =
-      window.localStorage.getItem(`${SESSION_PREFIX}${key}`) ??
-      window.sessionStorage.getItem(`${SESSION_PREFIX}${key}`);
+    const raw = window.sessionStorage.getItem(`${SESSION_PREFIX}${key}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -116,12 +112,9 @@ function writeSessionStripTurns(key: string, turns: readonly Turn[]) {
         badge: t.badge,
       }));
     if (stripTurns.length === 0) {
-      window.localStorage.removeItem(`${SESSION_PREFIX}${key}`);
       window.sessionStorage.removeItem(`${SESSION_PREFIX}${key}`);
     } else {
-      const serialized = JSON.stringify(stripTurns);
-      window.localStorage.setItem(`${SESSION_PREFIX}${key}`, serialized);
-      window.sessionStorage.removeItem(`${SESSION_PREFIX}${key}`);
+      window.sessionStorage.setItem(`${SESSION_PREFIX}${key}`, JSON.stringify(stripTurns));
     }
   } catch {
     // Ignore storage quota / privacy mode errors.
@@ -130,19 +123,18 @@ function writeSessionStripTurns(key: string, turns: readonly Turn[]) {
 
 function removeSessionStripTurns(key?: string) {
   if (typeof window === "undefined") return;
-  for (const store of [window.localStorage, window.sessionStorage]) {
-    try {
-      if (key !== undefined) {
-        store.removeItem(`${SESSION_PREFIX}${key}`);
-        continue;
-      }
-      for (let i = store.length - 1; i >= 0; i -= 1) {
-        const k = store.key(i);
-        if (k?.startsWith(SESSION_PREFIX)) store.removeItem(k);
-      }
-    } catch {
-      // Ignore storage errors.
+  try {
+    const store = window.sessionStorage;
+    if (key !== undefined) {
+      store.removeItem(`${SESSION_PREFIX}${key}`);
+      return;
     }
+    for (let i = store.length - 1; i >= 0; i -= 1) {
+      const k = store.key(i);
+      if (k?.startsWith(SESSION_PREFIX)) store.removeItem(k);
+    }
+  } catch {
+    // Ignore storage errors.
   }
 }
 
@@ -330,7 +322,7 @@ function turnMatches(a: Turn, b: Turn): boolean {
   return a.text === b.text;
 }
 
-/** Restores any client-only strip-check turns saved in localStorage (with sessionStorage fallback). */
+/** Restores any client-only strip-check turns saved in sessionStorage. */
 export function loadSessionTurns(key: string) {
   if (sessionLoadedKeys.has(key)) return;
   sessionLoadedKeys.add(key);
@@ -366,7 +358,7 @@ function audioFromUrl(url: string): Clip["load"] {
 
 /**
  * Hydrates persisted scan_turns into the conversation store, merging safely
- * with any live or localStorage strip-check turns (preserving thumbnails and badges).
+ * with any live or sessionStorage strip-check turns (preserving thumbnails and badges).
  */
 export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], language: Language) {
   if (hydratedKeys.has(key)) return;

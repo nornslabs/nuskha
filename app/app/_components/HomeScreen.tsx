@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/design/Button";
 import { DottedCapsule } from "@/components/design/DottedCapsule";
 import { Icon } from "@/components/design/Icon";
 import { CAMERA } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
+import { useApp } from "./app-context";
 import { DemoChoices } from "./demo/DemoChoices";
 import { ErrorAlert } from "./ErrorAlert";
 import type { PhotoPickers } from "./use-photo-pickers";
@@ -16,12 +18,30 @@ const PICTURE = "M4 5h16v14H4ZM4 17l5-5 4 4 3-3 4 4M15.5 9.5h.01";
 /** Take photo and Upload, or Upload alone where there is no camera. */
 function FileButtons({ pickers }: Pick<HomeScreenProps, "pickers">) {
   const words = TEXT.home;
+  const router = useRouter();
+  const { isSignedIn } = useApp();
+
+  const onTakePhoto = () => {
+    if (!isSignedIn) {
+      router.push("/login?next=/app");
+      return;
+    }
+    pickers.takePhoto();
+  };
+
+  const onUpload = () => {
+    if (!isSignedIn) {
+      router.push("/login?next=/app");
+      return;
+    }
+    pickers.upload();
+  };
 
   return (
     // They wrap when large text leaves no room for both on one line.
     <div className="flex flex-wrap gap-2">
       {pickers.hasCamera && (
-        <Button className="animate-rise flex-[3] [animation-delay:120ms]" onClick={pickers.takePhoto}>
+        <Button className="animate-rise flex-[3] [animation-delay:120ms]" onClick={onTakePhoto}>
           <Icon d={CAMERA} />
           {words.takePhoto}
         </Button>
@@ -29,7 +49,7 @@ function FileButtons({ pickers }: Pick<HomeScreenProps, "pickers">) {
       <Button
         variant={pickers.hasCamera ? "white" : "black"}
         className="animate-rise flex-[2] [animation-delay:240ms]"
-        onClick={pickers.upload}
+        onClick={onUpload}
       >
         <Icon d={PICTURE} />
         {words.upload}

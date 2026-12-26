@@ -11,6 +11,17 @@ vi.mock("@vercel/blob", async (importOriginal) => ({
   get: vi.fn(async () => null),
 }));
 
+vi.mock("@/lib/supabase/server", () => ({
+  createServerSupabaseClient: async () => ({
+    auth: {
+      getUser: async () => ({
+        data: { user: { id: "00000000-0000-4000-8000-000000000001", email: "test@example.test" } },
+        error: null,
+      }),
+    },
+  }),
+}));
+
 const SECRET = "kept-on-the-device";
 const id = randomUUID();
 

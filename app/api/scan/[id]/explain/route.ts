@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { languageSchema } from "@/lib/records";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { explainPrescription } from "@/lib/explain/workflow";
@@ -21,6 +22,8 @@ async function parseBody(request: Request) {
 }
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;

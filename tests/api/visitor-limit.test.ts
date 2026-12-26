@@ -4,6 +4,17 @@ import { POST as ask } from "@/app/api/ask/route";
 import { POST as scan } from "@/app/api/scan/route";
 import { fakes } from "@/lib/fakes";
 
+vi.mock("@/lib/supabase/server", () => ({
+  createServerSupabaseClient: async () => ({
+    auth: {
+      getUser: async () => ({
+        data: { user: { id: "00000000-0000-4000-8000-000000000001", email: "test@example.test" } },
+        error: null,
+      }),
+    },
+  }),
+}));
+
 // Scans one visitor may start in a minute.
 const SCAN_LIMIT = 10;
 

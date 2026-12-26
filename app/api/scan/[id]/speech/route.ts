@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { refuseVisitor } from "@/lib/visitor-limit";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { SpeechRequestError, speakPrescriptionClip } from "@/lib/explain/speech";
@@ -14,6 +15,8 @@ const bodySchema = z.strictObject({
 });
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
   const { id } = await context.params;

@@ -274,6 +274,7 @@ export async function answerQuestion(
   try {
     const savedTurn = await database.saveScanTurn({
       scanId: id,
+      userId: persisted.userId ?? null,
       questionText: text,
       answerText: result.text,
       answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,

@@ -1,3 +1,4 @@
+import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { askedSample, isDemoMode, sampleResponse } from "@/lib/demo";
 import { scanUploadLimitBytes } from "@/lib/scan/document";
 import { createScan, inputErrorStatus } from "@/lib/scan/workflow";
@@ -14,6 +15,9 @@ function errorResponse(error: unknown): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const user = await getSessionUser(request);
+  if (!user) return unauthorizedResponse();
+
   const refusal = await refuseVisitor(request, "scan");
   if (refusal) return refusal;
 
@@ -45,6 +49,7 @@ export async function POST(request: Request): Promise<Response> {
       language: typeof form.get("language") === "string" ? String(form.get("language")) : null,
       person: typeof form.get("person") === "string" ? String(form.get("person")) : null,
       conversationId,
+      userId: user.id,
     });
     return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {

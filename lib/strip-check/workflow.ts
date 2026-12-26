@@ -136,6 +136,7 @@ export async function checkMedicineStrip(input: {
   try {
     const savedTurn = await services.database.saveScanTurn({
       scanId: input.id,
+      userId: prescription.userId ?? null,
       questionText: TEXT.medicines.stripCheck.question,
       answerText: message,
       answerAudioUrl: audioBase64 ? `data:audio/wav;base64,${audioBase64}` : null,
