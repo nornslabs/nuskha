@@ -4,6 +4,7 @@ import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answ
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
 import { languageSchema, medicineSchema } from "@/lib/records";
+import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import type { UploadFile } from "@/lib/services/types";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -109,13 +110,17 @@ export async function POST(request: Request): Promise<Response> {
     const fallback = parsed.data.language && parsed.data.medicines
       ? { language: parsed.data.language, medicines: parsed.data.medicines }
       : undefined;
-    const result = await answerQuestion(
-      parsed.data.id,
-      request.headers.get("x-prescription-secret"),
-      parsed.data.question,
-      fallback,
-      parsed.data.answerLanguage,
-      user.id,
+    const result = await runWithSarvamContext(
+      { route: "/api/ask", scanId: parsed.data.id },
+      () =>
+        answerQuestion(
+          parsed.data.id,
+          request.headers.get("x-prescription-secret"),
+          parsed.data.question,
+          fallback,
+          parsed.data.answerLanguage,
+          user.id,
+        ),
     );
     return result
       ? Response.json(result, { headers: { "Cache-Control": "no-store" } })

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Medicine, Prescription } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
-import type { DatabaseService } from "@/lib/services/types";
+import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
 import { respond, state } from "./state";
 
 const STATES = new Set(["ok", "check", "missing"]);
@@ -277,6 +277,15 @@ export const fakeDatabase: DatabaseService = {
     await respond("database");
     const turns = state.scanTurns.get(scanId) ?? [];
     return structuredClone([...turns].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  },
+
+  async listScanTurnsForScans(scanIds) {
+    await respond("database");
+    const collected: ScanTurnRecord[] = [];
+    for (const scanId of scanIds) {
+      collected.push(...(state.scanTurns.get(scanId) ?? []));
+    }
+    return structuredClone(collected.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   },
 
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {

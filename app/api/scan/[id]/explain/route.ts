@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { languageSchema } from "@/lib/records";
+import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { explainPrescription } from "@/lib/explain/workflow";
 import { errorCode } from "@/lib/errors";
@@ -32,7 +33,10 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   if (!body.success) return Response.json({ error: "bad_language" }, { status: 400 });
 
   try {
-    const result = await explainPrescription(id, request.headers.get("x-prescription-secret"), body.data.language, user.id);
+    const result = await runWithSarvamContext(
+      { route: "/api/scan/[id]/explain", scanId: id },
+      () => explainPrescription(id, request.headers.get("x-prescription-secret"), body.data.language, user.id),
+    );
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(result, {
       status: result.status === "ready" ? 200 : 202,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
@@ -170,13 +170,16 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   }, [variant, play]);
 
   const activeConvId = shown.scan?.conversationId ?? urlConversationId();
+  const scanId = shown.scan?.id ?? null;
+  const scanSecret = shown.scan?.secret ?? "";
+  const fetchedConvRef = useRef<string | null>(initialConversation?.id ?? null);
 
   useEffect(() => {
-    const scan = shown.scan;
-    if (!scan || !activeConvId) return;
-    if (convData?.id === activeConvId && convData.scans.some((s) => s.id === scan.id)) return;
+    if (!scanId || !activeConvId) return;
+    if (fetchedConvRef.current === activeConvId) return;
+    fetchedConvRef.current = activeConvId;
     let active = true;
-    void fetchConversation(activeConvId, scan.secret)
+    void fetchConversation(activeConvId, scanSecret)
       .then((data) => {
         if (active) setConvData(data);
       })
@@ -186,7 +189,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
     return () => {
       active = false;
     };
-  }, [shown.scan, activeConvId, convData]);
+  }, [scanId, scanSecret, activeConvId]);
 
   const busy = own.status === "loading" || own.status === "playing";
   const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;

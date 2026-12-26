@@ -7,15 +7,22 @@ const sampleSchema = z.object({
   prescription: savedPrescriptionSchema.omit({ secretHash: true, photoPath: true }),
 });
 
+let demoModePromise: Promise<boolean> | null = null;
+
 /** False when demo mode is off, or the server cannot be asked. */
 export async function fetchDemoMode(): Promise<boolean> {
-  try {
-    const response = await fetch("/api/demo", { cache: "no-store" });
-    return response.ok && demoModeSchema.parse(await response.json()).demo;
-  } catch {
-    // Offline, or not the answer expected: Home offers no demo, which needs the server anyway.
-    return false;
-  }
+  if (typeof window === "undefined") return false;
+  if (demoModePromise) return demoModePromise;
+  demoModePromise = (async () => {
+    try {
+      const response = await fetch("/api/demo", { cache: "no-store" });
+      return response.ok && demoModeSchema.parse(await response.json()).demo;
+    } catch {
+      // Offline, or not the answer expected: Home offers no demo, which needs the server anyway.
+      return false;
+    }
+  })();
+  return demoModePromise;
 }
 
 /** One ready-made result. It has no secret or photo: nothing of it is on the server. */

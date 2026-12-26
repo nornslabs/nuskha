@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { refuseVisitor } from "@/lib/visitor-limit";
+import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { SpeechRequestError, speakPrescriptionClip } from "@/lib/explain/speech";
 
@@ -33,13 +34,17 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
     ? { kind: parsed.data.clip }
     : parsed.data.clip;
   try {
-    const response = await speakPrescriptionClip({
-      id,
-      secret: request.headers.get("x-prescription-secret"),
-      userId: user.id,
-      clip,
-      pace: parsed.data.pace,
-    });
+    const response = await runWithSarvamContext(
+      { route: "/api/scan/[id]/speech", scanId: id },
+      () =>
+        speakPrescriptionClip({
+          id,
+          secret: request.headers.get("x-prescription-secret"),
+          userId: user.id,
+          clip,
+          pace: parsed.data.pace,
+        }),
+    );
     return response ?? Response.json({ error: "not_found" }, { status: 404 });
   } catch (error) {
     const status = error instanceof SarvamBusyError

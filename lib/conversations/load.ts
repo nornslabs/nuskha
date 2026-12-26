@@ -36,22 +36,27 @@ export async function loadConversationForUser(
 
   const scans = await database.listConversationScans(conversationId);
   const ownedScans = scans.filter((rx) => !rx.userId || rx.userId === userId);
+  const allTurns = await database.listScanTurnsForScans(ownedScans.map((rx) => rx.id));
+  const turnsByScan = new Map<string, ScanTurnRecord[]>();
+  for (const turn of allTurns) {
+    const list = turnsByScan.get(turn.scanId) ?? [];
+    list.push(turn);
+    turnsByScan.set(turn.scanId, list);
+  }
 
-  const entries: LoadedConversationScan[] = await Promise.all(
-    ownedScans.map(async (rx) => ({
-      id: rx.id,
-      createdAt: rx.createdAt,
-      person: rx.person,
-      language: rx.language,
-      status: rx.status,
-      summary: rx.summary,
-      explanationSummary: rx.explanationSummary,
-      safetyLine: rx.safetyLine,
-      medicines: rx.medicines,
-      notSurePrescription: rx.notSurePrescription,
-      turns: await database.listScanTurns(rx.id),
-    })),
-  );
+  const entries: LoadedConversationScan[] = ownedScans.map((rx) => ({
+    id: rx.id,
+    createdAt: rx.createdAt,
+    person: rx.person,
+    language: rx.language,
+    status: rx.status,
+    summary: rx.summary,
+    explanationSummary: rx.explanationSummary,
+    safetyLine: rx.safetyLine,
+    medicines: rx.medicines,
+    notSurePrescription: rx.notSurePrescription,
+    turns: turnsByScan.get(rx.id) ?? [],
+  }));
 
   const newest = entries[0];
   const earlierMedicines = entries.slice(1).flatMap((entry) => entry.medicines);

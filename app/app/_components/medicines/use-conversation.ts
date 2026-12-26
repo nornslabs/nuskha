@@ -66,16 +66,22 @@ export function useConversation(shown: Shown) {
   const audio = useAnswerAudio(key, stored.turns, stored.unheard);
   const pending = stored.pending;
 
+  const scanId = scan?.id ?? null;
+  const scanSecret = scan?.secret ?? "";
+  const scanConvId = scan?.conversationId ?? null;
+  const hasInitialTurns = initialTurns !== undefined;
+
   useEffect(() => {
-    if (!scan) return;
+    if (!scanId) return;
     loadSessionTurns(key);
+    if (hasInitialTurns) return;
     let active = true;
-    const loadFromApi = scan.conversationId
-      ? fetchConversation(scan.conversationId, scan.secret).then(
-          (conv) => conv.scans.find((s) => s.id === scan.id)?.turns ?? null,
+    const loadFromApi = scanConvId
+      ? fetchConversation(scanConvId, scanSecret).then(
+          (conv) => conv.scans.find((s) => s.id === scanId)?.turns ?? null,
         )
-      : scan.secret
-        ? fetchScan(scan).then((res) => res.turns ?? null)
+      : scanSecret
+        ? fetchScan({ id: scanId, secret: scanSecret }).then((res) => res.turns ?? null)
         : Promise.resolve(null);
     void loadFromApi
       .then((turns) => {
@@ -85,7 +91,7 @@ export function useConversation(shown: Shown) {
     return () => {
       active = false;
     };
-  }, [scan, key, language]);
+  }, [scanId, scanSecret, scanConvId, hasInitialTurns, key, language]);
 
   function send(text: string) {
     if (!text.trim() || pending) return;

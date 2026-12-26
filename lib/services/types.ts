@@ -138,6 +138,7 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
+  listScanTurnsForScans(scanIds: string[]): Promise<ScanTurnRecord[]>;
   createConversation(id?: string, userId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;

@@ -383,6 +383,18 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
   },
 
+  async listScanTurnsForScans(scanIds: string[]) {
+    if (scanIds.length === 0) return [];
+    const result = await createAdminClient()
+      .from("scan_turns")
+      .select("*")
+      .in("scan_id", scanIds)
+      .order("created_at", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list scan turns for scans", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
+  },
+
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
     const result = await createAdminClient()
       .from("call_attempts")

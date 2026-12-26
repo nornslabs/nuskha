@@ -33,11 +33,14 @@ export function PlayActions({ player, scan, medicines = [], person, safetyLine, 
   const [callNote, setCallNote] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
 
+  const scanId = scan?.id ?? null;
+  const scanSecret = scan?.secret ?? "";
+
   useEffect(() => {
-    if (!scan) return;
+    if (!scanId) return;
     let active = true;
-    void fetch(`/api/scan/${scan.id}/call`, {
-      headers: { "x-prescription-secret": scan.secret },
+    void fetch(`/api/scan/${scanId}/call/status`, {
+      headers: scanSecret ? { "x-prescription-secret": scanSecret } : {},
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { callingEnabled?: boolean } | null) => {
@@ -47,7 +50,7 @@ export function PlayActions({ player, scan, medicines = [], person, safetyLine, 
     return () => {
       active = false;
     };
-  }, [scan]);
+  }, [scanId, scanSecret]);
 
   async function triggerCall() {
     if (!scan) return;

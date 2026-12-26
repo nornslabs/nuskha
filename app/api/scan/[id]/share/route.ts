@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
+import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
 import {
@@ -43,10 +44,23 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const personParam = url.searchParams.has("person") ? url.searchParams.get("person") : undefined;
 
   try {
-    const prepared = await prepareFamilyAudio(id, secret, personParam, user.id);
+    const prepared = await runWithSarvamContext(
+      { route: "/api/scan/[id]/share", scanId: id },
+      () => prepareFamilyAudio(id, secret, personParam, user.id),
+    );
     if (!prepared) return Response.json({ error: "not_found" }, { status: 404 });
 
     if (url.searchParams.get("download") === "1" && prepared.mode === "combined") {
+      if (prepared.data) {
+        return new Response(new Uint8Array(prepared.data), {
+          status: 200,
+          headers: {
+            "Content-Type": prepared.contentType || "audio/mp4",
+            "Content-Disposition": `attachment; filename="${prepared.filename}"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
       const file = await getServices().storage.read(prepared.audioPath);
       if (!file) return Response.json({ error: "not_found" }, { status: 404 });
       return new Response(file.body, {
@@ -59,7 +73,9 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       });
     }
 
-    return Response.json(prepared, { headers: { "Cache-Control": "no-store" } });
+    const { data: _omitted, ...jsonPrepared } = prepared.mode === "combined" ? prepared : { ...prepared, data: undefined };
+    void _omitted;
+    return Response.json(jsonPrepared, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);
   }

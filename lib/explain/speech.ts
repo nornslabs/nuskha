@@ -41,6 +41,13 @@ function cacheIdentity(text: string, language: string, voice: string, pace: numb
   return { key, path: owner ? `prescriptions/${owner}/speech-${key}.wav` : `speech-cache/${key}.wav` };
 }
 
+/** Computes the speech cache storage path for a prescription clip so share can reuse it. */
+export function speechClipStoragePath(rawText: string, language: keyof typeof VOICE_BY_LANGUAGE, pace: number, ownerId: string): string {
+  const text = speechText(rawText);
+  const voice = VOICE_BY_LANGUAGE[language];
+  return cacheIdentity(text, language, voice, pace, ownerId).path;
+}
+
 function binary(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const result = new Uint8Array(new ArrayBuffer(bytes.byteLength));
   result.set(bytes);

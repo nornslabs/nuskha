@@ -29,9 +29,14 @@ function openKeptCopy({ id }: api.Scan, cause: unknown, { show, fallBack }: Pick
 }
 
 export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId }: Poll) {
+  const scanId = scan?.id ?? null;
+  const scanSecret = scan?.secret ?? "";
+  const scanConversationId = scan?.conversationId ?? null;
+  const scanHydrated = Boolean(scan?.hydrated);
+
   useEffect(() => {
-    if (!scan || offlineOpened || scan.hydrated) return;
-    const current = scan;
+    if (!scanId || offlineOpened || scanHydrated) return;
+    const current: api.Scan = { id: scanId, secret: scanSecret, conversationId: scanConversationId };
     let active = true;
 
     async function run() {
@@ -72,5 +77,5 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
     return () => {
       active = false;
     };
-  }, [scan, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId]);
+  }, [scanId, scanSecret, scanHydrated, offlineOpened, restart, show, explain, fallBack, onSaved, onConversationId]);
 }
