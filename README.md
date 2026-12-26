@@ -6,10 +6,6 @@ Point your phone at a prescription. Nuskha checks that it is a real prescription
 
 Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026.
 
-- **Live App:** `[Add deployed Vercel URL here]` *(tested on mobile & desktop)*
-- **90s Demo Video:** `[Add demo video link here (#161)]`
-- **Specs:** [docs/specs/README.md](docs/specs/README.md) · **Safety rules:** [00-product-rules.md](docs/specs/00-product-rules.md)
-
 ---
 
 ## The problem
@@ -105,7 +101,7 @@ sequenceDiagram
 
 ---
 
-## What Nuskha does (Product table)
+## What Nuskha does
 
 | Capability | What it does |
 |---|---|
@@ -191,62 +187,6 @@ Nuskha does not diagnose, prescribe, calculate doses, check drug interactions, o
 
 ---
 
-## Setup (one command from a clean clone)
+## Setup & Contributing
 
-### Prerequisites
-
-- Node.js 22.12+
-- `pnpm` (12.23.0 via `corepack enable`)
-
-### Quick start (local in-memory fakes, no external keys required)
-
-```bash
-git clone https://github.com/nornslabs/nuskha.git && cd nuskha && cp .env.example .env.local && echo "NUSKHA_FAKES=1" >> .env.local && pnpm dev
-```
-
-Open [http://localhost:3000](http://localhost:3000). With `NUSKHA_FAKES=1`, Sarvam, Supabase, and Blob storage run against in-memory fakes.
-
-### Full production / live setup
-
-1. Create a **Supabase** project, copy `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_DB_URL` into `.env.local`, then run:
-   ```bash
-   pnpm db:migrate
-   ```
-2. Create a **private Vercel Blob** store and set `BLOB_READ_WRITE_TOKEN`.
-3. Set `SARVAM_API_KEY` and `NEXT_PUBLIC_APP_URL` (use an `https://` URL or ngrok tunnel for live calling webhooks).
-4. Optional: set `DEMO_MODE=1` for ready-made demo fixtures, and `SARVAM_VOICE_AGENTS_*` env vars (listed in [`.env.example`](.env.example)) for outbound calls.
-5. Start the app:
-   ```bash
-   pnpm dev
-   ```
-
-### Commands
-
-```bash
-pnpm dev             # start Next.js dev server (installs deps if missing)
-pnpm build           # production build
-pnpm start           # serve production build
-pnpm lint            # ESLint
-pnpm typecheck       # next typegen + tsc --noEmit
-pnpm test            # Vitest suite (552 tests on fakes)
-pnpm safety          # safety unit + Playwright checks
-pnpm eval            # real-prescription accuracy, gate & speed eval (requires samples/eval/labels.json)
-pnpm db:migrate      # apply pending Supabase migrations
-```
-
-## Project layout
-
-```text
-app/            Next.js App Router pages (/app, /conversations, /login, /s/[token], /health) and API routes
-lib/sarvam/     Sarvam AI clients (gate, extract, explain, ask, TTS, STT, Voice Agents)
-lib/services/   Supabase Postgres + Vercel Blob service implementations and types
-lib/fakes/      In-memory fakes for tests and local offline development
-lib/calls/      Reminder scheduling, outbound calling, and webhook escalation workflow
-lib/explain/    Plain-language medicine explanation and safety verification
-lib/ask/        Grounded Q&A workflow
-lib/share/      Family audio concatenation and 48h share links
-supabase/       Database migrations and RLS policies
-tests/          Vitest API/contract/safety/eval suites and Playwright E2E specs
-eval/           Evaluation runner and label format
-docs/           Phase specs, design screenshots, and agent guides
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local quick start (`NUSKHA_FAKES=1`), full Supabase/Vercel/Sarvam setup, commands, and project layout.
