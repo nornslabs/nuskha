@@ -1,5 +1,6 @@
 // What is saved on this phone: opening, naming and deleting it.
-import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import type { SavedPrescription } from "@/lib/records";
 import { deleteClips } from "@/lib/saved/clip-store";
 import {
   clearSavedPrescriptions,
@@ -17,9 +18,49 @@ import { deleteFromServer } from "./pending-deletes";
 import type { Explain } from "./use-explain";
 import { BLANK_VIEW, type Show } from "./view";
 
-/** The list, newest first. */
+function fromServerPrescription(rx: SavedPrescription): DeviceSavedPrescription {
+  return {
+    id: rx.id,
+    secret: "",
+    conversationId: rx.conversationId ?? null,
+    createdAt: rx.createdAt,
+    person: rx.person,
+    language: rx.language,
+    summary: rx.explanationSummary ?? rx.summary,
+    safetyLine: rx.safetyLine ?? "",
+    medicines: rx.medicines,
+    clips: {},
+    messages: rx.messages,
+    notSurePrescription: rx.notSurePrescription,
+  };
+}
+
+/** The list, newest first, hydrated from the database. */
 export function useSavedItems() {
   const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/conversations")
+      .then((res) => (res.ok ? (res.json() as Promise<{ prescriptions?: SavedPrescription[] }>) : null))
+      .then((data) => {
+        if (!active || !data?.prescriptions) return;
+        const fromDb = data.prescriptions.map(fromServerPrescription);
+        setSavedItems((local) => {
+          const byId = new Map(fromDb.map((item) => [item.id, item]));
+          for (const item of local) {
+            if (!byId.has(item.id)) byId.set(item.id, item);
+            else if (item.secret) byId.set(item.id, { ...byId.get(item.id)!, ...item });
+          }
+          return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return { savedItems, setSavedItems };
 }
 
@@ -39,7 +80,12 @@ export function useSavedCopies(needs: Needs) {
 
   function openSaved(item: DeviceSavedPrescription) {
     generationRef.current += 1;
-    const opened = { id: item.id, secret: item.secret };
+    const opened = {
+      id: item.id,
+      secret: item.secret,
+      conversationId: item.conversationId ?? null,
+      hydrated: true,
+    };
     const outdated = needsExplaining(item, savedLanguage());
     api.saveScan(opened);
     setScan(opened);

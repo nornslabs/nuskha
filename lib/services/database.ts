@@ -383,6 +383,18 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
   },
 
+  async listScanTurnsForScans(scanIds: string[]) {
+    if (scanIds.length === 0) return [];
+    const result = await createAdminClient()
+      .from("scan_turns")
+      .select("*")
+      .in("scan_id", scanIds)
+      .order("created_at", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list scan turns for scans", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
+  },
+
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
     const result = await createAdminClient()
       .from("call_attempts")
@@ -443,6 +455,21 @@ export const supabaseDatabase: DatabaseService = {
       .order("id", { referencedTable: "messages" });
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list conversation scans", result);
+    return (result.data ?? []).map(toSavedPrescription);
+  },
+
+  async listUserPrescriptions(userId) {
+    if (!UUID.test(userId)) return [];
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("*, medicines(*), messages(*)")
+      .eq("user_id", userId)
+      .eq("status", "ready")
+      .order("created_at", { ascending: false })
+      .order("position", { referencedTable: "medicines" })
+      .order("id", { referencedTable: "messages" });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list user prescriptions", result);
     return (result.data ?? []).map(toSavedPrescription);
   },
 

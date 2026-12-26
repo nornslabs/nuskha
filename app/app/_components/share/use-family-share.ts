@@ -85,9 +85,9 @@ function useBuiltAudio({ scan, person, request, onFail, wanted }: Asked) {
   const [audio, setAudio] = useState(() => (id ? built.get(id) : undefined));
 
   useEffect(() => {
-    if (!id || !secret || wanted !== person || audio?.person === wanted) return;
+    if (!id || wanted !== person || audio?.person === wanted) return;
     let active = true;
-    buildOnce({ id, secret }, wanted).then(
+    buildOnce({ id, secret: secret ?? "" }, wanted).then(
       (next) => {
         if (!active) return;
         built.set(id, next);

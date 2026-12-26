@@ -138,10 +138,12 @@ export type DatabaseService = Service & {
   recordDailyFamilyAlert(prescriptionId: string, medicine: string, dayKey: string): Promise<void>;
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
+  listScanTurnsForScans(scanIds: string[]): Promise<ScanTurnRecord[]>;
   createConversation(id?: string, userId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
+  listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
   upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;

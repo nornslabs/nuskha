@@ -4,6 +4,7 @@ import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answ
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
 import { languageSchema, medicineSchema } from "@/lib/records";
+import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import type { UploadFile } from "@/lib/services/types";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -37,7 +38,7 @@ function errorResponse(error: unknown): Response {
   return Response.json({ error: code }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function transcribe(request: Request): Promise<Response> {
+async function transcribe(request: Request, userId: string): Promise<Response> {
   let form: FormData;
   try {
     form = await request.formData();
@@ -71,7 +72,7 @@ async function transcribe(request: Request): Promise<Response> {
       filename: `question-audio.${ext}`,
       contentType: baseType || "application/octet-stream",
     };
-    const result = await transcribeQuestion(id.data, request.headers.get("x-prescription-secret"), file);
+    const result = await transcribeQuestion(id.data, request.headers.get("x-prescription-secret"), file, undefined, userId);
     if (!result) return Response.json({ error: "not_found" }, { status: 404 });
     if (!result.transcript) {
       return Response.json(
@@ -94,7 +95,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "ask");
   if (refusal) return refusal;
-  if (request.headers.get("content-type")?.includes("multipart/form-data")) return transcribe(request);
+  if (request.headers.get("content-type")?.includes("multipart/form-data")) return transcribe(request, user.id);
 
   let body: unknown;
   try {
@@ -109,12 +110,17 @@ export async function POST(request: Request): Promise<Response> {
     const fallback = parsed.data.language && parsed.data.medicines
       ? { language: parsed.data.language, medicines: parsed.data.medicines }
       : undefined;
-    const result = await answerQuestion(
-      parsed.data.id,
-      request.headers.get("x-prescription-secret"),
-      parsed.data.question,
-      fallback,
-      parsed.data.answerLanguage,
+    const result = await runWithSarvamContext(
+      { route: "/api/ask", scanId: parsed.data.id },
+      () =>
+        answerQuestion(
+          parsed.data.id,
+          request.headers.get("x-prescription-secret"),
+          parsed.data.question,
+          fallback,
+          parsed.data.answerLanguage,
+          user.id,
+        ),
     );
     return result
       ? Response.json(result, { headers: { "Cache-Control": "no-store" } })

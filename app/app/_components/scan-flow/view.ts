@@ -35,8 +35,8 @@ export const BLANK_VIEW: ScanView = {
 
 export type Show = (change: Partial<ScanView>) => void;
 
-export function useScanView() {
-  const [view, setView] = useState(BLANK_VIEW);
+export function useScanView(initial: ScanView = BLANK_VIEW) {
+  const [view, setView] = useState(initial);
   const show: Show = useCallback((change) => setView((old) => ({ ...old, ...change })), []);
   return { view, show };
 }

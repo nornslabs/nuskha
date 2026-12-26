@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
 import { PLAY, SEND_PLANE, STOP } from "@/components/design/icons";
@@ -8,6 +8,7 @@ import { Message } from "@/components/design/Message";
 import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import { useSheet } from "../../_nav/navigation";
+import { useApp } from "../app-context";
 import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
@@ -154,7 +155,8 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const sheet = useSheet("medicine");
   const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
-  const [convData, setConvData] = useState<ConversationResponse | null>(null);
+  const { initialConversation } = useApp();
+  const [convData, setConvData] = useState<ConversationResponse | null>(() => initialConversation ?? null);
   const [speakingComparison, setSpeakingComparison] = useState(false);
   const [sheetMedicines, setSheetMedicines] = useState<readonly Medicine[] | null>(null);
   // An answer being heard, or failing, is not the prescription's audio. Nor is
@@ -168,12 +170,16 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   }, [variant, play]);
 
   const activeConvId = shown.scan?.conversationId ?? urlConversationId();
+  const scanId = shown.scan?.id ?? null;
+  const scanSecret = shown.scan?.secret ?? "";
+  const fetchedConvRef = useRef<string | null>(initialConversation?.id ?? null);
 
   useEffect(() => {
-    const scan = shown.scan;
-    if (!scan || !activeConvId) return;
+    if (!scanId || !activeConvId) return;
+    if (fetchedConvRef.current === activeConvId) return;
+    fetchedConvRef.current = activeConvId;
     let active = true;
-    void fetchConversation(activeConvId, scan.secret)
+    void fetchConversation(activeConvId, scanSecret)
       .then((data) => {
         if (active) setConvData(data);
       })
@@ -183,7 +189,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
     return () => {
       active = false;
     };
-  }, [shown.scan, activeConvId]);
+  }, [scanId, scanSecret, activeConvId]);
 
   const busy = own.status === "loading" || own.status === "playing";
   const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;

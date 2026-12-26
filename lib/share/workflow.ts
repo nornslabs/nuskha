@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
-import { EXPRESSIVENESS, speechText } from "@/lib/explain/speech";
+import { EXPRESSIVENESS, speechClipStoragePath, speechText } from "@/lib/explain/speech";
 import { sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
@@ -36,6 +36,7 @@ export type FamilyAudioResult =
       audioPath: string;
       person: string | null;
       bytes: number;
+      data?: Uint8Array;
     }
   | {
       mode: "separate";
@@ -84,9 +85,9 @@ async function synthesizeWav(text: string, language: Language): Promise<Buffer> 
   return Buffer.from(base64, "base64");
 }
 
-async function authorizedPrescription(id: string, secret: string | null): Promise<SavedPrescription | null> {
+async function authorizedPrescription(id: string, secret: string | null, userId?: string | null): Promise<SavedPrescription | null> {
   const prescription = await getServices().database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready") throw new ShareWorkflowError("not_ready");
   return prescription;
 }
@@ -95,10 +96,15 @@ async function cachedWav(
   path: string,
   text: string,
   language: Language,
+  fallbackPath?: string,
 ): Promise<Buffer> {
   const { storage } = getServices();
   const existing = await storage.read(path);
   if (existing) return readStreamBytes(existing.body);
+  if (fallbackPath) {
+    const cachedSpeech = await storage.read(fallbackPath);
+    if (cachedSpeech) return readStreamBytes(cachedSpeech.body);
+  }
   const wav = await synthesizeWav(text, language);
   await storage.save(path, new Uint8Array(wav), "audio/wav", { ttlDays: 2 }).catch(() => {});
   return wav;
@@ -113,8 +119,9 @@ export async function prepareFamilyAudio(
   id: string,
   secret: string | null,
   person?: string | null,
+  userId?: string | null,
 ): Promise<FamilyAudioResult | null> {
-  const prescription = await authorizedPrescription(id, secret);
+  const prescription = await authorizedPrescription(id, secret, userId);
   if (!prescription) return null;
 
   const { database, storage } = getServices();
@@ -128,7 +135,7 @@ export async function prepareFamilyAudio(
 
   const existingCombined = await storage.read(audioPath);
   if (existingCombined) {
-    const bytes = (await readStreamBytes(existingCombined.body)).byteLength;
+    const buffer = await readStreamBytes(existingCombined.body);
     const isWav = existingCombined.contentType === "audio/wav";
     return {
       mode: "combined",
@@ -136,7 +143,8 @@ export async function prepareFamilyAudio(
       contentType: existingCombined.contentType || "audio/mp4",
       audioPath,
       person: nextPerson,
-      bytes,
+      bytes: buffer.byteLength,
+      data: buffer,
     };
   }
 
@@ -158,11 +166,17 @@ export async function prepareFamilyAudio(
           paths.medicine(index),
           medicine.spokenSentence,
           prescription.language,
+          speechClipStoragePath(medicine.spokenSentence, prescription.language, 1, prescription.id),
         );
         return { label: medicine.name.value ?? "Medicine", wav };
       }),
     ),
-    cachedWav(paths.safety, safetyLine, prescription.language),
+    cachedWav(
+      paths.safety,
+      safetyLine,
+      prescription.language,
+      speechClipStoragePath(safetyLine, prescription.language, 1, prescription.id),
+    ),
   ]);
 
   const clips: Array<{ label: string; wav: Buffer }> = [
@@ -181,6 +195,7 @@ export async function prepareFamilyAudio(
       audioPath,
       person: nextPerson,
       bytes: stitched.data.byteLength,
+      data: stitched.data,
     };
   } catch {
     const separateClips: SeparateClip[] = clips.map((c) => ({
@@ -203,8 +218,9 @@ export async function createShareLink(
   id: string,
   secret: string | null,
   person?: string | null,
+  userId?: string | null,
 ): Promise<ShareLinkCreated | null> {
-  const prepared = await prepareFamilyAudio(id, secret, person);
+  const prepared = await prepareFamilyAudio(id, secret, person, userId);
   if (!prepared) return null;
 
   const token = randomBytes(18).toString("base64url");
@@ -245,10 +261,10 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
 }
 
 /** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
-export async function deletePrescriptionData(id: string, secret: string | null): Promise<boolean> {
+export async function deletePrescriptionData(id: string, secret: string | null, userId?: string | null): Promise<boolean> {
   const { database } = getServices();
   const prescription = await database.findPrescription(id);
-  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return false;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return false;
 
   const paths = new Set<string>();
   if (prescription.photoPath) paths.add(prescription.photoPath);

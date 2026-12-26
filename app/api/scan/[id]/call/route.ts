@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
-import { CallWorkflowError, getConsentSummary, placeFamilyCall, placePatientCall, saveConsent } from "@/lib/calls/workflow";
+import { CallWorkflowError, placeFamilyCall, placePatientCall, saveConsent } from "@/lib/calls/workflow";
 import { errorCode } from "@/lib/errors";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -29,22 +29,6 @@ function errorResponse(error: unknown): Response {
   return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function GET(request: Request, context: RouteContext): Promise<Response> {
-  const user = await getSessionUser(request);
-  if (!user) return unauthorizedResponse();
-  const refusal = await refuseVisitor(request, "files");
-  if (refusal) return refusal;
-  const { id } = await context.params;
-  try {
-    const summary = await getConsentSummary(id, request.headers.get("x-prescription-secret"));
-    return summary
-      ? Response.json(summary, { headers: { "Cache-Control": "no-store" } })
-      : Response.json({ error: "not_found" }, { status: 404 });
-  } catch (error) {
-    return errorResponse(error);
-  }
-}
-
 export async function PUT(request: Request, context: RouteContext): Promise<Response> {
   const user = await getSessionUser(request);
   if (!user) return unauthorizedResponse();
@@ -62,7 +46,7 @@ export async function PUT(request: Request, context: RouteContext): Promise<Resp
   if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
 
   try {
-    const summary = await saveConsent(id, request.headers.get("x-prescription-secret"), parsed.data);
+    const summary = await saveConsent(id, request.headers.get("x-prescription-secret"), parsed.data, user.id);
     return summary
       ? Response.json(summary, { headers: { "Cache-Control": "no-store" } })
       : Response.json({ error: "not_found" }, { status: 404 });
@@ -98,8 +82,8 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   const secret = request.headers.get("x-prescription-secret");
   try {
     const placed = kind === "family"
-      ? await placeFamilyCall(id, secret)
-      : await placePatientCall(id, secret);
+      ? await placeFamilyCall(id, secret, { userId: user.id })
+      : await placePatientCall(id, secret, { userId: user.id });
     return placed
       ? Response.json(placed, { headers: { "Cache-Control": "no-store" } })
       : Response.json({ error: "not_found" }, { status: 404 });

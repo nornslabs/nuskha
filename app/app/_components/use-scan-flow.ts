@@ -21,7 +21,41 @@ export type { ScanStatus } from "./scan-flow/view";
 export type ScanFlowEvents = {
   /** A prescription is on its way: a file was accepted, or a saved one was found. */
   onStart: () => void;
+  initialConversation?: api.ConversationResponse | null;
 };
+
+function initialScanFrom(initialConversation?: api.ConversationResponse | null): api.Scan | null {
+  const newest = initialConversation?.scans[0];
+  if (!initialConversation || !newest) return null;
+  return {
+    id: newest.id,
+    secret: "",
+    conversationId: initialConversation.id,
+    hydrated: true,
+  };
+}
+
+function initialViewFrom(initialConversation?: api.ConversationResponse | null) {
+  const newest = initialConversation?.scans[0];
+  if (!newest) return BLANK_VIEW;
+  return {
+    ...BLANK_VIEW,
+    status: newest.status,
+    summary: newest.summary,
+    explanation:
+      newest.status === "ready"
+        ? {
+            language: newest.language,
+            summary: newest.explanationSummary ?? newest.summary ?? "",
+            safetyLine: newest.safetyLine ?? "",
+            medicines: newest.medicines,
+            notSurePrescription: newest.notSurePrescription,
+            partial: false,
+            turns: newest.turns,
+          }
+        : null,
+  };
+}
 
 export type ScanFlow = ReturnType<typeof useScanFlow>;
 
@@ -121,10 +155,10 @@ function useStartOver(generationRef: RefObject<number>, show: Show, clear: () =>
 }
 
 /** One prescription, from the chosen file to its explanation. */
-export function useScanFlow({ onStart }: ScanFlowEvents) {
-  const [scan, setScan] = useState<api.Scan | null>(null);
+export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
+  const [scan, setScan] = useState<api.Scan | null>(() => initialScanFrom(initialConversation));
   const [restart, setRestart] = useState(0);
-  const { view, show } = useScanView();
+  const { view, show } = useScanView(initialViewFrom(initialConversation));
   const chosenLanguage = useSavedLanguage();
   const language: Language = chosenLanguage ?? "en-IN";
   const { savedItems, setSavedItems } = useSavedItems();

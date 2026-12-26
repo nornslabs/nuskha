@@ -356,14 +356,7 @@ function audioFromUrl(url: string): Clip["load"] {
   };
 }
 
-/**
- * Hydrates persisted scan_turns into the conversation store, merging safely
- * with any live or sessionStorage strip-check turns (preserving thumbnails and badges).
- */
-export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], language: Language) {
-  if (hydratedKeys.has(key)) return;
-  hydratedKeys.add(key);
-  if (records.length === 0) return;
+export function turnsFromRecords(records: readonly ScanTurnRecord[], language: Language): Turn[] {
   const dbTurns: Turn[] = [];
   for (const record of records) {
     dbTurns.push({
@@ -386,6 +379,23 @@ export function hydrateTurns(key: string, records: readonly ScanTurnRecord[], la
       load: record.answerAudioUrl ? audioFromUrl(record.answerAudioUrl) : null,
     });
   }
+  return dbTurns;
+}
+
+/**
+ * Hydrates persisted scan_turns into the conversation store, merging safely
+ * with any live or sessionStorage strip-check turns (preserving thumbnails and badges).
+ */
+export function hydrateTurns(
+  key: string,
+  records: readonly ScanTurnRecord[],
+  language: Language,
+  options?: { force?: boolean },
+) {
+  if (!options?.force && hydratedKeys.has(key)) return;
+  hydratedKeys.add(key);
+  if (records.length === 0) return;
+  const dbTurns = turnsFromRecords(records, language);
   update(key, (old) => {
     if (old.turns.length === 0) {
       return { turns: dbTurns, pending: false, error: null, unheard: null };

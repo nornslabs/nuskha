@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SpeakRequest } from "@/lib/services/types";
-import { secretMatches } from "@/lib/access";
+import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
 import { speak, SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
@@ -41,6 +41,13 @@ function cacheIdentity(text: string, language: string, voice: string, pace: numb
   return { key, path: owner ? `prescriptions/${owner}/speech-${key}.wav` : `speech-cache/${key}.wav` };
 }
 
+/** Computes the speech cache storage path for a prescription clip so share can reuse it. */
+export function speechClipStoragePath(rawText: string, language: keyof typeof VOICE_BY_LANGUAGE, pace: number, ownerId: string): string {
+  const text = speechText(rawText);
+  const voice = VOICE_BY_LANGUAGE[language];
+  return cacheIdentity(text, language, voice, pace, ownerId).path;
+}
+
 function binary(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const result = new Uint8Array(new ArrayBuffer(bytes.byteLength));
   result.set(bytes);
@@ -60,12 +67,13 @@ function audioResponse(body: ReadableStream<Uint8Array>): Response {
 export async function speakPrescriptionClip(input: {
   id: string;
   secret: string | null;
+  userId?: string | null;
   clip: SpeechClip;
   pace: number;
 }): Promise<Response | null> {
   const services = getServices();
   const prescription = await services.database.findPrescription(input.id);
-  if (!prescription || !input.secret || !secretMatches(input.secret, prescription.secretHash)) return null;
+  if (!isAuthorizedPrescription(prescription, input.secret, input.userId)) return null;
 
   const rawText = input.clip.kind === "summary"
     ? prescription.explanationSummary

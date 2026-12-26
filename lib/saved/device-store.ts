@@ -3,6 +3,7 @@ import type { Language, Medicine, Message } from "@/lib/records";
 export type DeviceSavedPrescription = {
   id: string;
   secret: string;
+  conversationId?: string | null;
   createdAt: string;
   person: string | null;
   language: Language;

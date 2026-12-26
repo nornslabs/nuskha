@@ -32,6 +32,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
     const result = await checkMedicineStrip({
       id,
       secret: request.headers.get("x-prescription-secret"),
+      userId: user.id,
       photo: {
         data: buffer,
         filename: file.name || "strip.jpg",

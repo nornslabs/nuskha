@@ -19,9 +19,11 @@ export const sampleAudio = (blob: Blob): FamilyAudio => ({
 type SeparateResponse = { clips?: Array<{ label: string; audioBase64: string; contentType: string }> };
 
 async function share(scan: Scan, query: string, init: RequestInit = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  if (scan.secret) headers["x-prescription-secret"] = scan.secret;
   const response = await fetch(`/api/scan/${scan.id}/share${query}`, {
     ...init,
-    headers: { ...init.headers, "x-prescription-secret": scan.secret },
+    headers,
   });
   if (!response.ok) throw new Error("share_failed");
   return response;

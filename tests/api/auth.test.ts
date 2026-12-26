@@ -8,7 +8,8 @@ import { GET as demoRoute } from "@/app/api/demo/route";
 import { GET as getPrefsRoute, PUT as putPrefsRoute } from "@/app/api/prefs/route";
 import { GET as pollScanRoute } from "@/app/api/scan/[id]/route";
 import { POST as scanRoute } from "@/app/api/scan/route";
-import { fakes } from "@/lib/fakes";
+import { loadConversationForUser } from "@/lib/conversations/load";
+import { fakeServices, fakes } from "@/lib/fakes";
 import { proxy } from "@/proxy";
 
 const USER_A = "11111111-1111-4111-8111-111111111111";
@@ -192,5 +193,54 @@ describe("Supabase Auth & user-owned conversations (#156)", () => {
       new Request("http://localhost/api/prefs", { headers: { "x-test-user-id": USER_B } }),
     );
     expect(await getB.json()).toEqual({ language: null, answerMode: "voice" });
+  });
+
+  test("loadConversationForUser and session-only follow-up Q&A survive refresh without device secret", async () => {
+    const form = new FormData();
+    form.set("file", await photoFile());
+    form.set("language", "en-IN");
+    const scanRes = await scanRoute(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        headers: { "x-real-ip": "203.0.113.50", "x-test-user-id": USER_A },
+        body: form,
+      }),
+    );
+    expect(scanRes.status).toBe(201);
+    const created = (await scanRes.json()) as { id: string; conversationId: string };
+
+    const rx = (await fakeServices.database.findPrescription(created.id))!;
+    await fakeServices.database.savePrescription({
+      ...rx,
+      status: "ready",
+      summary: "Ready",
+      explanationSummary: "Take Metformin after food.",
+    });
+
+    // Simulate a refreshed page / new tab: no x-prescription-secret header, only session user
+    const askRes = await askRoute(
+      new Request("http://localhost/api/ask", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.52",
+          "x-test-user-id": USER_A,
+        },
+        body: JSON.stringify({ id: created.id, question: "When should I take this?" }),
+      }),
+    );
+    expect(askRes.status).toBe(200);
+
+    const loadedA = await loadConversationForUser(created.conversationId, USER_A);
+    expect(loadedA).not.toBeNull();
+    expect(loadedA!.scans).toHaveLength(1);
+    expect(loadedA!.scans[0].explanationSummary).toBe("Take Metformin after food.");
+    expect(loadedA!.scans[0].turns).toHaveLength(1);
+    expect(loadedA!.scans[0].turns[0].questionText).toBe("When should I take this?");
+    expect(loadedA!.scans[0].turns[0].userId).toBe(USER_A);
+    expect(loadedA!.scans[0].turns[0].answerAudioUrl).toMatch(/^data:audio\/wav;base64,/);
+
+    // Another user cannot load the conversation
+    expect(await loadConversationForUser(created.conversationId, USER_B)).toBeNull();
   });
 });

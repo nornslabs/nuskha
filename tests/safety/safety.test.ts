@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { POST as askRoute } from "@/app/api/ask/route";
 import { POST as calendarSync } from "@/app/api/calendar/google/sync/route";
-import { GET as callRoute } from "@/app/api/scan/[id]/call/route";
+import { GET as callRoute } from "@/app/api/scan/[id]/call/status/route";
 import { POST as explainRoute } from "@/app/api/scan/[id]/explain/route";
 import { GET as fileRoute } from "@/app/api/scan/[id]/files/[name]/route";
 import { DELETE as deleteRoute, GET as pollRoute } from "@/app/api/scan/[id]/route";

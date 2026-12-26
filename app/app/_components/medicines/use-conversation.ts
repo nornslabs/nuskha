@@ -1,20 +1,21 @@
 // Asking about the prescription on screen, and hearing the answers.
 import { useEffect, useState } from "react";
 import { TEXT } from "@/lib/text";
+import { useApp } from "../app-context";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { useAnswerMode } from "../../_store/answer-mode";
 import {
   answerHeard,
   clearError,
   hydrateTurns,
-  isHydrated,
   loadSessionTurns,
   sendQuestion,
+  turnsFromRecords,
   useStoredConversation,
   type Turn,
 } from "../../_store/conversation";
 import { PACES, useSpeed } from "../../_store/speed";
-import { fetchScan } from "../scan-api";
+import { fetchConversation, fetchScan } from "../scan-api";
 import { answerFor, sampleTurns } from "./reply";
 import type { Shown } from "./shown";
 
@@ -55,32 +56,56 @@ function useAnswerAudio(key: string, turns: readonly Turn[], unheard: number | n
 /** A sample has no server: it answers with made-up replies. */
 export function useConversation(shown: Shown) {
   const { scan, conversation: key, language } = shown;
-  const seed = scan ? [] : sampleTurns(shown);
+  const { initialConversation } = useApp();
+  const initialTurns = initialConversation?.scans.find((s) => s.id === key)?.turns;
+  const seed = scan
+    ? (initialTurns ? turnsFromRecords(initialTurns, language) : [])
+    : sampleTurns(shown);
   const stored = useStoredConversation(key, seed);
   const [problem, setProblem] = useState<string | null>(null);
   const audio = useAnswerAudio(key, stored.turns, stored.unheard);
   const pending = stored.pending;
 
+  const scanId = scan?.id ?? null;
+  const scanSecret = scan?.secret ?? "";
+  const scanConvId = scan?.conversationId ?? null;
+  const hasInitialTurns = initialTurns !== undefined;
+
   useEffect(() => {
-    if (!scan) return;
+    if (!scanId) return;
     loadSessionTurns(key);
-    if (isHydrated(key)) return;
+    if (hasInitialTurns) return;
     let active = true;
-    void fetchScan(scan)
-      .then((res) => {
-        if (active && res.turns) hydrateTurns(key, res.turns, language);
+    const loadFromApi = scanConvId
+      ? fetchConversation(scanConvId, scanSecret).then(
+          (conv) => conv.scans.find((s) => s.id === scanId)?.turns ?? null,
+        )
+      : scanSecret
+        ? fetchScan({ id: scanId, secret: scanSecret }).then((res) => res.turns ?? null)
+        : Promise.resolve(null);
+    void loadFromApi
+      .then((turns) => {
+        if (active && turns) hydrateTurns(key, turns, language, { force: true });
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [scan, key, language]);
+  }, [scanId, scanSecret, scanConvId, hasInitialTurns, key, language]);
 
   function send(text: string) {
     if (!text.trim() || pending) return;
     setProblem(null);
     clearError(key);
-    void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text.trim()) });
+    void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text.trim()) }).then(() => {
+      if (!scan?.conversationId) return;
+      void fetchConversation(scan.conversationId, scan.secret)
+        .then((conv) => {
+          const turns = conv.scans.find((s) => s.id === scan.id)?.turns;
+          if (turns) hydrateTurns(key, turns, language, { force: true });
+        })
+        .catch(() => {});
+    });
   }
 
   return {

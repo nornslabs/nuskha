@@ -2,7 +2,7 @@ import type { Language, Medicine } from "@/lib/records";
 import type { PrescriptionComparison } from "@/lib/scan/compare";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
-export type Scan = { id: string; secret: string; conversationId?: string | null };
+export type Scan = { id: string; secret: string; conversationId?: string | null; hydrated?: boolean };
 
 export type Explanation = {
   language: Language;
@@ -17,7 +17,7 @@ export type Explanation = {
 export type ScanResponse = {
   id?: string;
   conversationId?: string | null;
-  status: "uploaded" | "checking" | "rejected" | "reading" | "ready" | "failed";
+  status: "uploaded" | "checking" | "rejected" | "reading" | "explaining" | "ready" | "failed";
   summary: string | null;
   timedOut: boolean;
   notSurePrescription: boolean;
@@ -90,19 +90,26 @@ export function savedConversationId(): string | null {
 
 export function saveConversationId(id: string | null | undefined) {
   if (typeof window === "undefined" || !id) return;
-  setUrlParam("conversation_id", id);
+  const target = `/conversations/${encodeURIComponent(id)}`;
+  if (window.location.pathname !== target) {
+    window.history.replaceState(window.history.state, "", target);
+  }
 }
 
 export function forgetConversationId() {
   if (typeof window === "undefined") return;
-  setUrlParam("conversation_id", null);
-  setUrlParam("conversation", null);
+  if (window.location.pathname.startsWith("/conversations/")) {
+    window.history.replaceState(window.history.state, "", "/app");
+  }
 }
 
 export function saveScan(scan: Scan) {
   activeScan = scan;
-  if (scan.conversationId) saveConversationId(scan.conversationId);
-  setUrlParam("scan", scan.id);
+  if (scan.conversationId) {
+    saveConversationId(scan.conversationId);
+  } else {
+    setUrlParam("scan", scan.id);
+  }
 }
 
 export function forgetScan() {

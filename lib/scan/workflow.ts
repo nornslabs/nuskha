@@ -143,14 +143,11 @@ export async function createScan(input: {
   return { ...resultFor({ ...prescription, messages: [] }, state), secret };
 }
 
-function validateSecret(prescription: SavedPrescription | null, secret: string | null): prescription is SavedPrescription {
-  return Boolean(prescription && secret && secretMatches(secret, prescription.secretHash));
-}
-
-async function loadAuthorizedScan(id: string, secret: string | null) {
+async function loadAuthorizedScan(id: string, secret: string | null, userId?: string | null) {
   const services = getServices();
   const prescription = await services.database.findPrescription(id);
-  if (!validateSecret(prescription, secret)) return null;
+  if (!prescription || !secret || !secretMatches(secret, prescription.secretHash)) return null;
+  if (prescription.userId && userId && prescription.userId !== userId) return null;
   const workflow = await services.database.findScanWorkflow(id);
   return workflow ? { services, prescription, state: workflow.state } : null;
 }
@@ -322,8 +319,8 @@ async function pollReadStep(
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, ready), nextState);
 }
 
-export async function pollScan(id: string, secret: string | null): Promise<ScanResult | null> {
-  const scan = await loadAuthorizedScan(id, secret);
+export async function pollScan(id: string, secret: string | null, userId?: string | null): Promise<ScanResult | null> {
+  const scan = await loadAuthorizedScan(id, secret, userId);
   if (!scan) return null;
   if (isTerminal(scan.prescription.status)) {
     const rejectionExpired = Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS;
@@ -377,8 +374,8 @@ export async function authorizeScan(id: string, secret: string | null): Promise<
   return scan ? statusResult(scan.prescription, scan.state) : null;
 }
 
-export async function confirmReadAnyway(id: string, secret: string | null, confirmed: boolean): Promise<ScanResult | null> {
-  const scan = await loadAuthorizedScan(id, secret);
+export async function confirmReadAnyway(id: string, secret: string | null, confirmed: boolean, userId?: string | null): Promise<ScanResult | null> {
+  const scan = await loadAuthorizedScan(id, secret, userId);
   if (!scan) return null;
   if (
     !confirmed || scan.prescription.status !== "rejected" ||
@@ -404,8 +401,8 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   return statusResult(saved, state);
 }
 
-export async function retryTimedOutScan(id: string, secret: string | null): Promise<ScanResult | null> {
-  const scan = await loadAuthorizedScan(id, secret);
+export async function retryTimedOutScan(id: string, secret: string | null, userId?: string | null): Promise<ScanResult | null> {
+  const scan = await loadAuthorizedScan(id, secret, userId);
   if (!scan) return null;
   if (isTerminal(scan.prescription.status) || !timedOut(scan.prescription, scan.state)) {
     throw new ScanRequestError("retry_not_available");

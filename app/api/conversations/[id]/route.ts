@@ -32,21 +32,27 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const entries = await Promise.all(
-    scans.map(async (rx) => ({
-      id: rx.id,
-      createdAt: rx.createdAt,
-      person: rx.person,
-      language: rx.language,
-      status: rx.status,
-      summary: rx.summary,
-      explanationSummary: rx.explanationSummary,
-      safetyLine: rx.safetyLine,
-      medicines: rx.medicines,
-      notSurePrescription: rx.notSurePrescription,
-      turns: await database.listScanTurns(rx.id),
-    })),
-  );
+  const allTurns = await database.listScanTurnsForScans(scans.map((rx) => rx.id));
+  const turnsByScan = new Map<string, typeof allTurns>();
+  for (const turn of allTurns) {
+    const list = turnsByScan.get(turn.scanId) ?? [];
+    list.push(turn);
+    turnsByScan.set(turn.scanId, list);
+  }
+
+  const entries = scans.map((rx) => ({
+    id: rx.id,
+    createdAt: rx.createdAt,
+    person: rx.person,
+    language: rx.language,
+    status: rx.status,
+    summary: rx.summary,
+    explanationSummary: rx.explanationSummary,
+    safetyLine: rx.safetyLine,
+    medicines: rx.medicines,
+    notSurePrescription: rx.notSurePrescription,
+    turns: turnsByScan.get(rx.id) ?? [],
+  }));
 
   // Compare newest scan against all earlier scans in the same conversation.
   const newest = entries[0];

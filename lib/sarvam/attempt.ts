@@ -1,7 +1,15 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { SarvamAIError, SarvamAITimeoutError } from "sarvamai";
 import { getServices } from "@/lib/services";
 import type { RateLimit } from "@/lib/services/types";
+
+type SarvamLogContext = { route: string; scanId?: string };
+const logContext = new AsyncLocalStorage<SarvamLogContext>();
+
+export function runWithSarvamContext<T>(ctx: SarvamLogContext, fn: () => Promise<T>): Promise<T> {
+  return logContext.run(ctx, fn);
+}
 
 /** R1.10: the waits before the first and the second retry. */
 const RETRY_DELAYS_MS = [2_000, 6_000];
@@ -85,6 +93,10 @@ export async function attempt<T extends Ids>(
     const startedAt = Date.now();
     try {
       const result = await send();
+      const ctx = logContext.getStore();
+      if (ctx) {
+        console.info(`sarvam: route=${ctx.route} scan=${ctx.scanId ?? "none"} ms=${Date.now() - startedAt}`);
+      }
       logSuccess(operation, startedAt, result);
       return result;
     } catch (error) {
