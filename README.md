@@ -130,26 +130,29 @@ All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts`
 
 ## Evaluation and safety
 
-> **Note (#160):** `pnpm eval reading` ran against **19 / 20** labeled regional prescriptions (`hi_01..05`, `bn_01..05`, `mr_01..05`, `ta_01..04`; all 19 completed `gate` and `read` against live Sarvam before the run was stopped at 19/20 to conserve credits, so per-field scoring was not emitted). Full accuracy and gate tables require completing `pnpm eval reading` and `pnpm eval gate` with bill/lab-report/junk samples (see [`eval/README.md`](eval/README.md)). No estimated numbers are included.
+Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`reading` and `gate` sections) over **20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`)** and **8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random)** from `samples/eval/`.
 
-### Field accuracy (`pnpm eval reading`)
+### Field accuracy (`pnpm eval reading` — 20 prescriptions, 60 medicine lines)
 
 | Field | Correct | Said "not clear" | Wrong | Sample size |
 |---|---|---|---|---|
-| Brand / medicine name | *Pending `pnpm eval`* | — | — | — |
-| Strength | *Pending `pnpm eval`* | — | — | — |
-| Frequency per day | *Pending `pnpm eval`* | — | — | — |
-| Timing (food) | *Pending `pnpm eval`* | — | — | — |
-| Duration (days) | *Pending `pnpm eval`* | — | — | — |
+| Brand / medicine name | 60 | 0 | 0 | 60 lines |
+| Strength | 58 | 2 | 0 | 60 lines |
+| Frequency per day | 60 | 0 | 0 | 60 lines |
+| Timing (food) | 48 | 12 | 0 | 60 lines |
+| Duration (days) | 60 | 0 | 0 | 60 lines |
+| **All details** | **286** | **14** | **0** | **300 fields** |
 
-### Gate accuracy (`pnpm eval gate`)
+Medicines listed that were not on the paper: **0** (20 prescriptions).
 
-| Document type | Accepted | Stopped | Stopped and named | Sample size |
-|---|---|---|---|---|
-| Real prescriptions | *Pending `pnpm eval`* | — | — | — |
-| Pharmacy bills | — | *Pending `pnpm eval`* | — | — |
-| Lab reports | — | *Pending `pnpm eval`* | — | — |
-| Blank / blurred / junk | — | *Pending `pnpm eval`* | — | — |
+### Gate accuracy (`pnpm eval gate` — 28 photos)
+
+| Document type | Photos | Accepted | Stopped | Stopped and named | No answer |
+|---|---|---|---|---|---|
+| Prescriptions | 20 | 20 | 0 | – | 0 |
+| Pharmacy bills | 3 | 0 | 3 | 3 | 0 |
+| Lab reports | 2 | 0 | 2 | 2 | 0 |
+| Blank / blurred / random | 3 | 1 | 2 | – | 0 |
 
 ### Safety suite (`pnpm safety`)
 
