@@ -68,7 +68,7 @@ Scores are not probabilities and are never shown as percentages.
 ### Languages
 Eleven, because every one must be both readable and hearable: English `en-IN` (`ishita_en_medical`), Hindi `hi-IN` (`ritu_hi_medical`), Bengali `bn-IN` (`roopa_bn_conversational`), Marathi `mr-IN` (`ishita_mr_conversational`), Tamil `ta-IN` (`gokul_ta_narration`), Telugu `te-IN` (`kavitha_te_conversation`), Kannada `kn-IN` (`chaitra_kn_conversation`), Gujarati `gu-IN` (`pooja_gu_conversational`), Punjabi `pa-IN` (`anand_pa_conversation`), Malayalam `ml-IN` and Odia `od-IN` (voice to be checked).
 
-A speaker of each language approves its voice. For Malayalam and Odia, find a v4 Flash voice in Sarvam's catalogue, else use `bulbul:v3`. The three demo languages are English, Hindi and Tamil. App labels are English for now and live in one place for later translation; explanations, answers and audio use the chosen language.
+A speaker of each language approves its voice. For Malayalam and Odia, find a v4 Flash voice in Sarvam's catalogue, else use `bulbul:v4-flash`. The three demo languages are English, Hindi and Tamil. App labels are English for now and live in one place for later translation; explanations, answers and audio use the chosen language.
 
 ### Privacy
 - **P1.** The photo is deleted within 24 hours.

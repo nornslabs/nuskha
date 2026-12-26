@@ -120,7 +120,7 @@ sequenceDiagram
 | `sarvam-vision-v1` | Structured prescription extraction |
 | `sarvam-105b` | Plain-language medicine explanations |
 | `sarvam-105b-conversations` | Grounded follow-up Q&A |
-| `bulbul:v4-flash` / `bulbul:v3` | Text-to-speech clips and stitched family audio |
+| `bulbul:v4-flash` | Text-to-speech clips and stitched family audio |
 | `saaras:v4` | Speech-to-text for spoken questions |
 | Sarvam Voice Agents | Outbound patient reminder calls and family escalation calls |
 
