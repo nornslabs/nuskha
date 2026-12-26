@@ -515,10 +515,11 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map((row) => camelKeys(row) as ReminderRecord);
   },
 
-  async createConversation(id, userId) {
+  async createConversation(id, userId, sessionId) {
     const row: Record<string, unknown> = {};
     if (id && UUID.test(id)) row.id = id;
     if (userId) row.user_id = userId;
+    if (sessionId) row.session_id = sessionId;
     const query = row.id
       ? createAdminClient().from("conversations").upsert(row, { onConflict: "id", ignoreDuplicates: true })
       : createAdminClient().from("conversations").insert(row);

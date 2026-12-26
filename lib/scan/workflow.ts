@@ -74,6 +74,7 @@ export async function createScan(input: {
   person?: string | null;
   conversationId?: string | null;
   userId?: string | null;
+  sessionId?: string | null;
 }): Promise<ScanResult> {
   const language = input.language || "en-IN";
   if (!LANGUAGES.has(language as Language)) throw new ScanRequestError("bad_language");
@@ -93,7 +94,11 @@ export async function createScan(input: {
     const ownedExistingConv =
       existingConv && (!userId || !existingConv.userId || existingConv.userId === userId) ? existingConv : null;
     const targetConvId = existingConv && !ownedExistingConv ? undefined : (requestedConvId ?? undefined);
-    const conversation = ownedExistingConv ?? (await services.database.createConversation(targetConvId, userId ?? undefined));
+    const conversation = ownedExistingConv ?? (await services.database.createConversation(
+      targetConvId,
+      userId ?? undefined,
+      input.sessionId ?? undefined,
+    ));
     conversationId = conversation.id;
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? (error as { code: string | number }).code : null;

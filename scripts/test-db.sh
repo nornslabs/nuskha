@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 
 name="nuskha-testdb-$$"
 secret="local-test-secret-not-used-anywhere-else"
+user_id="00000000-0000-4000-8000-000000000001"
+session_id="00000000-0000-4000-8000-000000000002"
 
 cleanup() {
   docker rm -f "$name-rest" "$name-db" >/dev/null 2>&1 || true
@@ -41,6 +43,19 @@ create role service_role nologin bypassrls;
 create role authenticator login noinherit password 'authenticator';
 grant anon, authenticated, service_role to authenticator;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- What the migrations use of Supabase Auth, which a bare Postgres does not have.
+create schema auth;
+create table auth.users (id uuid primary key);
+create table auth.sessions (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade
+);
+create function auth.uid() returns uuid language sql stable as
+  \$\$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid \$\$;
+grant usage on schema auth to anon, authenticated, service_role;
+insert into auth.users values ('$user_id');
+insert into auth.sessions values ('$session_id', '$user_id');
 SQL
   if [ "$1" = "open-defaults" ]; then
     sql <<SQL
@@ -67,7 +82,51 @@ SQL
   done
 
   echo "== migrations on a database with $1"
-  NUSKHA_TEST_POSTGREST_URL="$url" NUSKHA_TEST_JWT_SECRET="$secret" pnpm exec vitest run tests/db
+  NUSKHA_TEST_POSTGREST_URL="$url" NUSKHA_TEST_JWT_SECRET="$secret" \
+    NUSKHA_TEST_USER_ID="$user_id" NUSKHA_TEST_SESSION_ID="$session_id" pnpm exec vitest run tests/db
+
+  # Logging out removes the session row. The conversation stays, unlinked.
+  sql <<SQL
+do \$\$
+declare kept int;
+begin
+  delete from auth.sessions where id = '$session_id';
+  select count(*) into kept from public.conversations where user_id = '$user_id' and session_id is null;
+  if kept = 0 then
+    raise exception 'deleting a session did not leave its conversation behind';
+  end if;
+end \$\$;
+SQL
+  echo "a conversation outlives its login session"
+
+  # A clip made for one prescription goes with it. A shared clip has no parent.
+  sql <<SQL
+do \$\$
+declare
+  rx uuid := gen_random_uuid();
+  gone uuid := gen_random_uuid();
+begin
+  insert into public.prescriptions (id, created_at, secret_hash, language, status, not_sure_prescription, user_id)
+  values (rx, now(), 'h', 'en-IN', 'ready', false, '$user_id');
+  perform public.claim_speech_cache(repeat('a', 64), 'prescriptions/' || rx || '/speech-a.wav', gen_random_uuid(), 60);
+  perform public.claim_speech_cache(repeat('b', 64), 'speech-cache/b.wav', gen_random_uuid(), 60);
+  -- A clip can finish after its prescription was deleted; that must not fail.
+  perform public.claim_speech_cache(repeat('c', 64), 'prescriptions/' || gone || '/speech-c.wav', gen_random_uuid(), 60);
+  if (select prescription_id from public.speech_cache where cache_key = repeat('a', 64)) is distinct from rx then
+    raise exception 'an owned clip was not linked to its prescription';
+  end if;
+  delete from public.prescriptions where id = rx;
+  if exists (select 1 from public.speech_cache where cache_key = repeat('a', 64)) then
+    raise exception 'deleting a prescription left its clip behind';
+  end if;
+  if (select count(*) from public.speech_cache
+      where cache_key in (repeat('b', 64), repeat('c', 64)) and prescription_id is null) <> 2 then
+    raise exception 'unowned clips should stay, unlinked';
+  end if;
+  delete from public.speech_cache where cache_key in (repeat('b', 64), repeat('c', 64));
+end \$\$;
+SQL
+  echo "a speech clip goes with its prescription"
 
   # Second line of defence: even if a browser role were granted a table by
   # mistake, row level security with no policies still shows and takes nothing.

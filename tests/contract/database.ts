@@ -1,13 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "vitest";
+import type { Prescription } from "@/lib/records";
 import type { DatabaseService } from "@/lib/services/types";
 import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
 
-/** What any database service, fake or real, has to do. */
-export function databaseContract(database: () => DatabaseService) {
+/**
+ * What any database service, fake or real, has to do. `owner` is merged into
+ * every prescription, for a database that requires one to have a user.
+ * `sessionId` is a login session of that user.
+ */
+export function databaseContract(database: () => DatabaseService, owner: Partial<Prescription> = {}, sessionId: string = randomUUID()) {
+  const owned = (changes: Partial<Prescription> = {}) => aPrescription({ ...owner, ...changes });
+
+  describe("conversations", () => {
+    test("keeps the login session a conversation was started in", async () => {
+      const userId = owner.userId ?? randomUUID();
+
+      const created = await database().createConversation(undefined, userId, sessionId);
+
+      expect(await database().findConversation(created.id)).toMatchObject({ userId, sessionId });
+    });
+  });
+
   describe("prescriptions", () => {
     test("reads back a saved prescription with its medicines in order", async () => {
-      const prescription = aPrescription({
+      const prescription = owned({
         medicines: [aMedicine("Pantoprazole"), aMedicine("Metformin")],
       });
 
@@ -20,7 +37,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("saving again replaces the prescription and its medicines", async () => {
-      const first = aPrescription({ status: "reading", medicines: [aMedicine("Old")] });
+      const first = owned({ status: "reading", medicines: [aMedicine("Old")] });
       await database().savePrescription(first);
       const second = { ...first, status: "ready" as const, medicines: [aMedicine("New")] };
 
@@ -30,7 +47,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("saving back what was read does not duplicate or change messages", async () => {
-      const prescription = aPrescription();
+      const prescription = owned();
       await database().savePrescription(prescription);
       await database().addMessage(prescription.id, aMessage());
       const read = (await database().findPrescription(prescription.id))!;
@@ -41,7 +58,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("keeps the first creation time and device secret when saved again", async () => {
-      const first = aPrescription();
+      const first = owned();
       await database().savePrescription(first);
 
       await database().savePrescription({
@@ -57,7 +74,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("a failed save leaves the earlier one untouched", async () => {
-      const first = aPrescription({ medicines: [aMedicine("Kept")] });
+      const first = owned({ medicines: [aMedicine("Kept")] });
       await database().savePrescription(first);
       const broken = aMedicine("Broken");
 
@@ -78,7 +95,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("changing a record after saving or reading it changes nothing stored", async () => {
-      const prescription = aPrescription({ medicines: [aMedicine("Stored")] });
+      const prescription = owned({ medicines: [aMedicine("Stored")] });
       await database().savePrescription(prescription);
       prescription.medicines[0].originalLine.value = "changed";
       const read = await database().findPrescription(prescription.id);
@@ -92,7 +109,7 @@ export function databaseContract(database: () => DatabaseService) {
 
   describe("messages", () => {
     test("reads back messages in the order they were added", async () => {
-      const prescription = aPrescription();
+      const prescription = owned();
       await database().savePrescription(prescription);
       const question = aMessage({ sender: "patient", text: "How many days?", spoken: true });
       const answer = aMessage({
@@ -119,7 +136,7 @@ export function databaseContract(database: () => DatabaseService) {
 
   describe("share links", () => {
     test("reads back a share link by its token", async () => {
-      const prescription = aPrescription();
+      const prescription = owned();
       await database().savePrescription(prescription);
       const link = aShareLink(prescription.id);
 
@@ -130,7 +147,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("removes one prescription's share links and names their audio", async () => {
-      const [prescription, other] = [aPrescription(), aPrescription()];
+      const [prescription, other] = [owned(), owned()];
       await database().savePrescription(prescription);
       await database().savePrescription(other);
       const link = aShareLink(prescription.id);
@@ -145,7 +162,7 @@ export function databaseContract(database: () => DatabaseService) {
     });
 
     test("refuses a token that is already taken", async () => {
-      const prescription = aPrescription();
+      const prescription = owned();
       await database().savePrescription(prescription);
       const link = aShareLink(prescription.id);
       await database().saveShareLink(link);

@@ -75,6 +75,8 @@ export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 export type ConversationRecord = {
   id: string;
   userId?: string | null;
+  /** The login session it was started in. Null once that session ends. */
+  sessionId?: string | null;
   createdAt: string;
 };
 
@@ -139,7 +141,7 @@ export type DatabaseService = Service & {
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
   listScanTurnsForScans(scanIds: string[]): Promise<ScanTurnRecord[]>;
-  createConversation(id?: string, userId?: string): Promise<ConversationRecord>;
+  createConversation(id?: string, userId?: string, sessionId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
