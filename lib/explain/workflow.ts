@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isAuthorizedPrescription } from "@/lib/access";
+import { ensurePrescriptionReminders } from "@/lib/calls/workflow";
 import type { Language, Prescription, SavedPrescription } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
@@ -126,6 +127,9 @@ async function explainUnderLease(
     }
     const updated = await explainAfresh(current, language, workflow);
     const saved = await database.finishScanStep(id, leaseToken, workflow.state, updated);
+    if (saved && updated.userId) {
+      await ensurePrescriptionReminders({ ...updated, messages: current.messages }, updated.userId).catch(() => {});
+    }
     return saved ? explanationResult(updated, workflow, false) : await overtakenResult(id, workflow, language);
   } catch (error) {
     await release().catch(() => false);

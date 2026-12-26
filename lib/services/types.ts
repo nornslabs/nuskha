@@ -1,6 +1,6 @@
 import type { SarvamAIClient } from "sarvamai";
 
-import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
+import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import type { Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 
@@ -147,6 +147,19 @@ export type DatabaseService = Service & {
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
   upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
+  hasPatientCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
+  getRemindersForScan(scanId: string, userId: string): Promise<ReminderRecord[]>;
+  upsertReminder(input: {
+    userId: string;
+    scanId: string;
+    timeOfDay: string;
+    timezone?: string;
+    days?: number | null;
+    endsAt?: string | null;
+    enabled: boolean;
+  }): Promise<ReminderRecord>;
+  setRemindersEnabledForScan(scanId: string, userId: string, enabled: boolean): Promise<ReminderRecord[]>;
+  listEnabledReminders(): Promise<ReminderRecord[]>;
   /**
    * Takes one slot under `key`, allowing at most `limit` in any window of
    * `windowSeconds`, counted across every server instance. A refusal takes none.

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ReminderRecord } from "@/lib/calls/types";
 import type { Medicine, Prescription } from "@/lib/records";
 import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
@@ -301,6 +302,67 @@ export const fakeDatabase: DatabaseService = {
       }
     }
     return false;
+  },
+
+  async hasPatientCallAttemptBetween(prescriptionId, startIso, endIso) {
+    await respond("database");
+    for (const attempt of state.callAttempts.values()) {
+      if (
+        attempt.prescriptionId === prescriptionId &&
+        attempt.kind === "patient" &&
+        attempt.createdAt >= startIso &&
+        attempt.createdAt < endIso
+      ) {
+        return true;
+      }
+    }
+    return false;
+  },
+
+  async getRemindersForScan(scanId, userId) {
+    await respond("database");
+    return structuredClone(
+      [...state.reminders.values()]
+        .filter((r) => r.scanId === scanId && r.userId === userId)
+        .sort((a, b) => a.timeOfDay.localeCompare(b.timeOfDay)),
+    );
+  },
+
+  async upsertReminder(input) {
+    await respond("database");
+    const key = `${input.userId}:${input.scanId}:${input.timeOfDay}`;
+    const existing = state.reminders.get(key);
+    const record = {
+      id: existing?.id ?? randomUUID(),
+      userId: input.userId,
+      scanId: input.scanId,
+      timeOfDay: input.timeOfDay,
+      timezone: input.timezone ?? "Asia/Kolkata",
+      days: input.days ?? existing?.days ?? null,
+      endsAt: input.endsAt ?? existing?.endsAt ?? null,
+      enabled: input.enabled,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    state.reminders.set(key, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async setRemindersEnabledForScan(scanId, userId, enabled) {
+    await respond("database");
+    const updated: ReminderRecord[] = [];
+    for (const [key, r] of state.reminders.entries()) {
+      if (r.scanId === scanId && r.userId === userId) {
+        const next = { ...r, enabled };
+        state.reminders.set(key, next);
+        updated.push(structuredClone(next));
+      }
+    }
+    return updated.sort((a, b) => a.timeOfDay.localeCompare(b.timeOfDay));
+  },
+
+  async listEnabledReminders() {
+    await respond("database");
+    return structuredClone([...state.reminders.values()].filter((r) => r.enabled));
   },
 
   async createConversation(id, userId) {

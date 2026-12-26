@@ -7,7 +7,6 @@
 import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { POST as askRoute } from "@/app/api/ask/route";
-import { POST as calendarSync } from "@/app/api/calendar/google/sync/route";
 import { GET as callRoute } from "@/app/api/scan/[id]/call/status/route";
 import { POST as explainRoute } from "@/app/api/scan/[id]/explain/route";
 import { GET as fileRoute } from "@/app/api/scan/[id]/files/[name]/route";
@@ -18,7 +17,6 @@ import { POST as stripRoute } from "@/app/api/scan/[id]/strip-check/route";
 import { POST as scanRoute } from "@/app/api/scan/route";
 import { GET as linkRoute } from "@/app/s/[token]/route";
 import { askCopy } from "@/lib/answer/copy";
-import { encryptGoogleToken, GOOGLE_CALENDAR_COOKIE } from "@/lib/calendar/google";
 import { medicineLines, shownBoxes } from "@/lib/design/medicine-lines";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { fakeServices, fakes } from "@/lib/fakes";
@@ -481,9 +479,6 @@ describe("safety 9: a forgotten dose is not called urgent", () => {
 describe("safety 10: a deleted prescription cannot be opened by any link", () => {
   test("every route opens it before the deletion, and none after", async () => {
     speakWords();
-    // A connected Google account, with Google itself answered here.
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ htmlLink: "https://calendar.google.com/event" })));
-    const token = encryptGoogleToken({ accessToken: "fake", expiresAt: Date.now() + 60_000 });
     readingModelSees([{ name: "Aspirin", frequency: "1-0-1", original_line: "Aspirin 1-0-1" }]);
     const patient = await scan();
     const { id, secret } = patient;
@@ -498,13 +493,6 @@ describe("safety 10: a deleted prescription cannot be opened by any link", () =>
       form.set("photo", new File([new Uint8Array([1])], "strip.jpg", { type: "image/jpeg" }));
       return request("/strip-check", { method: "POST", body: form });
     };
-    const sync = () => {
-      const init = json(secret, { scanId: id });
-      return new Request(`${BASE}/calendar/google/sync`, {
-        ...init,
-        headers: { ...init.headers, cookie: `${GOOGLE_CALENDAR_COOKIE}=${token}` },
-      });
-    };
     const openers: Record<string, () => Promise<Response>> = {
       "share page": () => openLink(),
       "share audio": () => openLink("?audio=1"),
@@ -517,7 +505,6 @@ describe("safety 10: a deleted prescription cannot be opened by any link", () =>
       question: () => ask(patient, "How many days?"),
       call: () => callRoute(request("/call"), params({ id })),
       "strip check": () => stripRoute(strip(), params({ id })),
-      calendar: () => calendarSync(sync()),
     };
     for (const [name, open] of Object.entries(openers)) expect((await open()).status, name).toBe(200);
 

@@ -76,6 +76,24 @@ Done when:
 
 Anything needed for the core app. The app is complete without calling.
 
+## Planned updates: Scheduled reminders and family call webhook
+
+### Scheduled reminder calls (replaces manual "Call me" as primary UX) ([#154](https://github.com/nornslabs/nuskha/issues/154))
+- Add a `reminders` table: `id`, `user_id`, `scan_id`, `time_of_day` (`'HH:MM'`), `timezone` (default `'Asia/Kolkata'`), `enabled`, `created_at`. Enable RLS with policy `auth.uid() = user_id`. _(Note: the current schema uses `prescriptions` as the scan table name; align FK naming during migration.)_
+- Replace the primary "Call me" button with "Set reminder": pick a time, save, show e.g. "reminder set for 8:00 pm", edit or turn it off. Keep a small "Call now" link for testing.
+- Add `GET /api/cron/reminders`, protected by a `CRON_SECRET` header check. Find enabled reminders whose local time is within 5 minutes of `time_of_day`, skip any scan already called today (`call_attempts`), and place the patient call via `placeOutboundCall`.
+- Schedule the cron every 5 minutes in `vercel.json` (or via Supabase `pg_cron` + `pg_net` if the Vercel plan blocks 5-minute crons).
+- Confirm the webhook still escalates to the family call when the answer is `no`, `no_not_yet`, `no_stopped`, `stopped`, or a side effect is mentioned.
+- **Done when:** a reminder set 2 minutes ahead places the patient call with no tap; saying no places the family call once; the same reminder never calls twice in one day; turning the reminder off stops future calls; `pnpm build` and `pnpm lint` pass.
+
+### Family call webhook and no-answer fallback ([#155](https://github.com/nornslabs/nuskha/issues/155))
+- Ensure `placeFamilyCall` (`lib/calls/workflow.ts`, delegating to `placeOutboundCall` in `lib/sarvam/voiceAgent.ts`) always sends `webhook_config.url = ${NEXT_PUBLIC_APP_URL}/api/calls/webhook` (note: current `placeOutboundCall` attaches `webhook_config` only when `baseUrl` starts with `https://`, and verify whether the family agent in the Sarvam dashboard defines its own webhook setting).
+- In the webhook handler (`app/api/calls/webhook/route.ts` / `processCallWebhook`), look up `attempt_id` in `call_attempts` and branch on `kind`:
+  - `patient`: keep existing logic (store variables, escalate on no or side effect).
+  - `family`: store `status`, `duration`, `transcript`, and `family_acknowledged`. Never escalate from a family webhook. _(Note: this updates the earlier "do not store transcripts" note above for family call records.)_
+- If the family call ends in `no_answer`, `busy`, or `failed`, send the share audio to WhatsApp with one line naming the missed medicine; while no WhatsApp integration exists, set a `needs_whatsapp` flag on the row and log it.
+- **Done when:** a family attempt is updated in `call_attempts` with status and `family_acknowledged`; a `no_answer` family call sets the fallback flag; a family webhook never triggers another family call.
+
 ## Further Notes
 
 Suggested day: Dec 28. Start only when phases 4-7 pass.

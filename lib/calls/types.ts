@@ -41,3 +41,16 @@ export type DailyFamilyAlertKey = {
   /** YYYY-MM-DD in patient's local time. */
   dayKey: string;
 };
+
+export type ReminderRecord = {
+  id: string;
+  userId: string;
+  scanId: string;
+  /** 24-hour "HH:MM" in `timezone`. */
+  timeOfDay: string;
+  timezone: string;
+  days: number | null;
+  endsAt: string | null;
+  enabled: boolean;
+  createdAt: string;
+};

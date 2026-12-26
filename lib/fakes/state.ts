@@ -1,4 +1,4 @@
-import type { CallAttemptRecord, CallConsentRecord } from "@/lib/calls/types";
+import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import type { Message, Prescription, ShareLink } from "@/lib/records";
 import type { ScanWorkflowRecord } from "@/lib/scan/types";
 import type { ConversationRecord, SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
@@ -28,6 +28,7 @@ const createState = () => ({
   callConsents: new Map<string, CallConsentRecord>(),
   callAttempts: new Map<string, CallAttemptRecord>(),
   dailyFamilyAlerts: new Set<string>(),
+  reminders: new Map<string, ReminderRecord>(),
   scanTurns: new Map<string, ScanTurnRecord[]>(),
   conversations: new Map<string, ConversationRecord>(),
   prefs: new Map<string, { userId: string; language: string | null; answerMode: "voice" | "text"; updatedAt: string }>(),

@@ -7,8 +7,7 @@ import type { Medicine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { useClipPlayer } from "../../_audio/use-clip-player";
 import type { Scan } from "../scan-api";
-import { GoogleCalendarTool } from "./NextDoseCard";
-import { PharmacistPrintout } from "./PharmacistPrintout";
+import { ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
 const SEND = "M21 3 10 14M21 3l-7 18-4-7-7-4Z";
@@ -29,56 +28,7 @@ export function PlayActions({ player, scan, medicines = [], person, safetyLine, 
   const busy = player.status === "loading" || player.status === "playing";
   const area = useRef<HTMLDivElement>(null);
   const waiting = player.status === "loading" || player.status === "failed";
-  const [callingEnabled, setCallingEnabled] = useState(false);
-  const [callNote, setCallNote] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-
-  const scanId = scan?.id ?? null;
-  const scanSecret = scan?.secret ?? "";
-
-  useEffect(() => {
-    if (!scanId) return;
-    let active = true;
-    void fetch(`/api/scan/${scanId}/call/status`, {
-      headers: scanSecret ? { "x-prescription-secret": scanSecret } : {},
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { callingEnabled?: boolean } | null) => {
-        if (active && data?.callingEnabled) setCallingEnabled(true);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [scanId, scanSecret]);
-
-  async function triggerCall() {
-    if (!scan) return;
-    setCallNote(TEXT.medicines.call.calling);
-    try {
-      const res = await fetch(`/api/scan/${scan.id}/call`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-prescription-secret": scan.secret,
-        },
-        body: JSON.stringify({ kind: "patient" }),
-      });
-      const data = (await res.json().catch(() => null)) as { disabled?: boolean; error?: string } | null;
-      if (data?.disabled) {
-        setCallingEnabled(false);
-        setCallNote(null);
-        return;
-      }
-      if (!res.ok) {
-        setCallNote(TEXT.medicines.call.failed);
-        return;
-      }
-      setCallNote(TEXT.medicines.call.placed);
-    } catch {
-      setCallNote(TEXT.medicines.call.failed);
-    }
-  }
 
   // What it says must not stay below the fold or under the footer.
   useEffect(() => {
@@ -104,15 +54,8 @@ export function PlayActions({ player, scan, medicines = [], person, safetyLine, 
       </Button>
       <Sheet open={toolsOpen} onClose={() => setToolsOpen(false)} title={TEXT.medicines.tools}>
         <div className="flex flex-col gap-3">
-          {callingEnabled && (
-            <Button variant="white" className="w-full" onClick={() => void triggerCall()}>
-              {TEXT.medicines.call.button}
-            </Button>
-          )}
-          {callNote && <p role="status" className="text-label">{callNote}</p>}
-          <GoogleCalendarTool medicines={medicines} scan={scan ?? null} />
+          <ReminderControl scan={scan ?? null} />
           <StripCheckButton scan={scan ?? null} />
-          <PharmacistPrintout medicines={medicines} person={person} safetyLine={safetyLine} />
         </div>
       </Sheet>
       <p role="status" className="text-label">

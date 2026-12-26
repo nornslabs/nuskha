@@ -602,6 +602,111 @@ export async function resolveInboundCall(
 }
 
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
+export async function ensurePrescriptionReminders(
+  prescription: SavedPrescription,
+  userId: string,
+): Promise<import("./types").ReminderRecord[]> {
+  const database = getServices().database;
+  const existing = await database.getRemindersForScan(prescription.id, userId);
+  if (existing.length > 0) return existing;
+
+  const dailyTimes = buildDoseTimeline(prescription.medicines).dailyTimes;
+  if (dailyTimes.length === 0) return [];
+
+  let maxDays: number | null = null;
+  for (const med of prescription.medicines) {
+    if (typeof med.days.value === "number" && med.days.value > 0) {
+      maxDays = maxDays === null ? med.days.value : Math.max(maxDays, med.days.value);
+    }
+  }
+  const endsAt = maxDays !== null
+    ? new Date(Date.parse(prescription.createdAt) + maxDays * 86_400_000).toISOString()
+    : null;
+
+  const created: import("./types").ReminderRecord[] = [];
+  for (const timeOfDay of dailyTimes) {
+    if (!TIME_HHMM.test(timeOfDay)) continue;
+    created.push(
+      await database.upsertReminder({
+        userId,
+        scanId: prescription.id,
+        timeOfDay,
+        timezone: "Asia/Kolkata",
+        days: maxDays,
+        endsAt,
+        enabled: true,
+      }),
+    );
+  }
+  return created;
+}
+
+function localClockInZone(now: Date, timeZone: string): {
+  minutesOfDay: number;
+} {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const hour = get("hour") % 24;
+  const minute = get("minute");
+  return { minutesOfDay: hour * 60 + minute };
+}
+
+function isWithinFiveMinutes(localMinutes: number, targetTime: string): boolean {
+  const [h, m] = targetTime.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
+  const targetMinutes = h * 60 + m;
+  const diff = Math.abs(localMinutes - targetMinutes);
+  return diff <= 5 || 1440 - diff <= 5;
+}
+
+export async function runReminderCron(now = new Date()): Promise<{
+  checked: number;
+  placed: number;
+  skipped: number;
+}> {
+  const database = getServices().database;
+  const reminders = await database.listEnabledReminders();
+  let placed = 0;
+  let skipped = 0;
+
+  for (const reminder of reminders) {
+    if (reminder.endsAt && now.toISOString() > reminder.endsAt) {
+      skipped += 1;
+      continue;
+    }
+    const { minutesOfDay } = localClockInZone(now, reminder.timezone || "Asia/Kolkata");
+    if (!isWithinFiveMinutes(minutesOfDay, reminder.timeOfDay)) {
+      skipped += 1;
+      continue;
+    }
+    const slotWindowStart = new Date(now.getTime() - 15 * 60 * 1_000).toISOString();
+    const slotWindowEnd = new Date(now.getTime() + 15 * 60 * 1_000).toISOString();
+    const alreadyCalledForSlot = await database.hasPatientCallAttemptBetween(
+      reminder.scanId,
+      slotWindowStart,
+      slotWindowEnd,
+    );
+    if (alreadyCalledForSlot) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const res = await placePatientCall(reminder.scanId, null, { now, userId: reminder.userId });
+      if (res && !("disabled" in res)) placed += 1;
+      else skipped += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+
+  return { checked: reminders.length, placed, skipped };
+}
+
 export async function runScheduledCalls(now = new Date()): Promise<{ triggered: number }> {
   if (!isCallingEnabled()) return { triggered: 0 };
   const { database } = getServices();
