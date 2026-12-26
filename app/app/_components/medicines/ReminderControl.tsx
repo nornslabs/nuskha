@@ -21,27 +21,55 @@ function formatTime12(hhmm: string): string {
   return `${hour12}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
+const reminderCache = new Map<string, ReminderState[]>();
+const inFlight = new Map<string, Promise<ReminderState[]>>();
+
+/** Fetches reminders once per scan and caches them so opening Tools shows them immediately. */
+export function prefetchReminders(scan: Scan | null): Promise<ReminderState[]> {
+  const scanId = scan?.id ?? null;
+  if (!scanId) return Promise.resolve([]);
+  const existing = inFlight.get(scanId);
+  if (existing) return existing;
+
+  const scanSecret = scan?.secret ?? "";
+  const headers: Record<string, string> = scanSecret ? { "x-prescription-secret": scanSecret } : {};
+  const request = fetch(`/api/scan/${scanId}/reminder`, { headers })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: { reminders?: ReminderState[] } | null) => {
+      const list = Array.isArray(data?.reminders) ? data.reminders : [];
+      reminderCache.set(scanId, list);
+      return list;
+    })
+    .catch(() => reminderCache.get(scanId) ?? [])
+    .finally(() => {
+      inFlight.delete(scanId);
+    });
+
+  inFlight.set(scanId, request);
+  return request;
+}
+
 export function ReminderControl({ scan }: { scan: Scan | null }) {
   const scanId = scan?.id ?? null;
   const scanSecret = scan?.secret ?? "";
-  const [reminders, setReminders] = useState<ReminderState[]>([]);
+  const [reminders, setReminders] = useState<ReminderState[]>(() =>
+    scanId ? (reminderCache.get(scanId) ?? []) : [],
+  );
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (!scanId) return;
     let active = true;
-    const headers: Record<string, string> = scanSecret ? { "x-prescription-secret": scanSecret } : {};
-    void fetch(`/api/scan/${scanId}/reminder`, { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { reminders?: ReminderState[] } | null) => {
-        if (active && Array.isArray(data?.reminders)) setReminders(data.reminders);
-      })
-      .catch(() => {});
+    const cached = reminderCache.get(scanId);
+    if (cached) setReminders(cached);
+    void prefetchReminders(scan).then((list) => {
+      if (active) setReminders(list);
+    });
     return () => {
       active = false;
     };
-  }, [scanId, scanSecret]);
+  }, [scan, scanId]);
 
   if (!scanId) return null;
 
@@ -67,6 +95,7 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
         return;
       }
       const data = (await res.json()) as { reminders: ReminderState[] };
+      if (scanId) reminderCache.set(scanId, data.reminders);
       setReminders(data.reminders);
     } catch {
       setNote(TEXT.medicines.call.saveFailed);

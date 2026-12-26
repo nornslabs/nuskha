@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Button } from "@/components/design/Button";
 import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import { Sheet } from "@/components/design/Sheet";
@@ -9,7 +10,7 @@ import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import { sendStripCheck } from "../../_store/conversation";
 import type { Scan } from "../scan-api";
-import { ReminderControl } from "./ReminderControl";
+import { prefetchReminders, ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
 function wavBlob(base64: string): Blob {
@@ -70,6 +71,10 @@ export function ToolsSheet({
   onLanguageChange,
 }: ToolsSheetProps) {
   const answerMode = useAnswerMode();
+
+  useEffect(() => {
+    if (scan?.id) void prefetchReminders(scan);
+  }, [scan]);
 
   return (
     <Sheet open={open} onClose={onClose} title={TEXT.medicines.tools}>
