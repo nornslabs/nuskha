@@ -421,17 +421,17 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data?.length ?? 0) > 0;
   },
 
-  async getReminderForScan(scanId, userId) {
-    if (!UUID.test(scanId) || !UUID.test(userId)) return null;
+  async getRemindersForScan(scanId, userId) {
+    if (!UUID.test(scanId) || !UUID.test(userId)) return [];
     const result = await createAdminClient()
       .from("reminders")
       .select("*")
       .eq("scan_id", scanId)
       .eq("user_id", userId)
-      .maybeSingle();
-    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
-    check("get reminder", result);
-    return result.data ? (camelKeys(result.data) as ReminderRecord) : null;
+      .order("time_of_day", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("get reminders", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ReminderRecord);
   },
 
   async upsertReminder(input) {
@@ -440,15 +440,49 @@ export const supabaseDatabase: DatabaseService = {
       scan_id: input.scanId,
       time_of_day: input.timeOfDay,
       timezone: input.timezone ?? "Asia/Kolkata",
+      days: input.days ?? null,
+      ends_at: input.endsAt ?? null,
       enabled: input.enabled,
     };
     const result = await createAdminClient()
       .from("reminders")
-      .upsert(row, { onConflict: "user_id,scan_id" })
+      .upsert(row, { onConflict: "user_id,scan_id,time_of_day" })
       .select("*")
       .single();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) {
+      // Fallback if 20270101010000_reminders_days.sql has not been applied yet.
+      const legacy = await createAdminClient()
+        .from("reminders")
+        .upsert(
+          {
+            user_id: input.userId,
+            scan_id: input.scanId,
+            time_of_day: input.timeOfDay,
+            timezone: input.timezone ?? "Asia/Kolkata",
+            enabled: input.enabled,
+          },
+          { onConflict: "user_id,scan_id" },
+        )
+        .select("*")
+        .single();
+      check("upsert reminder", legacy);
+      return camelKeys(legacy.data) as ReminderRecord;
+    }
     check("upsert reminder", result);
     return camelKeys(result.data) as ReminderRecord;
+  },
+
+  async setRemindersEnabledForScan(scanId, userId, enabled) {
+    if (!UUID.test(scanId) || !UUID.test(userId)) return [];
+    const result = await createAdminClient()
+      .from("reminders")
+      .update({ enabled })
+      .eq("scan_id", scanId)
+      .eq("user_id", userId)
+      .select("*")
+      .order("time_of_day", { ascending: true });
+    check("update reminders", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ReminderRecord);
   },
 
   async listEnabledReminders() {

@@ -602,32 +602,58 @@ export async function resolveInboundCall(
 }
 
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
+export async function ensurePrescriptionReminders(
+  prescription: SavedPrescription,
+  userId: string,
+): Promise<import("./types").ReminderRecord[]> {
+  const database = getServices().database;
+  const existing = await database.getRemindersForScan(prescription.id, userId);
+  if (existing.length > 0) return existing;
+
+  const dailyTimes = buildDoseTimeline(prescription.medicines).dailyTimes;
+  if (dailyTimes.length === 0) return [];
+
+  let maxDays: number | null = null;
+  for (const med of prescription.medicines) {
+    if (typeof med.days.value === "number" && med.days.value > 0) {
+      maxDays = maxDays === null ? med.days.value : Math.max(maxDays, med.days.value);
+    }
+  }
+  const endsAt = maxDays !== null
+    ? new Date(Date.parse(prescription.createdAt) + maxDays * 86_400_000).toISOString()
+    : null;
+
+  const created: import("./types").ReminderRecord[] = [];
+  for (const timeOfDay of dailyTimes) {
+    if (!TIME_HHMM.test(timeOfDay)) continue;
+    created.push(
+      await database.upsertReminder({
+        userId,
+        scanId: prescription.id,
+        timeOfDay,
+        timezone: "Asia/Kolkata",
+        days: maxDays,
+        endsAt,
+        enabled: true,
+      }),
+    );
+  }
+  return created;
+}
+
 function localClockInZone(now: Date, timeZone: string): {
   minutesOfDay: number;
-  dayStartIso: string;
-  dayEndIso: string;
 } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hourCycle: "h23",
   }).formatToParts(now);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   const hour = get("hour") % 24;
   const minute = get("minute");
-  const second = get("second");
-  const elapsedMs = ((hour * 60 + minute) * 60 + second) * 1_000;
-  const dayStartMs = now.getTime() - elapsedMs;
-  return {
-    minutesOfDay: hour * 60 + minute,
-    dayStartIso: new Date(dayStartMs).toISOString(),
-    dayEndIso: new Date(dayStartMs + 86_400_000).toISOString(),
-  };
+  return { minutesOfDay: hour * 60 + minute };
 }
 
 function isWithinFiveMinutes(localMinutes: number, targetTime: string): boolean {
@@ -649,13 +675,23 @@ export async function runReminderCron(now = new Date()): Promise<{
   let skipped = 0;
 
   for (const reminder of reminders) {
-    const { minutesOfDay, dayStartIso, dayEndIso } = localClockInZone(now, reminder.timezone || "Asia/Kolkata");
+    if (reminder.endsAt && now.toISOString() > reminder.endsAt) {
+      skipped += 1;
+      continue;
+    }
+    const { minutesOfDay } = localClockInZone(now, reminder.timezone || "Asia/Kolkata");
     if (!isWithinFiveMinutes(minutesOfDay, reminder.timeOfDay)) {
       skipped += 1;
       continue;
     }
-    const alreadyCalledToday = await database.hasPatientCallAttemptBetween(reminder.scanId, dayStartIso, dayEndIso);
-    if (alreadyCalledToday) {
+    const slotWindowStart = new Date(now.getTime() - 15 * 60 * 1_000).toISOString();
+    const slotWindowEnd = new Date(now.getTime() + 15 * 60 * 1_000).toISOString();
+    const alreadyCalledForSlot = await database.hasPatientCallAttemptBetween(
+      reminder.scanId,
+      slotWindowStart,
+      slotWindowEnd,
+    );
+    if (alreadyCalledForSlot) {
       skipped += 1;
       continue;
     }

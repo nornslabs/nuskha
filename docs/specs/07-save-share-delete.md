@@ -62,7 +62,26 @@ Done when:
 
 ## Out of Scope
 
-Accounts, sync between devices.
+Payments, provider-managed multi-clinic sync.
+
+## Planned updates: Auth and DB-backed state
+
+Two follow-up specs replace browser-session storage and `localStorage`:
+
+### Supabase Auth: email OTP, user-owned conversations, RLS ([#156](https://github.com/nornslabs/nuskha/issues/156))
+- Install `@supabase/ssr`. Add a browser client, a cookie-based App Router server client, and middleware to refresh the session.
+- Single `/login` page for email one-time code (no password): enter email, then enter the 6-digit code.
+- Route handlers and server components read the user from the server client and return `401` when signed out. `/scan`, `/conversations`, and `/api/*` sit behind auth; signed-out visits to `/scan` and `/conversations` redirect to `/login`.
+- Add `user_id uuid references auth.users(id)` on `conversations` (and migrate/backfill or delete unowned rows). Enable RLS on `conversations`, `scans` (currently `prescriptions` in `supabase/migrations/`), `scan_turns`, `call_attempts`, and `prefs` with `select`, `insert`, `update`, and `delete` policies restricted to `auth.uid() = user_id`.
+- Create conversations with the current user's id and filter the conversations list by the session user.
+- **Done when:** signed-out `/scan` and `/conversations` redirect to `/login`; two accounts see only their own conversations; sessions survive refresh and a new tab; `pnpm build` and `pnpm lint` pass.
+
+### Remove `localStorage`, keep state in the database ([#157](https://github.com/nornslabs/nuskha/issues/157))
+- Remove every `localStorage` call across `app`, `components`, and `lib` (conversation id, language, answer mode, and any remaining keys).
+- Read `conversation_id` from the URL and the server response.
+- Store language and answer mode in a `prefs` row in Supabase keyed by `user_id`, read on the server and written on change.
+- Keep routes, components, voice flow, and the rest of the schema unchanged.
+- **Done when:** `grep -rn "localStorage" app components lib` returns nothing; clearing site data and reloading keeps language and answer mode intact and opens the conversation from the URL; `pnpm build` and `pnpm lint` pass.
 
 ## Further Notes
 

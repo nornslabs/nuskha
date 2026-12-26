@@ -79,7 +79,14 @@ A speaker of each language approves its voice. For Malayalam and Odia, find a v4
 - **P6.** Real prescriptions never go into the public repo.
 
 ### Defaults in force
-Language names also show in their own script. The Voice/Text switch lives in Settings only. Saved prescriptions stay until deleted. A "not yet" on a call is checked once more before family is alerted. Typing is allowed alongside voice.
+Language names also show in their own script. The Voice/Text switch lives in Settings only. Saved prescriptions stay until deleted. Typing is allowed alongside voice.
+
+### Open spec changes (post-hackathon hardening)
+These approved changes update earlier defaults above and are tracked in the owning phase specs and GitHub issues:
+- **Accounts and persistence (updates Out of Scope / P3):** Move from anonymous browser sessions and `localStorage` to Supabase Auth (email OTP, no password), cookie-based `@supabase/ssr` sessions, user-owned `conversations` / `prescriptions` / `scan_turns` / `call_attempts` / `prefs` / `reminders` rows protected by RLS (`auth.uid() = user_id`), and DB-backed language / answer-mode preferences (`prefs`).
+- **Scheduled reminder calls (updates `09-calling.md`):** Replace the primary manual "Call me" action with a daily `reminders` schedule (`time_of_day`, `timezone`, `enabled`), triggered by `GET /api/cron/reminders` every 5 minutes, keeping a small "Call now" link for testing. Negative answers (`no`, `no_not_yet`, `no_stopped`, `stopped`) or a mentioned side effect escalate to the family call.
+- **Family call webhook and fallback (updates `09-calling.md`):** Record family call `status`, `duration`, `transcript`, and `family_acknowledged` via webhook without ever re-escalating, and fall back to WhatsApp share audio (or a `needs_whatsapp` flag + log while WhatsApp is not integrated) on `no_answer`, `busy`, or `failed`.
+- **Ops, docs, and launch (`10-quality-and-launch.md`):** Apply pending Supabase migrations (including `20261230000000_conversations.sql`), reconcile `docs/agents/context.md` with the current repo layout, publish measured eval and safety tables, record the 90-second demo video, and ship the final judge-ready README.
 
 ## Testing Decisions
 
@@ -91,7 +98,7 @@ Tests check what a user or caller can observe, never internal functions or model
 
 ## Out of Scope
 
-Logins, payments, a doctor's view, drug interaction checks, dose calculation and medicine substitutes.
+Payments, a doctor's view, drug interaction checks, dose calculation and medicine substitutes. _(Logins moved into scope under Supabase Auth email OTP — see "Open spec changes" above.)_
 
 ## Further Notes
 

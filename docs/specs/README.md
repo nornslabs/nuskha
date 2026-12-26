@@ -36,7 +36,7 @@ Each has a default, so nobody is blocked. The reasons are in `00-product-rules.m
 | Q1 | Should language names also show in their own script (Tamil + தமிழ்)? The design shows English only. | Yes, add the script under the English name |
 | Q2 | Should the Voice/Text switch also sit on the chat screen? The design has it in Settings, the original doc wants it within thumb reach. | Keep it in Settings, add it to the chat only if testers miss it |
 | Q3 | How long do saved prescriptions stay on the phone? | Until the user deletes them. The photo goes after 24 hours |
-| Q4 | On a call, does "not yet" alert the family straight away? The original doc says both yes and no. | No. Check back once, then alert |
+| Q4 | On a call, does "not yet" alert the family straight away? The original doc says both yes and no. | Yes in current workflow (`no`, `no_not_yet`, `no_stopped`, `stopped`, or side effect escalates once) |
 | Q5 | Is building before Dec 25 allowed by the hackathon? | Assume no until confirmed on Discord |
 
 ## What changed from the original doc
@@ -58,6 +58,19 @@ Each has a default, so nobody is blocked. The reasons are in `00-product-rules.m
 - **Pictures:** `docs/design/phone` (16), `docs/design/tablet` (14), `docs/design/large-screen` (14)
 
 The pictures show layout. Use the live design to judge motion.
+
+## Follow-up specs (open issues)
+
+Nine follow-up specs are recorded in the owning phase files and mirrored as GitHub issues, with vertical-slice sub-issues for the multi-part work:
+1. [#154](https://github.com/nornslabs/nuskha/issues/154) Scheduled reminder calls instead of a manual "Call me" button → [09-calling.md](09-calling.md) (sub-issues: [#168](https://github.com/nornslabs/nuskha/issues/168), [#169](https://github.com/nornslabs/nuskha/issues/169))
+2. [#155](https://github.com/nornslabs/nuskha/issues/155) Family call webhook and no-answer fallback → [09-calling.md](09-calling.md) (sub-issues: [#170](https://github.com/nornslabs/nuskha/issues/170), [#171](https://github.com/nornslabs/nuskha/issues/171), [#172](https://github.com/nornslabs/nuskha/issues/172))
+3. [#156](https://github.com/nornslabs/nuskha/issues/156) Supabase Auth: email OTP, user-owned conversations, RLS → [07-save-share-delete.md](07-save-share-delete.md) (sub-issues: [#163](https://github.com/nornslabs/nuskha/issues/163), [#164](https://github.com/nornslabs/nuskha/issues/164), [#165](https://github.com/nornslabs/nuskha/issues/165))
+4. [#157](https://github.com/nornslabs/nuskha/issues/157) Remove `localStorage`, keep state in the database → [07-save-share-delete.md](07-save-share-delete.md) (sub-issues: [#166](https://github.com/nornslabs/nuskha/issues/166), [#167](https://github.com/nornslabs/nuskha/issues/167))
+5. [#158](https://github.com/nornslabs/nuskha/issues/158) Update `docs/agents/context.md` to match the codebase → [10-quality-and-launch.md](10-quality-and-launch.md) (`ready-for-agent`)
+6. [#159](https://github.com/nornslabs/nuskha/issues/159) Apply the pending migrations to the live Supabase database → [10-quality-and-launch.md](10-quality-and-launch.md) (`ready-for-human`)
+7. [#160](https://github.com/nornslabs/nuskha/issues/160) Evaluation tables from real prescriptions → [10-quality-and-launch.md](10-quality-and-launch.md) (`ready-for-human`)
+8. [#161](https://github.com/nornslabs/nuskha/issues/161) Demo video, 90 seconds → [10-quality-and-launch.md](10-quality-and-launch.md) (`ready-for-human`, blocked by #154, #155, #159)
+9. [#162](https://github.com/nornslabs/nuskha/issues/162) Final README for the judges → [10-quality-and-launch.md](10-quality-and-launch.md) (`ready-for-agent`, blocked by #160, #161)
 
 ## How to read a spec
 

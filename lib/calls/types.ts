@@ -49,6 +49,8 @@ export type ReminderRecord = {
   /** 24-hour "HH:MM" in `timezone`. */
   timeOfDay: string;
   timezone: string;
+  days: number | null;
+  endsAt: string | null;
   enabled: boolean;
   createdAt: string;
 };

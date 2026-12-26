@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
-import { buildDoseTimeline } from "@/lib/schedule/timeline";
+import { ensurePrescriptionReminders } from "@/lib/calls/workflow";
 import { getServices } from "@/lib/services";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -9,20 +9,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const TIME_HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
-const reminderSchema = z.strictObject({
-  timeOfDay: z.string().regex(TIME_HHMM, "time_of_day must be HH:MM"),
-  timezone: z.string().min(1).max(64).default("Asia/Kolkata"),
-  enabled: z.boolean().default(true),
+const toggleSchema = z.strictObject({
+  enabled: z.boolean(),
+  timeOfDay: z.string().regex(TIME_HHMM).optional(),
+  timezone: z.string().min(1).max(64).optional(),
 });
-
-function isValidTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
   const user = await getSessionUser(request);
@@ -37,20 +28,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  let reminder = await database.getReminderForScan(id, user.id);
-  if (!reminder && prescription.status === "ready") {
-    const derivedTime = buildDoseTimeline(prescription.medicines).dailyTimes[0];
-    if (derivedTime && TIME_HHMM.test(derivedTime)) {
-      reminder = await database.upsertReminder({
-        userId: user.id,
-        scanId: id,
-        timeOfDay: derivedTime,
-        timezone: "Asia/Kolkata",
-        enabled: true,
-      });
-    }
-  }
-  return Response.json({ reminder }, { headers: { "Cache-Control": "no-store" } });
+  const reminders =
+    prescription.status === "ready"
+      ? await ensurePrescriptionReminders(prescription, user.id)
+      : await database.getRemindersForScan(id, user.id);
+
+  return Response.json({ reminders }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PUT(request: Request, context: RouteContext): Promise<Response> {
@@ -72,17 +55,23 @@ export async function PUT(request: Request, context: RouteContext): Promise<Resp
   } catch {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
-  const parsed = reminderSchema.safeParse(body);
-  if (!parsed.success || !isValidTimeZone(parsed.data.timezone)) {
+  const parsed = toggleSchema.safeParse(body);
+  if (!parsed.success) {
     return Response.json({ error: "invalid_reminder" }, { status: 400 });
   }
 
-  const reminder = await database.upsertReminder({
-    userId: user.id,
-    scanId: id,
-    timeOfDay: parsed.data.timeOfDay,
-    timezone: parsed.data.timezone,
-    enabled: parsed.data.enabled,
-  });
-  return Response.json({ reminder }, { headers: { "Cache-Control": "no-store" } });
+  if (parsed.data.timeOfDay) {
+    await database.upsertReminder({
+      userId: user.id,
+      scanId: id,
+      timeOfDay: parsed.data.timeOfDay,
+      timezone: parsed.data.timezone ?? "Asia/Kolkata",
+      enabled: parsed.data.enabled,
+    });
+    const reminders = await database.getRemindersForScan(id, user.id);
+    return Response.json({ reminders }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const reminders = await database.setRemindersEnabledForScan(id, user.id, parsed.data.enabled);
+  return Response.json({ reminders }, { headers: { "Cache-Control": "no-store" } });
 }

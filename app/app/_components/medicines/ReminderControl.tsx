@@ -7,6 +7,7 @@ import type { Scan } from "../scan-api";
 type ReminderState = {
   timeOfDay: string;
   timezone: string;
+  days?: number | null;
   enabled: boolean;
 };
 
@@ -23,7 +24,7 @@ function formatTime12(hhmm: string): string {
 export function ReminderControl({ scan }: { scan: Scan | null }) {
   const scanId = scan?.id ?? null;
   const scanSecret = scan?.secret ?? "";
-  const [reminder, setReminder] = useState<ReminderState | null>(null);
+  const [reminders, setReminders] = useState<ReminderState[]>([]);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -33,8 +34,8 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
     const headers: Record<string, string> = scanSecret ? { "x-prescription-secret": scanSecret } : {};
     void fetch(`/api/scan/${scanId}/reminder`, { headers })
       .then((r) => (r.ok ? r.json() : null))
-      .then((reminderData: { reminder?: ReminderState | null } | null) => {
-        if (active && reminderData?.reminder) setReminder(reminderData.reminder);
+      .then((data: { reminders?: ReminderState[] } | null) => {
+        if (active && Array.isArray(data?.reminders)) setReminders(data.reminders);
       })
       .catch(() => {});
     return () => {
@@ -44,8 +45,12 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
 
   if (!scanId) return null;
 
-  async function toggleReminder(enabled: boolean) {
-    if (!scanId || !reminder) return;
+  const anyEnabled = reminders.some((r) => r.enabled);
+  const timesText = reminders.map((r) => formatTime12(r.timeOfDay)).join(", ");
+  const days = reminders.find((r) => typeof r.days === "number")?.days ?? null;
+
+  async function toggleAll(enabled: boolean) {
+    if (!scanId) return;
     setSaving(true);
     setNote(null);
     try {
@@ -55,18 +60,14 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
           "content-type": "application/json",
           ...(scanSecret ? { "x-prescription-secret": scanSecret } : {}),
         },
-        body: JSON.stringify({
-          timeOfDay: reminder.timeOfDay,
-          timezone: reminder.timezone,
-          enabled,
-        }),
+        body: JSON.stringify({ enabled }),
       });
       if (!res.ok) {
         setNote(TEXT.medicines.call.saveFailed);
         return;
       }
-      const data = (await res.json()) as { reminder: ReminderState };
-      setReminder(data.reminder);
+      const data = (await res.json()) as { reminders: ReminderState[] };
+      setReminders(data.reminders);
     } catch {
       setNote(TEXT.medicines.call.saveFailed);
     } finally {
@@ -99,20 +100,20 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {reminder && (
+      {reminders.length > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-hairline bg-card px-4 py-3">
           <span className="text-body text-ink">
-            {reminder.enabled
-              ? TEXT.medicines.call.reminderSet(formatTime12(reminder.timeOfDay))
+            {anyEnabled
+              ? TEXT.medicines.call.reminderSet(timesText, days)
               : TEXT.medicines.call.reminderOff}
           </span>
           <button
             type="button"
             disabled={saving}
-            onClick={() => void toggleReminder(!reminder.enabled)}
-            className="text-label text-ink-secondary underline"
+            onClick={() => void toggleAll(!anyEnabled)}
+            className="text-label text-ink-secondary shrink-0 underline"
           >
-            {reminder.enabled ? TEXT.medicines.call.turnOff : TEXT.medicines.call.turnOn}
+            {anyEnabled ? TEXT.medicines.call.turnOff : TEXT.medicines.call.turnOn}
           </button>
         </div>
       )}

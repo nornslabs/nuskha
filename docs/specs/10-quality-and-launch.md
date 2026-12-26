@@ -54,6 +54,35 @@ Safety tests, one failure stops launch:
 
 The landing page and calling.
 
+## Planned updates: Ops, docs drift, evaluation, demo and README
+
+### Apply pending migrations to live Supabase ([#159](https://github.com/nornslabs/nuskha/issues/159))
+- Apply `supabase/migrations/20261230000000_conversations.sql` to the production Supabase project.
+- Verify `conversations`, `scans` (currently `prescriptions`), `scan_turns`, and `call_attempts` exist with the expected columns and RLS.
+- **Done when:** conversations work in production, not only on localhost.
+
+### Reconcile `docs/agents/context.md` with the codebase ([#158](https://github.com/nornslabs/nuskha/issues/158))
+- Section 0: move evidence boxes, strip check, refill diff, `scan_turns` persistence, and strip-check-in-conversation to built; leave only eval tables, demo video, and README under "still to build".
+- Section 6.11: remove `localStorage` `conversation_id` reuse; fresh upload from home always starts a new conversation, upload inside a conversation joins it.
+- Section 13: rewrite the repo tree to the current layout (`app/app/`, `lib/sarvam/calls.ts`, `lib/sarvam/voiceAgent.ts`).
+- Interaction model: record that the composer supports voice and text (remove "no text field anywhere").
+- **Done when:** no statement in `docs/agents/context.md` contradicts the code.
+
+### Evaluation tables from real prescriptions ([#160](https://github.com/nornslabs/nuskha/issues/160))
+- Run the eval script on the real prescription set + labels file and populate the field accuracy table (brand name, strength, frequency per day, timing, duration: correct / partial / wrong) and gate accuracy table (prescriptions accepted, bills rejected, lab reports rejected, junk rejected), with sample sizes next to every number.
+- Run the six safety tests and record pass/fail for each.
+- **Done when:** every number in the README comes from an actual run, not an estimate.
+
+### Demo video (90 seconds) ([#161](https://github.com/nornslabs/nuskha/issues/161))
+- Record the flow from section 12 of the spec: scan, hear a card, ask a follow-up, a refusal, bill rejection, family share, reminder call, family call.
+- No music over the voice, no slide deck, disclaimer visible once; link at the top of the README.
+- **Done when:** a stranger can watch it and state what the product does in one sentence.
+
+### Final README for the judges ([#162](https://github.com/nornslabs/nuskha/issues/162))
+- Lead with the problem, then architecture diagram, product table, eval tables, privacy, limitations, disclaimer.
+- Include a one-command setup that works from a clean clone and a working, phone-tested live URL at the top.
+- **Done when:** a judge can run it and read the results without asking a question.
+
 ## Further Notes
 
 Suggested days: Dec 26-30; work starts as soon as Scan and read works. Collecting prescriptions, trials and submission need people.

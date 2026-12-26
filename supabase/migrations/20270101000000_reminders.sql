@@ -1,4 +1,4 @@
--- Scheduled daily reminder calls per user and scan (prescription).
+-- Scheduled daily reminder calls per user, scan (prescription), and dose time.
 -- Note: if the Vercel plan blocks 5-minute crons in vercel.json, schedule a
 -- Supabase pg_cron + pg_net job every 5 minutes hitting GET /api/cron/reminders
 -- with `Authorization: Bearer <CRON_SECRET>`.
@@ -9,9 +9,11 @@ create table if not exists public.reminders (
   scan_id uuid not null references public.prescriptions(id) on delete cascade,
   time_of_day text not null check (time_of_day ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
   timezone text not null default 'Asia/Kolkata',
+  days integer,
+  ends_at timestamptz,
   enabled boolean not null default true,
   created_at timestamptz not null default now(),
-  unique (user_id, scan_id)
+  unique (user_id, scan_id, time_of_day)
 );
 
 create index if not exists reminders_enabled_time_idx

@@ -68,7 +68,8 @@ export const medicines = {
     reminderOff: "Reminder off",
     saving: "Saving…",
     saveFailed: "Could not save reminder.",
-    reminderSet: (time: string) => `Reminder set for ${time}`,
+    reminderSet: (times: string, days?: number | null) =>
+      days ? `Reminders set for ${times} (${days} days)` : `Reminders set for ${times}`,
     calling: "Calling your phone…",
     placed: "Call placed. Answer your phone.",
     failed: "Could not place call just now.",
