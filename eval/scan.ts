@@ -1,8 +1,26 @@
 import { extname } from "node:path";
+import { createAdminClient } from "@/lib/db";
 import type { Language } from "@/lib/records";
 import { confirmReadAnyway, createScan, pollScan } from "@/lib/scan/workflow";
 import type { ScanResult } from "@/lib/scan/types";
 import { deletePrescriptionData } from "@/lib/share/workflow";
+
+let cachedEvalUserId: Promise<string | null> | null = null;
+
+async function resolveEvalUserId(): Promise<string | null> {
+  if (process.env.NUSKHA_FAKES === "1") return null;
+  if (process.env.EVAL_USER_ID?.trim()) return process.env.EVAL_USER_ID.trim();
+  if (!cachedEvalUserId) {
+    cachedEvalUserId = createAdminClient()
+      .auth.admin.listUsers({ page: 1, perPage: 1 })
+      .then(({ data, error }) => {
+        if (error) return null;
+        return data.users[0]?.id ?? null;
+      })
+      .catch(() => null);
+  }
+  return cachedEvalUserId;
+}
 
 const GIVE_UP_MS = 5 * 60 * 1_000;
 
@@ -38,7 +56,8 @@ export async function scanPhoto(
 ): Promise<Scanned> {
   const extension = extname(photo.name).toLowerCase();
   const file = new File([photo.data], `photo${extension}`, { type: TYPES[extension] });
-  const created = await createScan({ file, language: photo.language });
+  const userId = await resolveEvalUserId();
+  const created = await createScan({ file, language: photo.language, userId });
   const secret = created.secret ?? null;
   try {
     const deadline = Date.now() + GIVE_UP_MS;
