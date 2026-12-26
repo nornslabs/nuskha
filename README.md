@@ -130,7 +130,7 @@ All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts`
 
 ## Evaluation and safety
 
-> **Note (#160):** Real-prescription accuracy and gate tables below are awaiting a run of `pnpm eval` against a hand-labeled `samples/eval/labels.json` + bills/lab-reports/junk set (see [`eval/README.md`](eval/README.md)). No estimated numbers are included.
+> **Note (#160):** `pnpm eval reading` ran against **19 / 20** labeled regional prescriptions (`hi_01..05`, `bn_01..05`, `mr_01..05`, `ta_01..04`; all 19 completed `gate` and `read` against live Sarvam before the run was stopped at 19/20 to conserve credits, so per-field scoring was not emitted). Full accuracy and gate tables require completing `pnpm eval reading` and `pnpm eval gate` with bill/lab-report/junk samples (see [`eval/README.md`](eval/README.md)). No estimated numbers are included.
 
 ### Field accuracy (`pnpm eval reading`)
 
