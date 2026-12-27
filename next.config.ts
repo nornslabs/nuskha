@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig={
-  allowedDevOrigins: ['192.168.0.103', 'fragrance-stellar-unsubtly.ngrok-free.dev'],
+  allowedDevOrigins: ['192.168.0.103', 'subpar-ranging-bling.ngrok-free.dev'],
   /* config options here */
   experimental: {
     agentFeedback: true,
