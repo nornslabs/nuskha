@@ -72,7 +72,9 @@ function Questions({
         ))}
       </ul>
       {flow.error && <ErrorAlert message={flow.error} />}
-      <Button onClick={onUse}>{words.use}</Button>
+      <Button onClick={onUse}>
+        {pageCount > 1 ? words.useMultiple(pageCount) : words.use}
+      </Button>
       {pageCount > 0 && pageCount < 5 && (
         <Button variant="white" className="border border-line" onClick={addPickers.upload}>
           {TEXT.scan.addPageCount(pageCount)}
