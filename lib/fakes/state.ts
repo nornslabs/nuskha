@@ -2,7 +2,16 @@ import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib
 import type { Message, Prescription, ShareLink } from "@/lib/records";
 import type { ScanPageRecord, ScanWorkflowRecord } from "@/lib/scan/types";
 import type { SessionUser } from "@/lib/auth/session";
-import type { ConversationRecord, SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
+import type {
+  ConversationRecord,
+  MedicineInfoRecord,
+  MemoryEpisodeRecord,
+  MemoryFactRecord,
+  SarvamService,
+  ScanTurnRecord,
+  ServiceName,
+  UserPrefsRecord,
+} from "@/lib/services/types";
 
 export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
 export type SarvamCall = { operation: SarvamOperation; request: Record<string, unknown> };
@@ -39,7 +48,10 @@ const createState = () => ({
   reminders: new Map<string, ReminderRecord>(),
   scanTurns: new Map<string, ScanTurnRecord[]>(),
   conversations: new Map<string, ConversationRecord>(),
-  prefs: new Map<string, { userId: string; language: string | null; answerMode: "voice" | "text"; updatedAt: string }>(),
+  prefs: new Map<string, UserPrefsRecord>(),
+  medicineInfo: new Map<string, MedicineInfoRecord | null>(),
+  memoryFacts: new Map<string, MemoryFactRecord>(),
+  memoryEpisodes: new Map<string, MemoryEpisodeRecord>(),
   authUser: new Map<"current", SessionUser | null>(),
 });
 

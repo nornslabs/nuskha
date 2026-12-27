@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { checkHealth } from "@/lib/health";
+import { checkHealth, type HealthReport } from "@/lib/health";
 import { getServices } from "@/lib/services";
-import type { ServiceName } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 import { refuseHealthCheck } from "@/lib/visitor-limit";
 
@@ -21,7 +20,7 @@ async function ServiceList() {
 
   return (
     <ul className="mt-6 divide-y">
-      {(Object.keys(report) as ServiceName[]).map((name) => (
+      {(Object.keys(report) as Array<keyof HealthReport>).map((name) => (
         <li key={name} className="flex justify-between gap-4 py-3">
           <span>{TEXT.health.services[name]}</span>
           <strong>{TEXT.health.status[report[name]]}</strong>

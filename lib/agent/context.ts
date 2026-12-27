@@ -4,7 +4,7 @@ import { modelSource } from "@/lib/answer/grounding";
 import { isCommand } from "@/lib/readable";
 import type { Language, Medicine } from "@/lib/records";
 import { getServices } from "@/lib/services";
-import type { ChatRequest } from "@/lib/services/types";
+import type { ChatRequest, MemoryEpisodeRecord, MemoryFactRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 import { DOSE_TIMES } from "@/lib/design/medicine-lines";
 import { howOften, scheduleOf } from "./paper";
@@ -19,10 +19,11 @@ const SYSTEM_PROMPT = [
   "For a question about a time of day or food, cite each medicine whose timesOfDay or foodTiming fits. '1-0-1' is morning and night, not once a day.",
   "The recent turns only show what the question refers to. Never take a dose, a number or a time from them.",
   "In text, note in a few words of the requested language what the medicines you cite say. A part with a number that is not on them is thrown away, so leave numbers out if unsure.",
-  "You have no source for what a medicine does or treats, side effects, or food, drink and other medicines to take with it, unless it is written on the paper. Never use your own knowledge: add a part with source general and empty text, and the app says that it does not know.",
+  "You have no built-in knowledge of what a medicine does or treats, side effects, or food interactions. For those questions, call lookup_medicine with the medicineIndex first. Never use your own knowledge or guess. If lookup_medicine returns not_found, reply with action answer and one general part with empty text. If it returns found, reply with action answer and one general part in the requested language summarizing only from the lookup result, saying 'commonly used for' (or its equivalent), with NO doses or numbers followed by mg, ml, tablets, times, hours, or days, and never saying 'you have' or 'your doctor gave you this for'.",
   "Set action to consult if they ask whether they or anyone else may start, stop, skip or change a medicine or dose, and add a prescription part for the medicine it is about.",
   "To compare with an older prescription or answer whether a dose or medicine is the same as last time: first call get_prescription. If it returns needs_person, reply with action clarify and no parts. If it returns none_found, reply with action answer and one memory part with empty text. If it finds an older prescription, call compare_prescriptions, then reply with action answer and one memory part with empty text.",
   "When the patient asks to send, share, or call family about this prescription, call offer_action with send_to_family, then call reply with action answer. When they ask to set a reminder or be reminded to take their medicines, call offer_action with set_reminder, then call reply with action answer. Never say you have sent or scheduled anything.",
+  "When the patient states a lasting personal fact (allergy, condition, routine, or preference) they want remembered, call save_memory with only what they explicitly said (never doses, never guessed conditions), then reply. To answer from past chats or saved facts for this person, use memoryFacts, memoryEpisodes, or search_memory, and add a part with source memory.",
   "Set action to urgent if they took too much or have a strong or allergic reaction now; off_topic if it is not about their medicines; clarify, with no parts, if you cannot tell which medicine they mean. Otherwise set it to answer.",
 ].join(" ");
 
@@ -45,6 +46,7 @@ export type ContextInput = {
   /** Null for a prescription that only the phone still has. */
   scan: { id: string; conversationId: string | null; createdAt?: string } | null;
   userId: string | null;
+  memory?: { facts: MemoryFactRecord[]; episodes: MemoryEpisodeRecord[] };
 };
 
 async function recentTurns({ scan, userId }: ContextInput) {
@@ -60,7 +62,7 @@ async function recentTurns({ scan, userId }: ContextInput) {
 }
 
 export async function buildContext(input: ContextInput): Promise<ChatRequest["messages"]> {
-  const { question, language, medicines, person } = input;
+  const { question, language, medicines, person, memory } = input;
   const data = {
     language,
     languageName: TEXT.language.englishNames[language],
@@ -68,6 +70,10 @@ export async function buildContext(input: ContextInput): Promise<ChatRequest["me
     question,
     medicines: medicines.map((medicine, index) => ({ ...modelSource(medicine, index), ...plainly(medicine) })),
     recentTurns: await recentTurns(input),
+    ...(memory?.facts.length ? { memoryFacts: memory.facts.map(({ kind, fact }) => ({ kind, fact })) } : {}),
+    ...(memory?.episodes.length
+      ? { memoryEpisodes: memory.episodes.map(({ summary, happenedAt }) => ({ summary, happenedAt })) }
+      : {}),
   };
   return [
     { role: "system", content: SYSTEM_PROMPT },

@@ -28,5 +28,7 @@ export const chat = {
   checking: "Checking your prescription…",
   preparingVoice: "Preparing voice answer…",
   setReminder: "Set a reminder",
+  saveMemory: "Save",
+  notNow: "Not now",
   addUnsupported: "Please use the prescription scan to add a document.",
 } as const;

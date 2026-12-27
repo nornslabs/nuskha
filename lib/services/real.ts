@@ -1,4 +1,5 @@
 import "server-only";
+import { openFdaMedicineInfo } from "@/lib/medicine-info/openfda";
 import { createSarvamClient } from "@/lib/sarvam/client";
 import { supabaseDatabase } from "./database";
 import { blobStorage } from "./storage";
@@ -35,4 +36,5 @@ export const realServices: Services = {
   },
   database: supabaseDatabase,
   storage: blobStorage,
+  medicineInfo: openFdaMedicineInfo,
 };

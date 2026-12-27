@@ -3,6 +3,7 @@ import { isAuthorizedPrescription } from "@/lib/access";
 import { answerWithAgent, isAgentEnabled } from "@/lib/agent/answer";
 import type { ContextInput } from "@/lib/agent/context";
 import { extractPersonLabel } from "@/lib/agent/history";
+import type { MemorySuggestion } from "@/lib/agent/memory";
 import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
@@ -50,6 +51,7 @@ export type AskResult = {
   /** Only from the agent: each part with where it came from. */
   parts?: AnswerPart[];
   offeredAction?: OfferedAction;
+  memorySuggestion?: MemorySuggestion;
 };
 type WrittenResult = Omit<AskResult, "audio">;
 
@@ -249,7 +251,16 @@ async function answerFromPaper(question: string, language: Language, medicines: 
 async function writtenAnswer(input: ContextInput): Promise<WrittenResult> {
   const { question, language, medicines } = input;
   const checked = isAgentEnabled() && medicines.length ? await answerWithAgent(input) : null;
-  return checked ? { ...checked, language } : answerFromPaper(question, language, medicines);
+  if (!checked) return answerFromPaper(question, language, medicines);
+  if (language !== "en-IN" && checked.parts.some((p) => p.source === "general")) {
+    const parts = await Promise.all(
+      checked.parts.map(async (part) =>
+        part.source === "general" ? { ...part, text: await ensureLanguage(part.text, language) } : part,
+      ),
+    );
+    return { ...checked, parts, text: parts.map((p) => p.text).join(" "), language };
+  }
+  return { ...checked, language };
 }
 
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */

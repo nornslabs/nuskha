@@ -4,7 +4,7 @@ import { PING_TIMEOUT_MS } from "@/lib/services/timeouts";
 import type { Service, ServiceName, Services } from "@/lib/services/types";
 
 export type ServiceStatus = "ok" | "unreachable";
-export type HealthReport = Record<ServiceName, ServiceStatus>;
+export type HealthReport = Record<"sarvam" | "database" | "storage", ServiceStatus>;
 
 function withTimeout(work: Promise<void>): Promise<void> {
   return new Promise((resolve, reject) => {

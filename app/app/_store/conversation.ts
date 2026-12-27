@@ -3,6 +3,7 @@
 // The questions and answers about each prescription. Kept while the app is open,
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
+import type { MemorySuggestion } from "@/lib/agent/memory";
 import type { AnswerKind, AnswerPart, Language, OfferedAction, PaperLine } from "@/lib/records";
 import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
@@ -25,6 +26,8 @@ export type Reply = {
   parts?: readonly AnswerPart[];
   /** Action button offered by the agent for the patient to tap. */
   offeredAction?: OfferedAction;
+  /** Fact suggested by the agent for the patient to Save or Not now. */
+  memorySuggestion?: MemorySuggestion;
   /** Optional photo preview (client-only, e.g. a medicine strip check). */
   imageUrl?: string | null;
   imageAlt?: string;

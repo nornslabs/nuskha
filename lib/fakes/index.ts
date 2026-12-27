@@ -1,5 +1,6 @@
-import type { ServiceName, Services } from "@/lib/services/types";
+import type { MedicineInfoRecord, ServiceName, Services } from "@/lib/services/types";
 import { fakeDatabase } from "./database";
+import { fakeMedicineInfo } from "./medicine-info";
 import { fakeSarvam } from "./sarvam";
 import { resetState, state, type SarvamCall, type SarvamOperation } from "./state";
 import { fakeStorage } from "./storage";
@@ -8,6 +9,7 @@ export const fakeServices: Services = {
   sarvam: fakeSarvam,
   database: fakeDatabase,
   storage: fakeStorage,
+  medicineInfo: fakeMedicineInfo,
 };
 
 /** Controls for tests: what each fake should do next. */
@@ -47,6 +49,10 @@ export const fakes = {
   /** Sets the fake session user for tests (pass null to simulate signed-out). */
   setUser(user: { id: string; email?: string | null } | null) {
     state.authUser.set("current", user ? { id: user.id, email: user.email ?? null } : null);
+  },
+  /** Seeds or overrides a fake medicine info lookup result. */
+  medicineInfoResponse(key: string, record: MedicineInfoRecord | null) {
+    state.medicineInfo.set(key.toLowerCase(), record);
   },
   /** Forgets failures, calls and everything saved. */
   reset: resetState,

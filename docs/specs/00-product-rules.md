@@ -23,14 +23,16 @@ The patient photographs the prescription. Nuskha says, in their language, what t
 
 ### Safety rules
 - **S1. Never guess.** An unclear value (written, but not read with confidence) is stated as such. How often and how many days are also stated when not written; any other detail that is not on the paper is left out.
-- **S2. Only the paper.** Every fact shown or spoken comes from the prescription.
+- **S2. Only the paper (or labelled sources in V2 chat).** Explanations, "Play all", family audio, and calls use only the prescription. In chat with `NUSKHA_AGENT=1`, answers may also use openFDA general medicine information (labelled "General information") or the person's own saved history (labelled "From your history").
 - **S3. No advice.** Never suggest starting, stopping, doubling or swapping a medicine.
-- **S4. No purpose.** Do not say what a medicine is for unless the paper says it.
+- **S4. No purpose on the paper.** Explanations, "Play all", family audio, and calls do not say what a medicine is for unless the paper says it. With `NUSKHA_AGENT=1`, chat may answer general purpose/side-effect questions from openFDA, labelled "General information" and with no doses.
 - **S5. Same words twice.** Text and audio come from one sentence.
 - **S6. Safety line.** Shown on home, chat and privacy screens; spoken at the end of "Play all", the family audio and every call:
   > This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.
-- **S7. Refuse clearly** when the answer is not on the paper:
+- **S7. Refuse or consult clearly.** When the answer is not on the paper (V1) or no source supports it, say:
   > Your prescription does not say this. Please ask your pharmacist.
+  When the patient asks for advice (changing, stopping, or picking a medicine) in V2 chat, say:
+  > I can't advise on that. Please consult your pharmacist.
 
 ### Confidence
 Scores are not probabilities and are never shown as percentages.

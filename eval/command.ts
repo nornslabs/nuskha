@@ -1,4 +1,5 @@
 import { errorCode } from "@/lib/errors";
+import { askSection } from "./ask";
 import { gateSection } from "./gate";
 import { readingSection } from "./reading";
 import type { EvalContext, EvalSection } from "./section";
@@ -9,6 +10,7 @@ const SECTIONS: Record<string, EvalSection> = {
   reading: readingSection,
   gate: gateSection,
   speed: speedSection,
+  ask: askSection,
 };
 
 /** Prints the named tables, or all. One failing does not stop the rest. */

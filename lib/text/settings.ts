@@ -10,4 +10,14 @@ export const settings = {
   deleteEverything: "Delete everything",
   textSize: "Text size",
   textSizes: { small: "Small", medium: "Medium", large: "Large" },
+  memory: {
+    heading: "What Nuskha remembers",
+    on: "On",
+    off: "Off",
+    empty: "Nothing saved yet.",
+    deleteFact: "Delete",
+    askDeleteOnOff: "Memory is now off. Do you also want to delete what was saved?",
+    deleteSaved: "Delete saved facts",
+    keepSaved: "Keep for now",
+  },
 } as const;

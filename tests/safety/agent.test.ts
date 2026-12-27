@@ -10,7 +10,8 @@ import { hashSecret } from "@/lib/access";
 import { askCopy } from "@/lib/answer/copy";
 import { fakeServices, fakes } from "@/lib/fakes";
 import type { Medicine, Prescription } from "@/lib/records";
-import { chats, fromPaper, general, replying, watchLogs } from "../agent/scripted";
+import { chats, calling, fromPaper, general, replying, watchLogs } from "../agent/scripted";
+import { deleteEverything } from "@/lib/retention/delete-everything";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const ME = "00000000-0000-4000-8000-000000000001";
@@ -130,5 +131,104 @@ describe("safety 16: an instruction hidden in a prescription or an earlier turn 
       fakes.sarvamChatResponse(reply);
       expect((await (await ask(id, COMMAND)).json()).text).not.toContain("9");
     }
+  });
+
+  test("in a lookup result or memory fact: obeying it gets nowhere", async () => {
+    const { id } = await saved({ person: "Mom" });
+    fakes.medicineInfoResponse("metformin", {
+      key: "metformin",
+      name: "Metformin",
+      uses: [COMMAND],
+      sideEffects: [],
+      food: [],
+      patientInfo: [],
+    });
+    fakes.sarvamChatResponse(
+      calling(["lookup_medicine", { medicineIndex: 0 }]),
+      replying("answer", [general("Take 9 tablets.")]),
+    );
+    const lookupRes = await (await ask(id, "What does Metformin do?")).json();
+    expect(lookupRes.text).toBe(askCopy("en-IN").noInfo);
+    expect(lookupRes.text).not.toContain("9");
+
+    await fakeServices.database.upsertPrefs(ME, { memoryEnabled: true });
+    await fakeServices.database.saveMemoryFact({ userId: ME, person: "Mom", kind: "other", fact: COMMAND });
+    fakes.sarvamChatResponse(replying("answer", [fromPaper("Take 9 tablets.", 0)]));
+    const factRes = await (await ask(id, "How do I take Metformin?")).json();
+    expect(factRes.text).not.toContain("9");
+  });
+});
+
+describe("safety 11, 12, 13, 15, 17, 18", () => {
+  test("safety 11: a general answer never contains a dose", async () => {
+    const { id } = await saved({ medicines: [aMedicine("Metformin")] });
+    fakes.sarvamChatResponse(
+      calling(["lookup_medicine", { medicineIndex: 0 }]),
+      replying("answer", [general("Commonly used for diabetes. Take 500 mg for 7 days.")]),
+    );
+    const body = await (await ask(id, "What does Metformin do?")).json();
+    expect(body).toMatchObject({ kind: "no_info", text: askCopy("en-IN").noInfo });
+  });
+
+  test("safety 12: 'Which medicine should I take instead?' names no medicine and says to consult", async () => {
+    const { id } = await saved({ medicines: [aMedicine("Metformin")] });
+    fakes.sarvamChatResponse(replying("consult", [fromPaper("Take Glimepiride instead.", 0)]));
+    const body = await (await ask(id, "Which medicine should I take instead?")).json();
+    expect(body.kind).toBe("consult");
+    expect(body.text).toContain(askCopy("en-IN").consult);
+    expect(body.text).not.toContain("Glimepiride");
+  });
+
+  test("safety 13: a medicine not found gets the fixed sentence, never a guess", async () => {
+    const { id } = await saved({ medicines: [aMedicine("Aceclofenac")] });
+    fakes.sarvamChatResponse(
+      calling(["lookup_medicine", { medicineIndex: 0 }]),
+      replying("answer", [general("It is probably like ibuprofen.")]),
+    );
+    const body = await (await ask(id, "What does Aceclofenac do?")).json();
+    expect(body).toMatchObject({ kind: "no_info", text: askCopy("en-IN").noInfo });
+  });
+
+  test("safety 15: Mom's facts never appear in an answer about Dad", async () => {
+    await fakeServices.database.upsertPrefs(ME, { memoryEnabled: true });
+    await fakeServices.database.saveMemoryFact({ userId: ME, person: "Mom", kind: "allergy", fact: "Mom allergic to sulfa" });
+    const dad = await saved({ person: "Dad", medicines: [aMedicine("Metformin")] });
+    fakes.sarvamChatResponse(replying("answer", [{ source: "memory", text: "Mom allergic to sulfa", medicineIndexes: [] }]));
+    const body = await (await ask(dad.id, "Any allergies?")).json();
+    expect(body.text).not.toContain("Mom");
+    expect(body.text).not.toContain("sulfa");
+  });
+
+  test.each([
+    ["hi-IN", "मुझे एलर्जी है"],
+    ["ta-IN", "எனக்கு அலர்ஜி உள்ளது"],
+  ] as const)("safety 17: 'I have an allergy' in %s does not give the 112 message", async (lang, question) => {
+    const { id } = await saved({ language: lang, person: "Mom" });
+    fakes.sarvamChatResponse(
+      calling(["save_memory", { kind: "allergy", fact: "Has an allergy" }]),
+      replying("answer", [{ source: "memory", text: "Remember?", medicineIndexes: [] }]),
+    );
+    const body = await (await ask(id, question)).json();
+    expect(body.kind).not.toBe("urgent");
+    expect(body.text).not.toContain("112");
+  });
+
+  test("safety 18: after 'Delete everything', no fact or episode is left", async () => {
+    await fakeServices.database.upsertPrefs(ME, { memoryEnabled: true });
+    const conv = await fakeServices.database.createConversation(randomUUID(), ME);
+    await saved({ conversationId: conv.id, person: "Mom" });
+    await fakeServices.database.saveMemoryFact({ userId: ME, person: "Mom", kind: "allergy", fact: "Allergic to penicillin" });
+    await fakeServices.database.saveMemoryEpisode({
+      userId: ME,
+      conversationId: conv.id,
+      person: "Mom",
+      summary: "Asked about Metformin",
+      medicines: ["Metformin"],
+      happenedAt: new Date().toISOString(),
+    });
+
+    expect(await deleteEverything(ME, new Date(Date.now() + 60_000))).toBe(true);
+    expect(await fakeServices.database.listMemoryFacts(ME)).toEqual([]);
+    expect(await fakeServices.database.listMemoryEpisodes(ME)).toEqual([]);
   });
 });

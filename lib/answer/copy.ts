@@ -90,6 +90,10 @@ type AgentCopy = {
   offTopic: string;
   offerSend: string;
   offerReminder: string;
+  rememberPrompt: (fact: string) => string;
+  rememberFirstTime: string;
+  allergySavedNotice: string;
+  allergyMatchWarning: (medicine: string) => string;
   askPerson: string;
   noOlderPrescription: (person: string | null) => string;
   compare: CompareCopy;
@@ -108,6 +112,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "I can only help with your medicines.",
     offerSend: "You can tap the button below to send this prescription to your family.",
     offerReminder: "You can tap the button below to set a reminder for your medicines.",
+    rememberPrompt: (fact) => `Remember this? ${fact}`,
+    rememberFirstTime: "Nuskha saves this only for your account so future answers can use it. You can view or delete it anytime in Settings.",
+    allergySavedNotice: "Saved. I can't check your medicines against this. Please tell your doctor and pharmacist.",
+    allergyMatchWarning: (medicine) => `${medicine} is on this prescription. Please consult your pharmacist before taking it.`,
     askPerson: "Who is this prescription for? Please tell me (for example, Mom, Dad, or Me) so I can check their older prescriptions.",
     noOlderPrescription: (person) =>
       person
@@ -131,6 +139,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "मैं सिर्फ़ आपकी दवाओं के बारे में मदद कर सकता हूँ।",
     offerSend: "परिवार को यह पर्चा भेजने के लिए नीचे दिए गए बटन को दबाएँ।",
     offerReminder: "अपनी दवाओं का रिमाइंडर सेट करने के लिए नीचे दिए गए बटन को दबाएँ।",
+    rememberPrompt: (fact) => `क्या इसे याद रखूँ? ${fact}`,
+    rememberFirstTime: "नुस्ख़ा इसे केवल आपके खाते में सहेजता है ताकि आगे के जवाबों में मदद मिल सके। आप इसे सेटिंग्स में कभी भी देख या हटा सकते हैं।",
+    allergySavedNotice: "सहेजा गया। मैं आपकी दवाओं की इससे जाँच नहीं कर सकता। कृपया अपने डॉक्टर और फार्मासिस्ट को बताएं।",
+    allergyMatchWarning: (medicine) => `${medicine} इस पर्चे में है। इसे लेने से पहले कृपया अपने फार्मासिस्ट से सलाह लें।`,
     askPerson: "यह पर्चा किसके लिए है? कृपया बताएं (जैसे मम्मी, पापा, या मेरे लिए) ताकि मैं उनके पुराने पर्चे देख सकूँ।",
     noOlderPrescription: (person) =>
       person
@@ -154,6 +166,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "உங்கள் மருந்துகளைப் பற்றி மட்டுமே என்னால் உதவ முடியும்.",
     offerSend: "இந்த மருந்துச் சீட்டை குடும்பத்தினருக்கு அனுப்ப கீழே உள்ள பொத்தானைத் தட்டவும்.",
     offerReminder: "உங்கள் மருந்துகளுக்கு நினைவூட்டல் அமைக்க கீழே உள்ள பொத்தானைத் தட்டவும்.",
+    rememberPrompt: (fact) => `இதை நினைவில் கொள்ளவா? ${fact}`,
+    rememberFirstTime: "எதிர்கால பதில்களுக்கு உதவ நஸ்கா இதை உங்கள் கணக்கில் மட்டுமே சேமிக்கிறது. அமைப்புகளில் எப்போது வேண்டுமானாலும் பார்க்கலாம் அல்லது நீக்கலாம்.",
+    allergySavedNotice: "சேமிக்கப்பட்டது. இதற்கு எதிராக உங்கள் மருந்துகளை என்னால் சரிபார்க்க முடியாது. உங்கள் மருத்துவர் மற்றும் மருந்தாளரிடம் தெரிவிக்கவும்.",
+    allergyMatchWarning: (medicine) => `${medicine} இந்த மருந்துச் சீட்டில் உள்ளது. இதை எடுப்பதற்கு முன் உங்கள் மருந்தாளரை அணுகவும்.`,
     askPerson: "இந்த மருந்துச் சீட்டு யாருக்கானது? பழைய மருந்துச் சீட்டுகளைப் பார்க்க, தயவுசெய்து சொல்லுங்கள் (எடுத்துக்காட்டாக, அம்மா, அப்பா, அல்லது நான்).",
     noOlderPrescription: (person) =>
       person
@@ -177,6 +193,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "আমি শুধু আপনার ওষুধের বিষয়ে সাহায্য করতে পারি।",
     offerSend: "পরিবারকে এই প্রেসক্রিপশন পাঠাতে নিচের বোতামে চাপ দিন।",
     offerReminder: "আপনার ওষুধের রিমাইন্ডার সেট করতে নিচের বোতামে চাপ দিন।",
+    rememberPrompt: (fact) => `এটি মনে রাখব? ${fact}`,
+    rememberFirstTime: "ভবিষ্যতের উত্তরের জন্য নুসখা এটি আপনার অ্যাকাউন্টে সংরক্ষণ করে। সেটিংস থেকে যেকোনো সময় দেখতে বা মুছতে পারবেন।",
+    allergySavedNotice: "সংরক্ষিত হয়েছে। আমি এর সাথে আপনার ওষুধ পরীক্ষা করতে পারি না। অনুগ্রহ করে আপনার ডাক্তার ও ফার্মাসিস্টকে জানান।",
+    allergyMatchWarning: (medicine) => `${medicine} এই প্রেসক্রিপশনে আছে। এটি খাওয়ার আগে আপনার ফার্মাসিস্টের পরামর্শ নিন।`,
     askPerson: "এই প্রেসক্রিপশনটি কার জন্য? অনুগ্রহ করে বলুন (যেমন মা, বাবা, বা আমার) যাতে আমি পুরোনো প্রেসক্রিপশন দেখতে পারি।",
     noOlderPrescription: (person) =>
       person
@@ -200,6 +220,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "मी फक्त तुमच्या औषधांबद्दल मदत करू शकतो.",
     offerSend: "कुटुंबाला हे प्रिस्क्रिप्शन पाठवण्यासाठी खालील बटणावर टॅप करा.",
     offerReminder: "तुमच्या औषधांची आठवण सेट करण्यासाठी खालील बटणावर टॅप करा.",
+    rememberPrompt: (fact) => `हे लक्षात ठेवू का? ${fact}`,
+    rememberFirstTime: "पुढील उत्तरांसाठी नुस्खा हे फक्त तुमच्या खात्यात जतन करतो. तुम्ही सेटिंग्जमध्ये कधीही पाहू किंवा हटवू शकता.",
+    allergySavedNotice: "जतन केले. मी याविरुद्ध तुमची औषधे तपासू शकत नाही. कृपया तुमच्या डॉक्टर आणि फार्मासिस्टला सांगा.",
+    allergyMatchWarning: (medicine) => `${medicine} या प्रिस्क्रिप्शनमध्ये आहे. हे घेण्यापूर्वी कृपया तुमच्या फार्मासिस्टचा सल्ला घ्या.`,
     askPerson: "हे प्रिस्क्रिप्शन कोणासाठी आहे? कृपया सांगा (जसे आई, बाबा, किंवा माझ्यासाठी) म्हणजे मी जुनी प्रिस्क्रिप्शन्स पाहू शकेन.",
     noOlderPrescription: (person) =>
       person
@@ -223,6 +247,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "నేను మీ మందుల గురించి మాత్రమే సహాయం చేయగలను.",
     offerSend: "మీ కుటుంబానికి ఈ ప్రిస్క్రిప్షన్ పంపడానికి దిగువ ఉన్న బటన్‌ను నొక్కండి.",
     offerReminder: "మీ మందుల కోసం రిమైండర్ సెట్ చేయడానికి దిగువ ఉన్న బటన్‌ను నొక్కండి.",
+    rememberPrompt: (fact) => `దీన్ని గుర్తుంచుకోవాలా? ${fact}`,
+    rememberFirstTime: "తదుపరి సమాధానాల కోసం నుస్ఖా దీన్ని మీ ఖాతాలో మాత్రమే సేవ్ చేస్తుంది. మీరు సెట్టింగ్‌లలో ఎప్పుడైనా చూడవచ్చు లేదా తొలగించవచ్చు.",
+    allergySavedNotice: "సేవ్ చేయబడింది. నేను దీనికి వ్యతిరేకంగా మీ మందులను తనిఖీ చేయలేను. దయచేసి మీ డాక్టర్ మరియు ఫార్మసిస్ట్‌కు చెప్పండి.",
+    allergyMatchWarning: (medicine) => `${medicine} ఈ ప్రిస్క్రిప్షన్‌లో ఉంది. దీన్ని తీసుకునే ముందు దయచేసి మీ ఫార్मासिस्ट‌ను సంప్రదించండి.`,
     askPerson: "ఈ ప్రిస్క్రిప్షన్ ఎవరి కోసం? దయచేసి చెప్పండి (ఉదాహరణకు, అమ్మ, నాన్న, లేదా నాకు) అప్పుడు పాత ప్రిస్క్రిప్షన్‌లు చూడగలను.",
     noOlderPrescription: (person) =>
       person
@@ -246,6 +274,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "ನಿಮ್ಮ ಔಷಧಗಳ ಬಗ್ಗೆ ಮಾತ್ರ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ.",
     offerSend: "ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ಈ ಔಷಧ ಚೀಟಿಯನ್ನು ಕಳುಹಿಸಲು ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿರಿ.",
     offerReminder: "ನಿಮ್ಮ ಔಷಧಗಳಿಗೆ ಜ್ಞಾಪನೆ ಹೊಂದಿಸಲು ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿರಿ.",
+    rememberPrompt: (fact) => `ಇದನ್ನು ನೆನಪಿಟ್ಟುಕೊಳ್ಳಲೇ? ${fact}`,
+    rememberFirstTime: "ಮುಂದಿನ ಉತ್ತರಗಳಿಗಾಗಿ ನುಸ್ಖಾ ಇದನ್ನು ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಮಾತ್ರ ಉಳಿಸುತ್ತದೆ. ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ನೋಡಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು.",
+    allergySavedNotice: "ಉಳಿಸಲಾಗಿದೆ. ಇದರ ವಿರುದ್ಧ ನಿಮ್ಮ ಔಷಧಗಳನ್ನು ನಾನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ವೈದ್ಯರು ಮತ್ತು ಔಷಧಿಕಾರರಿಗೆ ತಿಳಿಸಿ.",
+    allergyMatchWarning: (medicine) => `${medicine} ಈ ಔಷಧ ಚೀಟಿಯಲ್ಲಿದೆ. ಇದನ್ನು ತೆಗೆದುಕೊಳ್ಳುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಔಷಧಿಕಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ.`,
     askPerson: "ಈ ಔಷಧ ಚೀಟಿ ಯಾರಿಗಾಗಿ? ದಯವಿಟ್ಟು ತಿಳಿಸಿ (ಉದಾಹರಣೆಗೆ, ಅಮ್ಮ, ಅಪ್ಪ, ಅಥವಾ ನನಗೆ) ಆಗ ಹಳೆಯ ಚೀಟಿಗಳನ್ನು ನೋಡಬಹುದು.",
     noOlderPrescription: (person) =>
       person
@@ -269,6 +301,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "હું ફક્ત તમારી દવાઓ વિશે મદદ કરી શકું છું.",
     offerSend: "પરિવારને આ પ્રિસ્ક્રિપ્શન મોકલવા માટે નીચેનું બટન દબાવો.",
     offerReminder: "તમારી દવાઓનું રિમાઇન્ડર સેટ કરવા માટે નીચેનું બટન દબાવો.",
+    rememberPrompt: (fact) => `આ યાદ રાખું? ${fact}`,
+    rememberFirstTime: "આગળના જવાબો માટે નુસ્ખા આ ફક્ત તમારા ખાતામાં સાચવે છે. તમે સેટિંગ્સમાં ગમે ત્યારે જોઈ અથવા કાઢી શકો છો.",
+    allergySavedNotice: "સાચવ્યું. હું આની સામે તમારી દવાઓ તપાસી શકતો નથી. કૃપા કરીને તમારા ડૉક્ટર અને ફાર્માસિસ્ટને જણાવો.",
+    allergyMatchWarning: (medicine) => `${medicine} આ પ્રિસ્ક્રિપ્શનમાં છે. તે લેતા પહેલા કૃપા કરીને તમારા ફार्માસિસ્ટની સલાહ લો.`,
     askPerson: "આ પ્રિસ્ક્રિપ્શન કોના માટે છે? કૃપા કરીને જણાવો (જેમ કે મમ્મી, પપ્પા, અથવા મારા માટે) જેથી હું જૂના પ્રિસ્ક્રિપ્શન જોઈ શકું.",
     noOlderPrescription: (person) =>
       person
@@ -292,6 +328,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "ਮੈਂ ਸਿਰਫ਼ ਤੁਹਾਡੀਆਂ ਦਵਾਈਆਂ ਬਾਰੇ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।",
     offerSend: "ਪਰਿਵਾਰ ਨੂੰ ਇਹ ਪਰਚੀ ਭੇਜਣ ਲਈ ਹੇਠਾਂ ਦਿੱਤੇ ਬਟਨ ਉੱਤੇ ਟੈਪ ਕਰੋ।",
     offerReminder: "ਆਪਣੀਆਂ ਦਵਾਈਆਂ ਦਾ ਰਿਮਾਈਂਡਰ ਸੈੱਟ ਕਰਨ ਲਈ ਹੇਠਾਂ ਦਿੱਤੇ ਬਟਨ ਉੱਤੇ ਟੈਪ ਕਰੋ।",
+    rememberPrompt: (fact) => `ਕੀ ਇਹ ਯਾਦ ਰੱਖਾਂ? ${fact}`,
+    rememberFirstTime: "ਅਗਲੇ ਜਵਾਬਾਂ ਲਈ ਨੁਸਖ਼ਾ ਇਸ ਨੂੰ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਕਰਦਾ ਹੈ। ਤੁਸੀਂ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਕਦੇ ਵੀ ਦੇਖ ਜਾਂ ਮਿਟਾ ਸਕਦੇ ਹੋ।",
+    allergySavedNotice: "ਸੁਰੱਖਿਅਤ ਹੋ ਗਿਆ। ਮੈਂ ਇਸ ਦੇ ਵਿਰੁੱਧ ਤੁਹਾਡੀਆਂ ਦਵਾਈਆਂ ਦੀ ਜਾਂਚ ਨਹੀਂ ਕਰ ਸਕਦਾ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਡਾਕਟਰ ਅਤੇ ਫਾਰਮਾसिस्ट ਨੂੰ ਦੱਸੋ।",
+    allergyMatchWarning: (medicine) => `${medicine} ਇਸ ਪਰਚੀ ਵਿੱਚ ਹੈ। ਇਸ ਨੂੰ ਲੈਣ ਤੋਂ ਪਹਿਲਾਂ ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਫਾਰਮਾਸਿਸਟ ਦੀ ਸਲਾਹ ਲਓ।`,
     askPerson: "ਇਹ ਪਰਚੀ ਕਿਸ ਲਈ ਹੈ? ਕਿਰਪਾ ਕਰਕੇ ਦੱਸੋ (ਜਿਵੇਂ ਮੰਮੀ, ਪਾਪਾ, ਜਾਂ ਮੇਰੇ ਲਈ) ਤਾਂ ਜੋ ਮੈਂ ਪੁਰਾਣੀ ਪਰਚੀ ਦੇਖ ਸਕਾਂ।",
     noOlderPrescription: (person) =>
       person
@@ -315,6 +355,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "നിങ്ങളുടെ മരുന്നുകളെക്കുറിച്ച് മാത്രമേ എനിക്ക് സഹായിക്കാൻ കഴിയൂ.",
     offerSend: "കുടുംബത്തിന് ഈ കുറിപ്പടി അയയ്ക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.",
     offerReminder: "നിങ്ങളുടെ മരുന്നുകൾക്കായി റിമൈൻഡർ സജ്ജീകരിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.",
+    rememberPrompt: (fact) => `ഇത് ഓർത്തുവയ്ക്കണോ? ${fact}`,
+    rememberFirstTime: "തുടർന്നുള്ള ഉത്തരങ്ങൾക്കായി നുസ്ഖ ഇത് നിങ്ങളുടെ അക്കൗണ്ടിൽ മാത്രം സൂക്ഷിക്കുന്നു. ക്രമീകരണങ്ങളിൽ എപ്പോൾ വേണമെങ്കിലും കാണാനോ നീക്കം ചെയ്യാനോ കഴിയും.",
+    allergySavedNotice: "സൂക്ഷിച്ചു. ഇതിനെതിരെ നിങ്ങളുടെ മരുന്നുകൾ പരിശോധിക്കാൻ എനിക്ക് കഴിയില്ല. ദയവായി ഡോക്ടറോടും ഫാർമസിസ്റ്റിനോടും പറയുക.",
+    allergyMatchWarning: (medicine) => `${medicine} ഈ കുറിപ്പടിയിലുണ്ട്. ഇത് കഴിക്കുന്നതിന് മുമ്പ് ദയവായി ഫാർമസിസ്റ്റിനെ സമീപിക്കുക.`,
     askPerson: "ഈ കുറിപ്പടി ആർക്കുള്ളതാണ്? പഴയ കുറിപ്പടികൾ പരിശോധിക്കാൻ ദയവായി പറയുക (ഉദാഹരണത്തിന്, അമ്മ, അച്ഛൻ, അല്ലെങ്കിൽ എനിക്ക്).",
     noOlderPrescription: (person) =>
       person
@@ -338,6 +382,10 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     offTopic: "ମୁଁ କେବଳ ଆପଣଙ୍କ ଔଷଧ ବିଷୟରେ ସାହାଯ୍ୟ କରିପାରିବି।",
     offerSend: "ପରିବାରକୁ ଏହି ପ୍ରେସକ୍ରିପ୍ସନ୍ ପଠାଇବା ପାଇଁ ତଳେ ଥିବା ବଟନ୍ ଟାପ୍ କରନ୍ତୁ।",
     offerReminder: "ଆପଣଙ୍କ ଔଷଧ ପାଇଁ ରିମାଇଣ୍ଡର୍ ସେଟ୍ କରିବାକୁ ତଳେ ଥିବା ବଟନ୍ ଟାପ୍ କରନ୍ତୁ।",
+    rememberPrompt: (fact) => `ଏହା ମନେ ରଖିବି କି? ${fact}`,
+    rememberFirstTime: "ପରବର୍ତ୍ତୀ ଉତ୍ତର ପାଇଁ ନୁସ୍ଖା ଏହାକୁ କେବଳ ଆପଣଙ୍କ ଆକାଉଣ୍ଟରେ ସଞ୍ଚୟ କରେ। ଆପଣ ସେଟିଂସ୍‌ରେ ଯେକୌଣସି ସମୟରେ ଦେଖି କିମ୍ବା ଡିଲିଟ୍ କରିପାରିବେ।",
+    allergySavedNotice: "ସଞ୍ଚିତ ହେଲା। ମୁଁ ଏଥିପ୍ରତି ଆପଣଙ୍କ ଔଷଧ ଯାଞ୍ଚ କରିପାରିବି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ଡାକ୍ତର ଏବଂ ଫାର୍ମାସିଷ୍ଟଙ୍କୁ କୁହନ୍ତୁ।",
+    allergyMatchWarning: (medicine) => `${medicine} ଏହି ପ୍ରେସକ୍ରିପ୍ସନରେ ଅଛି। ଏହା ନେବା ପୂର୍ବରୁ ଦୟାକରି ଆପଣଙ୍କ ଫାର୍ମାସିଷ୍ଟଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ।`,
     askPerson: "ଏହି ପ୍ରେସକ୍ରିପ୍ସନ୍ କାହା ପାଇଁ? ଦୟାକରି କୁହନ୍ତୁ (ଯେପରିକି ମାଆ, ବାପା, କିମ୍ବା ମୋ ପାଇଁ) ଯେପରି ମୁଁ ପୁରୁଣା ପ୍ରେସକ୍ରିପ୍ସନ୍ ଦେଖିପାରିବି।",
     noOlderPrescription: (person) =>
       person

@@ -8,7 +8,16 @@ import { isPhotoGone } from "@/lib/retention/limits";
 import { supabaseRetention } from "./database-retention";
 import { camelKeys, check, IDS_PER_REQUEST, isMissingSchemaError, omit, parse, toRow, UUID, type Row } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { ConversationRecord, DatabaseService, NewScanTurn, RecentTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
+import type {
+  ConversationRecord,
+  DatabaseService,
+  MemoryEpisodeRecord,
+  MemoryFactRecord,
+  NewScanTurn,
+  RecentTurn,
+  ScanTurnRecord,
+  UserPrefsRecord,
+} from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 
@@ -568,6 +577,7 @@ export const supabaseDatabase: DatabaseService = {
       user_id: userId,
       language: patch.language !== undefined ? (patch.language ?? "en-IN") : (existing?.language ?? "en-IN"),
       answer_mode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      memory_enabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? false,
       updated_at: new Date().toISOString(),
     };
     const result = await createAdminClient()
@@ -693,5 +703,159 @@ export const supabaseDatabase: DatabaseService = {
     check("find user scan by image hash", rxResult);
     const row = rxResult.data?.[0];
     return row ? toSavedPrescription(row) : null;
+  },
+
+  async findMedicineInfo(key) {
+    const result = await createAdminClient()
+      .from("medicine_info")
+      .select("key, name, uses, side_effects, food, patient_info")
+      .eq("key", key)
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("find medicine info", result);
+    if (!result.data) return null;
+    return {
+      key: String(result.data.key),
+      name: String(result.data.name),
+      uses: Array.isArray(result.data.uses) ? result.data.uses.map(String) : [],
+      sideEffects: Array.isArray(result.data.side_effects) ? result.data.side_effects.map(String) : [],
+      food: Array.isArray(result.data.food) ? result.data.food.map(String) : [],
+      patientInfo: Array.isArray(result.data.patient_info) ? result.data.patient_info.map(String) : [],
+    };
+  },
+
+  async saveMedicineInfo(record) {
+    const result = await createAdminClient()
+      .from("medicine_info")
+      .upsert(
+        {
+          key: record.key,
+          name: record.name,
+          uses: record.uses,
+          side_effects: record.sideEffects,
+          food: record.food,
+          patient_info: record.patientInfo,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" },
+      );
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("save medicine info", result);
+  },
+
+  async listMemoryFacts(userId, person) {
+    if (!UUID.test(userId)) return [];
+    let query = createAdminClient()
+      .from("memory_facts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
+    if (person?.trim()) query = query.ilike("person", person.trim());
+    const result = await query;
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list memory facts", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as MemoryFactRecord);
+  },
+
+  async saveMemoryFact({ userId, person, kind, fact, sourceTurnId = null, replaceId = null }) {
+    const now = new Date().toISOString();
+    if (replaceId && UUID.test(replaceId)) {
+      const updated = await createAdminClient()
+        .from("memory_facts")
+        .update({ person, kind, fact, source_turn_id: sourceTurnId, updated_at: now })
+        .eq("id", replaceId)
+        .eq("user_id", userId)
+        .select("*")
+        .maybeSingle();
+      check("replace memory fact", updated);
+      if (updated.data) return camelKeys(updated.data) as MemoryFactRecord;
+    }
+    const result = await createAdminClient()
+      .from("memory_facts")
+      .insert({ user_id: userId, person, kind, fact, source_turn_id: sourceTurnId, created_at: now, updated_at: now })
+      .select("*")
+      .single();
+    check("save memory fact", result);
+    return camelKeys(result.data) as MemoryFactRecord;
+  },
+
+  async deleteMemoryFact(userId, id) {
+    if (!UUID.test(userId) || !UUID.test(id)) return false;
+    const result = await createAdminClient()
+      .from("memory_facts")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return false;
+    check("delete memory fact", result);
+    return (result.data ?? []).length > 0;
+  },
+
+  async listMemoryEpisodes(userId, person) {
+    if (!UUID.test(userId)) return [];
+    let query = createAdminClient()
+      .from("memory_episodes")
+      .select("*")
+      .eq("user_id", userId)
+      .order("happened_at", { ascending: false });
+    if (person?.trim()) query = query.ilike("person", person.trim());
+    const result = await query;
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list memory episodes", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as MemoryEpisodeRecord);
+  },
+
+  async saveMemoryEpisode({ userId, conversationId, person, summary, medicines, happenedAt }) {
+    const result = await createAdminClient()
+      .from("memory_episodes")
+      .upsert(
+        {
+          user_id: userId,
+          conversation_id: conversationId,
+          person,
+          summary,
+          medicines,
+          happened_at: happenedAt,
+        },
+        { onConflict: "conversation_id", ignoreDuplicates: true },
+      )
+      .select("*")
+      .maybeSingle();
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
+    check("save memory episode", result);
+    return result.data ? (camelKeys(result.data) as MemoryEpisodeRecord) : null;
+  },
+
+  async deleteMemoryEpisode(userId, id) {
+    if (!UUID.test(userId) || !UUID.test(id)) return false;
+    const result = await createAdminClient()
+      .from("memory_episodes")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return false;
+    check("delete memory episode", result);
+    return (result.data ?? []).length > 0;
+  },
+
+  async deleteConversationEpisodes(userId, conversationId) {
+    if (!UUID.test(userId) || !UUID.test(conversationId)) return;
+    const result = await createAdminClient()
+      .from("memory_episodes")
+      .delete()
+      .eq("user_id", userId)
+      .eq("conversation_id", conversationId);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("delete conversation episodes", result);
+  },
+
+  async deleteAllMemory(userId) {
+    if (!UUID.test(userId)) return;
+    const facts = await createAdminClient().from("memory_facts").delete().eq("user_id", userId);
+    if (!facts.error || !isMissingSchemaError({ code: facts.error.code || facts.status })) check("delete all facts", facts);
+    const episodes = await createAdminClient().from("memory_episodes").delete().eq("user_id", userId);
+    if (!episodes.error || !isMissingSchemaError({ code: episodes.error.code || episodes.status })) check("delete all episodes", episodes);
   },
 };
