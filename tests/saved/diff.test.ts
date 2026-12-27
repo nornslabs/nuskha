@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffPrescriptions } from "@/lib/saved/diff";
+import { compareTwoPrescriptions, diffPrescriptions } from "@/lib/saved/diff";
 import { aMedicine } from "../contract/records";
 
 describe("diffPrescriptions (#115)", () => {
@@ -45,5 +45,37 @@ describe("diffPrescriptions (#115)", () => {
         warning: "The same medicine is on both, ask your pharmacist before taking it twice.",
       },
     ]);
+  });
+
+  it("tracks dose changes and unclear fields without reporting unclear values as changes", () => {
+    const previous = {
+      medicines: [
+        {
+          ...aMedicine("Metformin"),
+          dose: { value: "1 tablet", state: "ok" as const },
+          strength: { value: "500 mg", state: "ok" as const },
+        },
+        aMedicine("Atorva"),
+      ],
+    };
+    const current = {
+      medicines: [
+        {
+          ...aMedicine("Metformin"),
+          dose: { value: "2 tablets", state: "ok" as const },
+          strength: { value: "850 mg", state: "check" as const },
+        },
+      ],
+    };
+
+    const result = compareTwoPrescriptions(current, previous);
+    expect(result.notOnNewPaper).toEqual(["Atorva"]);
+    expect(result.changed).toEqual([
+      {
+        medicine: "Metformin",
+        changes: [{ medicine: "Metformin", field: "dose", previous: "1 tablet", current: "2 tablets" }],
+      },
+    ]);
+    expect(result.unclear).toEqual([{ medicine: "Metformin", fields: ["strength"] }]);
   });
 });

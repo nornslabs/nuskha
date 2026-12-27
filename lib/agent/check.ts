@@ -6,6 +6,7 @@ import { foodTiming } from "@/lib/food-words";
 import { canonicalInstruction } from "@/lib/normalise";
 import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
+import { formatComparison, type HistoryState } from "./history";
 import {
   asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksToChange,
 } from "./questions";
@@ -66,15 +67,21 @@ function answered({ medicines, language }: Asked, cited: number[]): AnswerPart[]
 }
 
 /** What the patient is told, from a reply whose words are never used. */
-export function checkReply({ action, parts }: AgentReply, asked: Asked): CheckedAnswer {
+export function checkReply({ action, parts }: AgentReply, asked: Asked, history?: HistoryState): CheckedAnswer {
   const { question, medicines, language } = asked;
   const copy = askCopy(language);
   if (action === "urgent") return fixed("urgent", copy.urgent);
+  if (history?.needsPerson) return fixed("clarify", copy.askPerson);
 
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
-  // No other source is trusted yet: no lookup or memory exists for a part to rest on.
-  const isUnsourced = parts.length > fromPaper.length;
+  const hasHistoryResult = Boolean(history?.comparison || history?.noneFound);
+  const memoryParts: AnswerPart[] = history?.comparison
+    ? [{ source: "memory", text: formatComparison(history.comparison, language), sources: [] }]
+    : history?.noneFound
+      ? [{ source: "memory", text: copy.noOlderPrescription(history.person), sources: [] }]
+      : [];
+  const isUnsourced = parts.some(({ source }) => source === "general" || (source === "memory" && !hasHistoryResult));
   const repeated = (indexes: number[]) => indexes.length > MAX_REPEATED ? [] : paperParts(medicines, indexes, language);
 
   if (asksToChange(question)) return joined("consult", repeated(cited), copy.consult);
@@ -92,8 +99,12 @@ export function checkReply({ action, parts }: AgentReply, asked: Asked): Checked
   if (action === "consult" || isForAnAmount) return consult();
   if (action === "clarify") return fixed("clarify", copy.clarify);
   if (action === "off_topic") return fixed("off_topic", copy.offTopic);
-  if (isUnsourced && !fromPaper.length) return fixed("no_info", copy.noInfo);
+  if (isUnsourced && !fromPaper.length && !memoryParts.length) return fixed("no_info", copy.noInfo);
   if (isPermission && !paperPermits(asked, cited)) return consult();
+  if (memoryParts.length) {
+    const combined = [...(cited.length ? answered(asked, cited) : []), ...memoryParts];
+    return joined("answer", combined, isUnsourced ? copy.noInfo : null);
+  }
   if (!cited.length) return isUnsourced ? fixed("no_info", copy.noInfo) : fixed("refusal", copy.refusal);
   return joined("answer", answered(asked, cited), isUnsourced ? copy.noInfo : null);
 }
