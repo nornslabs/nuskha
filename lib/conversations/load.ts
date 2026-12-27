@@ -38,9 +38,10 @@ export async function loadConversationForUser(
 
   const scans = await database.listConversationScans(conversationId);
   const ownedScans = scans.filter((rx) => !rx.userId || rx.userId === userId);
-  const [allTurns, allPages] = await Promise.all([
-    database.listScanTurnsForScans(ownedScans.map((rx) => rx.id)),
-    Promise.all(ownedScans.map((rx) => database.listScanPages(rx.id))),
+  const scanIds = ownedScans.map((rx) => rx.id);
+  const [allTurns, pagesByScan] = await Promise.all([
+    database.listScanTurnsForScans(scanIds),
+    database.listScanPageSummariesForScans(scanIds),
   ]);
   const turnsByScan = new Map<string, ScanTurnRecord[]>();
   for (const turn of allTurns) {
@@ -49,7 +50,7 @@ export async function loadConversationForUser(
     turnsByScan.set(turn.scanId, list);
   }
 
-  const entries: LoadedConversationScan[] = ownedScans.map((rx, idx) => ({
+  const entries: LoadedConversationScan[] = ownedScans.map((rx) => ({
     id: rx.id,
     createdAt: rx.createdAt,
     person: rx.person,
@@ -60,12 +61,7 @@ export async function loadConversationForUser(
     safetyLine: rx.safetyLine,
     medicines: rx.medicines,
     notSurePrescription: rx.notSurePrescription,
-    pages: (allPages[idx] ?? []).map((p) => ({
-      page_index: p.pageIndex,
-      status: p.status,
-      doc_type: p.docType,
-      error: p.error,
-    })),
+    pages: pagesByScan[rx.id] ?? [],
     turns: turnsByScan.get(rx.id) ?? [],
   }));
 

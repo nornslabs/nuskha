@@ -32,9 +32,10 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const [allTurns, allPages] = await Promise.all([
-    database.listScanTurnsForScans(scans.map((rx) => rx.id)),
-    Promise.all(scans.map((rx) => database.listScanPages(rx.id))),
+  const scanIds = scans.map((rx) => rx.id);
+  const [allTurns, pagesByScan] = await Promise.all([
+    database.listScanTurnsForScans(scanIds),
+    database.listScanPageSummariesForScans(scanIds),
   ]);
   const turnsByScan = new Map<string, typeof allTurns>();
   for (const turn of allTurns) {
@@ -43,7 +44,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     turnsByScan.set(turn.scanId, list);
   }
 
-  const entries = scans.map((rx, idx) => ({
+  const entries = scans.map((rx) => ({
     id: rx.id,
     createdAt: rx.createdAt,
     person: rx.person,
@@ -54,12 +55,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     safetyLine: rx.safetyLine,
     medicines: rx.medicines,
     notSurePrescription: rx.notSurePrescription,
-    pages: (allPages[idx] ?? []).map((p) => ({
-      page_index: p.pageIndex,
-      status: p.status,
-      doc_type: p.docType,
-      error: p.error,
-    })),
+    pages: pagesByScan[rx.id] ?? [],
     turns: turnsByScan.get(rx.id) ?? [],
   }));
 

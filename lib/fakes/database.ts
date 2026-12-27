@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReminderRecord } from "@/lib/calls/types";
 import type { Medicine, Prescription } from "@/lib/records";
-import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
+import type { ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
 import { respond, state } from "./state";
 
@@ -456,6 +456,32 @@ export const fakeDatabase: DatabaseService = {
     await respond("database");
     const pages = state.scanPages.get(scanId) ?? [];
     return structuredClone([...pages].sort((a, b) => a.pageIndex - b.pageIndex));
+  },
+
+  async listScanPageSummariesForScans(scanIds) {
+    await respond("database");
+    const out: Record<string, ScanPageSummary[]> = {};
+    for (const scanId of scanIds) {
+      const pages = [...(state.scanPages.get(scanId) ?? [])].sort((a, b) => a.pageIndex - b.pageIndex);
+      out[scanId] = pages.map((p) => ({
+        page_index: p.pageIndex,
+        status: p.status,
+        doc_type: p.docType,
+        error: p.error,
+      }));
+    }
+    return out;
+  },
+
+  async listUserConversationCounts(userId) {
+    await respond("database");
+    const counts: Record<string, number> = {};
+    for (const rx of state.prescriptions.values()) {
+      if (rx.userId === userId && rx.status === "ready" && rx.conversationId) {
+        counts[rx.conversationId] = (counts[rx.conversationId] ?? 0) + 1;
+      }
+    }
+    return counts;
   },
 
   async updateScanPage(scanId, pageIndex, patch) {

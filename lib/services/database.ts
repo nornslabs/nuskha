@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
-import { scanWorkflowStateSchema, type ScanPageRecord, type ScanWorkflowRecord } from "@/lib/scan/types";
+import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
@@ -638,6 +638,54 @@ export const supabaseDatabase: DatabaseService = {
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list scan pages", result);
     return (result.data ?? []).map((row) => camelKeys(row) as ScanPageRecord);
+  },
+
+  async listScanPageSummariesForScans(scanIds) {
+    const validIds = scanIds.filter((id) => UUID.test(id));
+    if (validIds.length === 0) return {};
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .select("scan_id, page_index, status, doc_type, error")
+      .in("scan_id", validIds)
+      .order("page_index", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
+    check("list scan page summaries", result);
+    const out: Record<string, ScanPageSummary[]> = {};
+    for (const row of (result.data ?? []) as Array<{
+      scan_id: string;
+      page_index: number;
+      status: ScanPageSummary["status"];
+      doc_type: string | null;
+      error: string | null;
+    }>) {
+      const list = out[row.scan_id] ?? [];
+      list.push({
+        page_index: row.page_index,
+        status: row.status,
+        doc_type: row.doc_type,
+        error: row.error,
+      });
+      out[row.scan_id] = list;
+    }
+    return out;
+  },
+
+  async listUserConversationCounts(userId) {
+    if (!UUID.test(userId)) return {};
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("conversation_id")
+      .eq("user_id", userId)
+      .eq("status", "ready")
+      .not("conversation_id", "is", null);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
+    check("list user conversation counts", result);
+    const counts: Record<string, number> = {};
+    for (const row of (result.data ?? []) as Array<{ conversation_id: string | null }>) {
+      if (!row.conversation_id) continue;
+      counts[row.conversation_id] = (counts[row.conversation_id] ?? 0) + 1;
+    }
+    return counts;
   },
 
   async updateScanPage(scanId, pageIndex, patch) {
