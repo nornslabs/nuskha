@@ -2,18 +2,21 @@ import { randomBytes } from "node:crypto";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { stitchWithFormat } from "@/lib/audio/stitch";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
+import { errorCode } from "@/lib/errors";
 import { EXPRESSIVENESS, speechClipStoragePath, speechText } from "@/lib/explain/speech";
-import { sharePaths } from "@/lib/share/cache-paths";
+import { linkAudioPath, sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
-import { prescriptionFiles } from "@/lib/retention/workflow";
+import { deleteScan } from "@/lib/retention/workflow";
 import { speak } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
-import { deleteFiles, listFiles } from "@/lib/services/files";
+import { deleteFiles, saveForPrescription } from "@/lib/services/files";
 import type { SpeakRequest } from "@/lib/services/types";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
-const SHARE_TTL_MS = 48 * 60 * 60 * 1000;
+/** R7.18: how long a link is open, and how long its audio is stored. */
+const SHARE_TTL_DAYS = 2;
+const SHARE_TTL_MS = SHARE_TTL_DAYS * 24 * 60 * 60 * 1_000;
 export const SHARE_FILENAME = "nuskha-prescription.m4a";
 
 export class ShareWorkflowError extends Error {
@@ -94,6 +97,7 @@ async function authorizedPrescription(id: string, secret: string | null, userId?
 }
 
 async function cachedWav(
+  id: string,
   path: string,
   text: string,
   language: Language,
@@ -107,7 +111,10 @@ async function cachedWav(
     if (cachedSpeech) return readStreamBytes(cachedSpeech.body);
   }
   const wav = await synthesizeWav(text, language);
-  await storage.save(path, new Uint8Array(wav), "audio/wav", { ttlDays: 2 }).catch(() => {});
+  // The clip is good without its cached copy, so a failure is only logged.
+  await saveForPrescription(id, path, new Uint8Array(wav), "audio/wav", { ttlDays: SHARE_TTL_DAYS }).catch((error) => {
+    console.error(`share: clip not cached id=${id} (${errorCode(error)})`);
+  });
   return wav;
 }
 
@@ -151,7 +158,7 @@ export async function prepareFamilyAudio(
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   const [introWav, medicineWavs, safetyWav] = await Promise.all([
-    cachedWav(paths.intro, introText, prescription.language),
+    cachedWav(id, paths.intro, introText, prescription.language),
     Promise.all(
       prescription.medicines.map(async (medicine, index) => {
         if (medicine.clipPath) {
@@ -162,6 +169,7 @@ export async function prepareFamilyAudio(
         }
         if (!medicine.spokenSentence) return null;
         const wav = await cachedWav(
+          id,
           paths.medicine(index),
           medicine.spokenSentence,
           prescription.language,
@@ -171,6 +179,7 @@ export async function prepareFamilyAudio(
       }),
     ),
     cachedWav(
+      id,
       paths.safety,
       safetyLine,
       prescription.language,
@@ -186,7 +195,7 @@ export async function prepareFamilyAudio(
 
   try {
     const stitched = await stitchWithFormat(clips.map((c) => c.wav));
-    await storage.save(audioPath, new Uint8Array(stitched.data), stitched.contentType, { ttlDays: 2 });
+    await saveForPrescription(id, audioPath, new Uint8Array(stitched.data), stitched.contentType, { ttlDays: SHARE_TTL_DAYS });
     return {
       mode: "combined",
       filename: stitched.filename,
@@ -222,11 +231,11 @@ export async function createShareLink(
   const prepared = await prepareFamilyAudio(id, secret, person, userId);
   if (!prepared) return null;
 
-  // Storage counts its own days from the last save, so audio made for an earlier
-  // link is saved again to last as long as this one.
+  let { audioPath } = prepared;
   if (prepared.mode === "combined" && prepared.data) {
-    await getServices().storage.save(prepared.audioPath, new Uint8Array(prepared.data), prepared.contentType, {
-      ttlDays: 2,
+    audioPath = linkAudioPath(id);
+    await saveForPrescription(id, audioPath, new Uint8Array(prepared.data), prepared.contentType, {
+      ttlDays: SHARE_TTL_DAYS,
     });
   }
 
@@ -235,7 +244,7 @@ export async function createShareLink(
   await getServices().database.saveShareLink({
     token,
     prescriptionId: id,
-    audioPath: prepared.audioPath,
+    audioPath,
     expiresAt,
   });
 
@@ -267,14 +276,19 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
   return { status: "active", expiresAt: link.expiresAt, audioPath: link.audioPath, safetyLine };
 }
 
-/** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
-export async function deletePrescriptionData(id: string, secret: string | null, userId?: string | null): Promise<boolean> {
+/**
+ * Deletes a prescription and all its server artifacts (photo, clips, family audio,
+ * share links) (R7.21). Unfinished while a file is left: asking again tries it again.
+ */
+export async function deletePrescriptionData(
+  id: string,
+  secret: string | null,
+  userId?: string | null,
+): Promise<"deleted" | "unfinished" | "missing"> {
   const { database } = getServices();
   const prescription = await database.findPrescription(id);
-  if (!isAuthorizedPrescription(prescription, secret, userId)) return false;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return "missing";
 
-  // Everything in its folder too, such as family audio for other people and languages.
-  await deleteFiles(prescriptionFiles(prescription, await listFiles(`prescriptions/${id}/`)));
-  await database.deletePrescription(id);
-  return true;
+  await deleteScan(id);
+  return (await database.findPrescription(id)) ? "unfinished" : "deleted";
 }

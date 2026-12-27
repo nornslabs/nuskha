@@ -8,7 +8,7 @@ export const saved = {
   toConfirm: (count: number) => `${count} to confirm`,
   none: "No saved prescriptions yet",
   noneHint: "Prescriptions you add are kept here.",
-  deviceOnly: "Prescriptions are saved on this device only. Clearing phone or browser storage removes them.",
+  kept: "Prescriptions stay in your account until you delete them. Clearing phone or browser storage does not remove them.",
   settings: "Settings",
   privacy: "Privacy",
   // Deleting, which is always asked about first (R3.9).

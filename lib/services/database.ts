@@ -2,69 +2,15 @@ import "server-only";
 import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
-import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
+import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { isPhotoGone } from "@/lib/retention/limits";
+import { supabaseRetention } from "./database-retention";
+import { camelKeys, check, isMissingSchemaError, omit, parse, toRow, UUID } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
-// Anything else is not an id we made, and Postgres would reject the query.
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type Row = Record<string, unknown>;
-
-// Column names are the record's keys in snake case. Only the top level is
-// renamed: the {value, state} objects inside are stored as they are.
-const renameKeys = (record: object, rename: (key: string) => string): Row =>
-  Object.fromEntries(Object.entries(record).map(([key, value]) => [rename(key), value]));
-const toRow = (record: object) =>
-  renameKeys(record, (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
-const camelKeys = (row: Row) =>
-  renameKeys(row, (key) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()));
-
-const omit = (row: Row, ...keys: string[]): Row =>
-  Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-
-const MISSING_SCHEMA_CODES = new Set<string | number>(["42P01", "42703", "PGRST204", "PGRST205", 404]);
-
-export function isMissingSchemaError(error: unknown): boolean {
-  if (!error || typeof error !== "object" || !("code" in error)) return false;
-  return MISSING_SCHEMA_CODES.has((error as { code: string | number }).code);
-}
-
-/** P4: the database's message can quote the data, so only its code travels on. */
-function check(operation: string, { error, status }: { error: { code?: string } | null; status: number }) {
-  if (!error) return;
-  throw Object.assign(new Error(`database ${operation} failed`), { code: error.code || status });
-}
-
-/** What the database sends back is checked, never assumed. P4: nothing of it is quoted. */
-function parse<T extends z.ZodType>(operation: string, schema: T, data: unknown): z.infer<T> {
-  const result = schema.safeParse(data);
-  if (result.success) return result.data;
-  throw Object.assign(new Error(`database ${operation} failed`), { code: "unexpected_shape" });
-}
-
-// Supabase gives at most 1,000 rows a request, however many there are.
-const ROWS_PER_REQUEST = 500;
-// Ids to match travel in the address, which has a limit of its own.
-const IDS_PER_REQUEST = 100;
-
-/** Every row of an ordered query, however many requests that takes. */
-async function allRows(
-  operation: string,
-  request: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: { code?: string } | null; status: number }>,
-): Promise<Row[]> {
-  const rows: Row[] = [];
-  while (true) {
-    const result = await request(rows.length, rows.length + ROWS_PER_REQUEST - 1);
-    check(operation, result);
-    const page = result.data ?? [];
-    rows.push(...page);
-    if (page.length < ROWS_PER_REQUEST) return rows;
-  }
-}
 
 // Milliseconds until a rate limit slot frees up; 0 means one was taken.
 const waitSchema = z.number().int().nonnegative();
@@ -93,6 +39,8 @@ const medicineRows = (prescriptionId: string, medicines: Prescription["medicines
   }));
 
 export const supabaseDatabase: DatabaseService = {
+  ...supabaseRetention,
+
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
   },
@@ -135,16 +83,22 @@ export const supabaseDatabase: DatabaseService = {
     check("delete prescription", await createAdminClient().from("prescriptions").delete().eq("id", id));
   },
 
-  async setPerson(id, userId, person) {
-    if (!UUID.test(id) || !UUID.test(userId)) return false;
-    const result = await createAdminClient()
-      .from("prescriptions")
-      .update({ person })
+  async setPerson(id, userId, person, chosenAt) {
+    if (!UUID.test(id) || !UUID.test(userId)) return "missing";
+    const prescriptions = () => createAdminClient().from("prescriptions");
+    const latest = new Date(chosenAt.getTime() + PERSON_ORDER_SLACK_MS).toISOString();
+    const updated = await prescriptions()
+      .update({ person, person_chosen_at: chosenAt.toISOString() })
       .eq("id", id)
       .eq("user_id", userId)
-      .select("id");
-    check("set person", result);
-    return (result.data?.length ?? 0) > 0;
+      .or(`person_chosen_at.is.null,person_chosen_at.lte."${latest}"`)
+      // PostgREST looks for the columns of an `or` in what comes back.
+      .select("id, person_chosen_at");
+    check("set person", updated);
+    if (updated.data?.length) return "saved";
+    const owned = await prescriptions().select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+    check("find named prescription", owned);
+    return owned.data ? "superseded" : "missing";
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -255,97 +209,6 @@ export const supabaseDatabase: DatabaseService = {
       .select("audio_path");
     check("delete share links", result);
     return (result.data ?? []).map((row) => row.audio_path as string);
-  },
-
-  async listScansToDelete(before) {
-    const rows = await allRows("list scans to delete", (from, to) =>
-      createAdminClient()
-        .from("prescriptions")
-        .select("id")
-        .lte("created_at", before.toISOString())
-        .or("status.neq.ready,user_id.is.null")
-        .order("id")
-        .range(from, to),
-    );
-    return rows.map((row) => row.id as string);
-  },
-
-  async listUserScanIds(userId, before) {
-    if (!UUID.test(userId)) return [];
-    const rows = await allRows("list user scans", (from, to) =>
-      createAdminClient()
-        .from("prescriptions")
-        .select("id")
-        .eq("user_id", userId)
-        .lte("created_at", before.toISOString())
-        .order("id")
-        .range(from, to),
-    );
-    return rows.map((row) => row.id as string);
-  },
-
-  async listPhotos(before) {
-    const [first, pages] = await Promise.all([
-      allRows("list photos", (from, to) =>
-        createAdminClient()
-          .from("prescriptions")
-          .select("id, photo_path")
-          .lte("created_at", before.toISOString())
-          .not("photo_path", "is", null)
-          .order("id")
-          .range(from, to),
-      ),
-      allRows("list page photos", (from, to) =>
-        createAdminClient()
-          .from("scan_pages")
-          .select("scan_id, image_url, prescriptions!inner(created_at)")
-          .lte("prescriptions.created_at", before.toISOString())
-          .not("image_url", "is", null)
-          .order("id")
-          .range(from, to),
-      ),
-    ]);
-    return [
-      ...first.map((row) => ({ prescriptionId: row.id as string, path: row.photo_path as string })),
-      ...pages.map((row) => ({ prescriptionId: row.scan_id as string, path: row.image_url as string })),
-    ];
-  },
-
-  async forgetPhotos(prescriptionId, paths) {
-    const client = createAdminClient();
-    const [prescription, pages] = await Promise.all([
-      client.from("prescriptions").update({ photo_path: null }).eq("id", prescriptionId).in("photo_path", paths),
-      client.from("scan_pages").update({ image_url: null }).eq("scan_id", prescriptionId).in("image_url", paths),
-    ]);
-    check("forget photo", prescription);
-    check("forget page photos", pages);
-  },
-
-  async listExpiredShareLinks(now) {
-    const rows = await allRows("list expired share links", (from, to) =>
-      createAdminClient()
-        .from("share_links")
-        .select("*")
-        .lte("expires_at", now.toISOString())
-        .order("token")
-        .range(from, to),
-    );
-    return rows.map((row) => parse("list expired share links", shareLinkSchema, camelKeys(row)));
-  },
-
-  async deleteShareLink(token) {
-    check("delete share link", await createAdminClient().from("share_links").delete().eq("token", token));
-  },
-
-  async isAudioShared(audioPath, now) {
-    const result = await createAdminClient()
-      .from("share_links")
-      .select("token")
-      .eq("audio_path", audioPath)
-      .gt("expires_at", now.toISOString())
-      .limit(1);
-    check("find open share link", result);
-    return (result.data ?? []).length > 0;
   },
 
   async saveCallConsent(consent) {
@@ -626,37 +489,13 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map((row) => camelKeys(row) as ConversationRecord);
   },
 
-  async deleteEmptyConversations(userId, before) {
-    if (!UUID.test(userId)) return;
-    const rows = await allRows("list empty conversations", (from, to) =>
-      createAdminClient()
-        .from("conversations")
-        .select("id, prescriptions(id)")
-        .eq("user_id", userId)
-        .lte("created_at", before.toISOString())
-        .is("prescriptions", null)
-        .order("id")
-        .range(from, to),
-    );
-    const ids = rows.map((row) => row.id as string);
-    for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
-      check(
-        "delete empty conversations",
-        await createAdminClient()
-          .from("conversations")
-          .delete()
-          .eq("user_id", userId)
-          .in("id", ids.slice(start, start + IDS_PER_REQUEST)),
-      );
-    }
-  },
-
   async listConversationScans(conversationId) {
     if (!UUID.test(conversationId)) return [];
     const result = await createAdminClient()
       .from("prescriptions")
       .select("*, medicines(*), messages(*)")
       .eq("conversation_id", conversationId)
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -672,6 +511,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -771,6 +611,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("conversation_id")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .not("conversation_id", "is", null);
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
     check("list user conversation counts", result);
@@ -812,6 +653,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .in("id", scanIds)
       .eq("user_id", userId)
+      .is("delete_requested_at", null)
       .neq("status", "failed")
       .neq("status", "rejected")
       .order("created_at", { ascending: false })

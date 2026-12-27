@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
+import { differentAccountResponse, getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
+import { errorCode } from "@/lib/errors";
+import { NO_STORE } from "@/lib/no-store";
 import { confirmReadAnyway, inputErrorStatus, pollScan, retryTimedOutScan, ScanRequestError } from "@/lib/scan/workflow";
 import { deletePrescriptionData } from "@/lib/share/workflow";
 import { refuseVisitor } from "@/lib/visitor-limit";
@@ -9,6 +11,9 @@ const actionSchema = z.union([
   z.strictObject({ confirmed: z.literal(true) }),
   z.strictObject({ retry: z.literal(true) }),
 ]);
+
+/** Whose prescription it was: a delete sent late may find someone else signed in. */
+const deleteSchema = z.object({ account: z.string() });
 
 function response(result: Awaited<ReturnType<typeof pollScan>>): Response {
   if (!result) return Response.json({ error: "not_found" }, { status: 404 });
@@ -64,8 +69,17 @@ export async function DELETE(request: Request, context: RouteContext): Promise<R
   if (!user) return unauthorizedResponse();
   const refusal = await refuseVisitor(request, "files");
   if (refusal) return refusal;
+
+  const asked = deleteSchema.safeParse(await request.json().catch(() => null));
+  if (asked.success && asked.data.account !== user.id) return differentAccountResponse();
+
   const { id } = await context.params;
-  const deleted = await deletePrescriptionData(id, request.headers.get("x-prescription-secret"), user.id);
-  if (!deleted) return Response.json({ error: "not_found" }, { status: 404 });
-  return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
+  try {
+    const outcome = await deletePrescriptionData(id, request.headers.get("x-prescription-secret"), user.id);
+    if (outcome === "missing") return Response.json({ error: "not_found" }, { status: 404 });
+    if (outcome === "deleted") return Response.json({ deleted: true }, NO_STORE);
+  } catch (error) {
+    console.error(`delete: failed id=${id} (${errorCode(error)})`);
+  }
+  return Response.json({ error: "not_finished" }, { status: 503, ...NO_STORE });
 }

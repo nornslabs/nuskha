@@ -125,8 +125,8 @@ export default function Saved() {
           />
         ))}
         <CompareSaved list={list} />
-        {/* The list lives only here (R7.5). */}
-        <p className="text-label text-ink-secondary">{words.deviceOnly}</p>
+        {/* R7.5. */}
+        <p className="text-label text-ink-secondary">{words.kept}</p>
       </main>
       <Actions />
       <DeleteConfirm

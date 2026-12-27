@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GET as listRoute } from "@/app/api/conversations/route";
 import { PUT as labelRoute } from "@/app/api/scan/[id]/person/route";
-import { GET as shareRoute } from "@/app/api/scan/[id]/share/route";
+import { GET as shareRoute, POST as linkRoute } from "@/app/api/scan/[id]/share/route";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { aMedicine, aMessage, aPrescription } from "../contract/records";
 
@@ -14,7 +14,7 @@ const label = (id: string, body: unknown, userId = OWNER) =>
     new Request(`http://localhost/api/scan/${id}/person`, {
       method: "PUT",
       headers: { "content-type": "application/json", "x-real-ip": "203.0.113.60", "x-test-user-id": userId },
-      body: typeof body === "string" ? body : JSON.stringify(body),
+      body: typeof body === "string" ? body : JSON.stringify({ account: userId, waitedMs: 0, ...(body as object) }),
     }),
     { params: Promise.resolve({ id }) },
   );
@@ -23,6 +23,16 @@ const share = (id: string, person: string) =>
   shareRoute(
     new Request(`http://localhost/api/scan/${id}/share`, {
       headers: { "x-real-ip": "203.0.113.60", "x-test-user-id": OWNER, "x-prescription-person": encodeURIComponent(JSON.stringify(person)) },
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+
+const makeLink = (id: string, person: string | null) =>
+  linkRoute(
+    new Request(`http://localhost/api/scan/${id}/share`, {
+      method: "POST",
+      headers: { "x-real-ip": "203.0.113.60", "x-test-user-id": OWNER, "content-type": "application/json" },
+      body: JSON.stringify({ person }),
     }),
     { params: Promise.resolve({ id }) },
   );
@@ -74,6 +84,9 @@ describe("who a prescription is for (R12.45)", () => {
     ["41 characters", { person: "a".repeat(41) }],
     ["a line break", { person: "Mom\nDad" }],
     ["a control character", { person: "Mom\u0000" }],
+    ["no account", { person: "Mom", account: undefined }],
+    ["no waiting time", { person: "Mom", waitedMs: undefined }],
+    ["a waiting time below zero", { person: "Mom", waitedMs: -1 }],
     ["another field", { person: "Mom", status: "failed" }],
     ["malformed JSON", "{"],
   ])("refuses %s", async (_, body) => {
@@ -96,6 +109,26 @@ describe("who a prescription is for (R12.45)", () => {
     expect(theirs.status).toBe(404);
     expect(missing.status).toBe(404);
     expect(await theirs.text()).toBe(await missing.text());
+    expect(await stored(before.id)).toEqual(before);
+  });
+
+  test("a name that waited on one phone does not replace a newer one from another", async () => {
+    const { id } = await saved();
+    await label(id, { person: "Dad", waitedMs: 60_000 });
+
+    const late = await label(id, { person: "Mom", waitedMs: 3_600_000 });
+
+    // Done, as there is nothing left to send.
+    expect(late.status).toBe(200);
+    expect((await stored(id))?.person).toBe("Dad");
+  });
+
+  test("a name chosen by one account is refused while another is signed in", async () => {
+    const before = await saved("Dad");
+
+    expect((await label(before.id, { person: "Mom", account: STRANGER })).status).toBe(409);
+    expect((await label(before.id, { person: "Mom", account: OWNER }, STRANGER)).status).toBe(409);
+
     expect(await stored(before.id)).toEqual(before);
   });
 
@@ -143,9 +176,16 @@ describe("family audio and the label", () => {
     expect((await (await share(id, "அம்மா")).json()).person).toBe("அம்மா");
   });
 
-  test("a name the label route would refuse is refused", async () => {
+  test.each(["a".repeat(41), "Mom\nDad", "Mom\u0000"])("%j, which the label route would refuse, is refused", async (person) => {
     const { id } = await saved();
 
-    expect((await share(id, "a".repeat(41))).status).toBe(400);
+    expect((await share(id, person)).status).toBe(400);
+    expect((await makeLink(id, person)).status).toBe(400);
+  });
+
+  test.each(["", null])("a link can be made for nobody, sent as %j", async (person) => {
+    const { id } = await saved("Mom");
+
+    expect((await makeLink(id, person)).status).toBe(200);
   });
 });

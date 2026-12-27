@@ -86,7 +86,7 @@ test("saves explained prescription on device, opens offline, and deletes after c
   const rows = saved.getByRole("listitem");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("1 medicine");
-  await expect(saved).toContainText("Prescriptions are saved on this device only.");
+  await expect(saved).toContainText("Prescriptions stay in your account until you delete them.");
 
   // Open the saved prescription even when the scan endpoint is offline
   shareOffline = true;

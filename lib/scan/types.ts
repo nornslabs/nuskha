@@ -59,6 +59,8 @@ export type ScanResult = {
   id: string;
   scan_id?: string;
   conversationId?: string | null;
+  /** Of an earlier scan of the same paper. */
+  createdAt?: string;
   secret?: string;
   language?: Prescription['language'];
   status: Prescription['status'];

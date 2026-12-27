@@ -1,7 +1,10 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { createOutbox } from "@/lib/saved/outbox";
 
 // Without IndexedDB, as here, the queue lasts for the visit. The browser tests cover a reload.
+
+// Which it says each time a value is sent, or dropped.
+beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 
 /** A server that can be out of reach, and records what reached it. */
 function aServer() {
@@ -89,4 +92,19 @@ test("drops one, or all", async () => {
   await outbox.flush();
 
   expect(server.received).toEqual([]);
+});
+
+test("a store that will not forget is logged by code only, never with what it holds", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal("indexedDB", {
+    open: () => {
+      throw Object.assign(new Error("no room for Aunt Meera"), { name: "QuotaExceededError" });
+    },
+  });
+  const outbox = createOutbox<string>("logs", async () => true);
+  await outbox.put("rx", "Aunt Meera");
+
+  await outbox.drop("rx");
+
+  expect(logged.mock.calls).toEqual([["outbox: logs not forgotten (QuotaExceededError)"]]);
 });

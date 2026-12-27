@@ -1,5 +1,6 @@
 // What is saved on this phone: opening, naming and deleting it.
 import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { errorCode } from "@/lib/errors";
 import type { SavedPrescription } from "@/lib/records";
 import { deleteClips } from "@/lib/saved/clip-store";
 import {
@@ -13,9 +14,10 @@ import { deletePhotos } from "@/lib/saved/photo-store";
 import { savedLanguage } from "../../_store/language";
 import * as api from "../scan-api";
 import { explanationOf } from "./device-copy";
-import { deletedEverythingSince, deleteEverythingOnServer, flushDeleteEverything, waitingSince } from "./delete-everything";
-import { deleteFromServer, isDeleted } from "./pending-deletes";
-import { forgetLabels, labelsNewerThan, labelPrescription, waitingLabels, type Labels } from "./person-labels";
+import { deletedEverythingSince, deleteEverythingOnServer } from "./delete-everything";
+import { flushDeletes, whatIsGoing } from "./going";
+import { deleteFromServer } from "./pending-deletes";
+import { forgetLabels, labelsChosenSince, labelPrescription, waitingLabels, type Labels } from "./person-labels";
 import type { Explain } from "./use-explain";
 import { BLANK_VIEW, type Show } from "./view";
 
@@ -41,21 +43,27 @@ type ServerList = {
   /** Names the server had not been told when it was asked. */
   waiting: Labels;
   askedAt: number;
-  /** When this account asked for everything to be deleted, if that is not finished. */
-  deletedUpTo: number | null;
+  /** What was still to be deleted when it was asked. */
+  isGoing: Awaited<ReturnType<typeof whatIsGoing>>;
 };
 
 let conversationsInFlight: { at: number; account: string | null; promise: Promise<ServerList | null> } | null = null;
 
 async function askForList(account: string | null): Promise<ServerList | null> {
   // First what is to be deleted, so that it is not listed again.
-  await flushDeleteEverything();
+  await flushDeletes(account);
   const askedAt = Date.now();
-  const [waiting, deletedUpTo] = await Promise.all([waitingLabels(), waitingSince(account)]);
+  const [waiting, isGoing] = await Promise.all([waitingLabels(account), whatIsGoing(account)]);
   const response = await fetch("/api/conversations");
-  if (!response.ok) return null;
+  if (!response.ok) throw Object.assign(new Error("list unavailable"), { code: response.status });
   const { prescriptions } = (await response.json()) as { prescriptions?: SavedPrescription[] };
-  return prescriptions ? { prescriptions, waiting, askedAt, deletedUpTo } : null;
+  return prescriptions ? { prescriptions, waiting, askedAt, isGoing } : null;
+}
+
+/** P4: a code only. The device's own list stays on screen. */
+function listFailed(error: unknown): null {
+  console.error(`saved list: not loaded (${errorCode(error)})`);
+  return null;
 }
 
 function fetchSavedConversations(account: string | null) {
@@ -63,17 +71,15 @@ function fetchSavedConversations(account: string | null) {
   if (conversationsInFlight?.account === account && now - conversationsInFlight.at < 5_000) {
     return conversationsInFlight.promise;
   }
-  const promise = askForList(account).catch(() => null);
+  const promise = askForList(account).catch(listFailed);
   conversationsInFlight = { at: now, account, promise };
   return promise;
 }
 
 /** What the server listed, less what was deleted while it did or is waiting to be. */
-function stillWanted({ prescriptions, askedAt, deletedUpTo }: ServerList): SavedPrescription[] {
+function stillWanted({ prescriptions, askedAt, isGoing }: ServerList): SavedPrescription[] {
   if (deletedEverythingSince(askedAt)) return [];
-  return prescriptions.filter(
-    ({ id, createdAt }) => !isDeleted(id) && (deletedUpTo === null || Date.parse(createdAt) > deletedUpTo),
-  );
+  return prescriptions.filter((prescription) => !isGoing(prescription));
 }
 
 const newestFirst = (items: Iterable<DeviceSavedPrescription>) =>
@@ -118,7 +124,7 @@ export function useSavedItems(account: string | null) {
       .then((data) => {
         if (!active || !data) return;
         // The server's name is the right one, unless a newer choice has yet to reach it.
-        const newer: Labels = new Map([...data.waiting, ...labelsNewerThan(data.askedAt)]);
+        const newer: Labels = new Map([...data.waiting, ...labelsChosenSince(data.askedAt)]);
         const fromDb = stillWanted(data)
           .map(fromServerPrescription)
           .map((item) => ({ ...item, person: newer.get(item.id) ?? item.person }));
@@ -126,7 +132,7 @@ export function useSavedItems(account: string | null) {
         for (const { id, person } of fromDb) setSavedPerson(id, person);
         setSavedItems((local) => mergeLists(fromDb, local));
       })
-      .catch(() => {});
+      .catch(listFailed);
     return () => {
       active = false;
     };
@@ -177,12 +183,12 @@ export function useSavedCopies(needs: Needs) {
   function renameSaved(id: string, person: string, typing: boolean) {
     setSavedPerson(id, person);
     setSavedItems((items) => items.map((item) => (item.id === id ? { ...item, person } : item)));
-    labelPrescription(id, person, typing);
+    labelPrescription(account, id, person, typing);
   }
 
   async function deleteSaved(item: DeviceSavedPrescription) {
     removeSavedPrescription(item.id);
-    forgetLabels(item.id);
+    forgetLabels(account, item.id);
     void deleteClips(item.id);
     void deletePhotos(item.id);
     // Not read from the device again: the list may hold more than it does.
@@ -190,12 +196,12 @@ export function useSavedCopies(needs: Needs) {
     // It may be on screen, or be the one a reload would bring back.
     if (scan?.id === item.id) startOver();
     else if (api.savedScan()?.id === item.id) api.forgetScan();
-    await deleteFromServer(item);
+    await deleteFromServer(account, item);
   }
 
   async function deleteAllSaved() {
     clearSavedPrescriptions();
-    forgetLabels();
+    forgetLabels(account);
     void deleteClips();
     void deletePhotos();
     setSavedItems([]);

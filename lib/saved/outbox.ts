@@ -1,5 +1,6 @@
 // What the server has still to be told, kept on the device until it has been. It
 // outlives a reload; where IndexedDB is refused, it lasts for the visit.
+import { errorCode } from "@/lib/errors";
 import { deviceStore } from "./idb";
 
 /** `token` tells a value from a later one under the same key. */
@@ -71,7 +72,10 @@ export function createOutbox<T>(name: string, send: (key: string, value: T) => P
           };
         }
         return null;
-      }).catch(() => {});
+      }).catch((error) => {
+        // P4: a code, never the key or the value.
+        console.error(`outbox: ${name} not forgotten (${errorCode(error)})`);
+      });
     });
   }
 

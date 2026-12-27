@@ -9,6 +9,8 @@ type Account = {
   people: Map<string, string | null>;
   /** Every name the server was sent, in order. */
   sent: string[];
+  /** How long the last of them had waited on the device. */
+  waitedMs: number;
   /** Every address asked of the app, for looking for a name in one. */
   addresses: string[];
   audioFor: string[];
@@ -19,6 +21,7 @@ type Account = {
 const anAccount = (first: string | null = null, second: string | null = "Dad"): Account => ({
   people: new Map([[FIRST, first], [SECOND, second]]),
   sent: [],
+  waitedMs: 0,
   addresses: [],
   audioFor: [],
   accepting: true,
@@ -39,7 +42,8 @@ async function signIn(device: Page | BrowserContext, account: Account) {
     const [, id, action] = /^\/api\/scan\/([^/]+)(?:\/(\w+))?/.exec(pathname) ?? [];
     if (action === "person") {
       if (!account.accepting) return route.fulfill({ status: 503, json: { error: "unavailable" } });
-      const { person } = request.postDataJSON() as { person: string };
+      const { person, waitedMs } = request.postDataJSON() as { person: string; waitedMs: number };
+      account.waitedMs = waitedMs;
       account.sent.push(person);
       account.people.set(id, person);
       return route.fulfill({ json: { saved: true } });
@@ -134,7 +138,7 @@ test("a typed name is sent once it is typed, and no address ever holds it", asyn
   await expect(list(page).first()).toHaveText(/^NNani/);
 });
 
-test("a choice the server did not take stays, survives a reload and is sent on reconnect", async ({ page }) => {
+test("a choice the server did not take stays, survives a reload and is sent on reconnect", async ({ page, context }) => {
   const account = anAccount("Mom");
   await signIn(page, account);
   await openList(page);
@@ -150,9 +154,12 @@ test("a choice the server did not take stays, survives a reload and is sent on r
   expect(account.people.get(FIRST)).toBe("Mom");
 
   account.accepting = true;
+  await context.clock.setFixedTime(new Date(NOW.getTime() + 3_600_000));
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => account.people.get(FIRST)).toBe("Me");
   expect(account.sent).toEqual(["Me"]);
+  // So that the server can tell it from a newer choice.
+  expect(account.waitedMs).toBe(3_600_000);
 });
 
 test("a choice made offline is sent on reconnect", async ({ page, context }) => {

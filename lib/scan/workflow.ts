@@ -144,6 +144,8 @@ export async function createScan(input: {
   userId?: string | null;
   sessionId?: string | null;
 }): Promise<ScanResult> {
+  // Before the files are stored, so that "delete everything" asked for meanwhile covers it.
+  const startedAt = new Date();
   const language = input.language || "en-IN";
   if (!LANGUAGES.has(language as Language)) throw new ScanRequestError("bad_language");
   const person = input.person || null;
@@ -183,6 +185,7 @@ export async function createScan(input: {
       const pages = await services.database.listScanPages(existing.id);
       return {
         id: existing.id,
+        createdAt: existing.createdAt,
         scan_id: existing.id,
         conversationId: existing.conversationId ?? null,
         status: existing.status,
@@ -226,7 +229,7 @@ export async function createScan(input: {
     }
   }
 
-  const now = new Date().toISOString();
+  const now = startedAt.toISOString();
   const prescription: Prescription = {
     id,
     ...(conversationId ? { conversationId } : {}),
@@ -283,6 +286,10 @@ export async function createScan(input: {
     await services.database.savePrescription(prescription);
     await services.database.createScanWorkflow({ prescriptionId: id, state });
     await services.database.createScanPages(pageRecords);
+    const deletedUpTo = userId ? await services.database.deletedEverythingUpTo(userId) : null;
+    if (deletedUpTo && deletedUpTo >= startedAt) {
+      throw Object.assign(new Error("deleted while uploading"), { code: "deleted_while_uploading" });
+    }
   } catch (error) {
     await Promise.all(
       savedPaths.map((path) =>
@@ -854,7 +861,7 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   if (!scan) return null;
   if (
     !confirmed || scan.prescription.status !== "rejected" ||
-    isPastRetention(scan.prescription.createdAt)
+    isPhotoGone({ imageUrl: scan.prescription.photoPath, createdAt: scan.prescription.createdAt })
   ) throw new ScanRequestError("invalid_confirmation");
 
   const leaseToken = randomUUID();
