@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { state } from "@/lib/fakes/state";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,15 @@ function isFakesEnabled(): boolean {
   if (process.env.NUSKHA_FAKES !== "1") return false;
   if (["production", "preview"].includes(process.env.VERCEL_ENV ?? "")) return false;
   return true;
+}
+
+/** Pages have no request to pass on. Null outside of one, as in a test of a route. */
+async function pageHeaders(): Promise<Pick<Headers, "get"> | null> {
+  try {
+    return await headers();
+  } catch {
+    return null;
+  }
 }
 
 type ServerClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
@@ -43,7 +53,8 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
     if (state.authUser.has("current")) {
       return state.authUser.get("current") ?? null;
     }
-    const headerUserId = request?.headers.get("x-test-user-id")?.trim();
+    const sent = request?.headers ?? (await pageHeaders());
+    const headerUserId = sent?.get("x-test-user-id")?.trim();
     if (headerUserId) {
       return { id: headerUserId, email: null };
     }
