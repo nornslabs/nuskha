@@ -6,6 +6,7 @@ import { errorCode } from "@/lib/errors";
 import { readMedicineLabel } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
 import type { MedicineInfoRecord } from "@/lib/services/types";
+import { brandIngredients } from "./brands";
 import { infoByHand, isByHand } from "./by-hand";
 import { agreedStatements, readLabels, type Agreed, type Label } from "./label";
 import { plainTerm, type Topic } from "./terms";
@@ -113,16 +114,34 @@ function fromRecord(record: MedicineInfoRecord): Lookup {
 /** Never rejects. "unavailable" is an outage or a limit, and is not kept. */
 export async function lookUpMedicine(ingredients: readonly string[]): Promise<Lookup> {
   const startedAt = Date.now();
-  const name = ingredients.join(" + ");
+  const rawName = ingredients.join(" + ");
   const log = (outcome: string) => console.info(`medicine-info: ${outcome} in ${Date.now() - startedAt}ms`);
   try {
-    const record = await readCache(name);
-    if (record) {
-      const kept = fromRecord(record);
-      log(`kept, ${kept.status}`);
-      return kept;
+    // A hand-written row keyed by the exact name (e.g. a brand) always wins first.
+    const direct = await readCache(rawName);
+    if (direct) {
+      const kept = fromRecord(direct);
+      if (kept.status === "found") {
+        log("kept, found");
+        return kept;
+      }
+      // If a brand was previously cached as not_found, fall through to its generic ingredient(s).
+      if (!brandIngredients(ingredients)) {
+        log(`kept, ${kept.status}`);
+        return kept;
+      }
     }
-    const found = await fromSource(name, ingredients);
+    const resolved = brandIngredients(ingredients) ?? ingredients;
+    const name = resolved.join(" + ");
+    if (name !== rawName) {
+      const record = await readCache(name);
+      if (record) {
+        const kept = fromRecord(record);
+        log(`kept, ${kept.status}`);
+        return kept;
+      }
+    }
+    const found = await fromSource(name, resolved);
     log(found.status);
     return found;
   } catch (error) {

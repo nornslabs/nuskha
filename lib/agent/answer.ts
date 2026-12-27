@@ -6,6 +6,7 @@ import { createActionTools, type ActionState } from "./actions";
 import { checkReply, fixed, type CheckedAnswer } from "./check";
 import { buildContext, type ContextInput } from "./context";
 import { createHistoryTools } from "./history";
+import { answerWithLlm, isDirectLlmEnabled } from "./llm-answer";
 import { lookupTool } from "./lookup";
 import { AGENT_BUDGET_MS, runAgent } from "./loop";
 import { createMemoryTools, loadMemoryContext, type MemoryState } from "./memory";
@@ -42,6 +43,7 @@ export async function answerWithAgent(
   input: ContextInput,
   onProgress: (progress: AskProgress) => void = () => {},
 ): Promise<CheckedAnswer | null> {
+  if (isDirectLlmEnabled()) return answerWithLlm(input);
   let isLookingUp = false;
   let isOver = false;
   const tell = (progress: AskProgress) => {
@@ -63,7 +65,15 @@ export async function answerWithAgent(
   // The agent may run out of time while it looks: V1 answers then, and looks nothing up.
   if (isLookingUp) tell("checking");
   isOver = true;
-  const checked = reply && (await check(reply, { ...input, lookedUp }, history, actions.state, memory.state));
+  const fallbackReply: AgentReply | null =
+    !reply && lookedUp.some(({ status }) => status === "found")
+      ? {
+          action: "answer",
+          parts: [{ source: "general", text: "", medicineIndexes: lookedUp.map(({ index }) => index) }],
+        }
+      : null;
+  const toCheck = reply ?? fallbackReply;
+  const checked = toCheck && (await check(toCheck, { ...input, lookedUp }, history, actions.state, memory.state));
   if (checked || !isCutOff || isOnlyForThePaper(input.question)) return checked;
   // V1 would say that the paper does not say, as if there were nothing to find.
   return fixed("unavailable", lookupCopy(input.language).unavailable);
