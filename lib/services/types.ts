@@ -134,8 +134,18 @@ export type DatabaseService = Service & {
   /** Removes a prescription's share links, returning their audio paths. */
   deleteShareLinks(prescriptionId: string): Promise<string[]>;
   /**
-   * Scans started at or before `before` that no one can open as a prescription:
-   * refused, failed or never finished, or with no owner.
+   * Takes a scan out of every list, and its paper out of what is recognised,
+   * before its files go. The record stays until deletePrescription.
+   */
+  startDeleting(id: string): Promise<void>;
+  /** The same for the cleanup, which must not take what has become a prescription since it looked. */
+  startDeletingAbandoned(id: string): Promise<boolean>;
+  /** False once a scan is deleted, or being deleted. */
+  isKept(id: string): Promise<boolean>;
+  /**
+   * Scans started at or before `before` that no one can open as a prescription
+   * (refused, failed or never finished, or with no owner), and those of any age
+   * whose deleting has started.
    */
   listScansToDelete(before: Date): Promise<string[]>;
   /** Every scan of this user started at or before `before`, in any status. */

@@ -79,19 +79,41 @@ test("delete removes family audio in every language and for every person", async
   expect([...state.files.keys()].filter((path) => path.startsWith(`prescriptions/${id}/`))).toEqual([]);
 });
 
-test("a file that cannot be removed is logged by id and error code only", async () => {
+test("a file that cannot be removed is not reported as deleted, and is logged by id and error code only", async () => {
   const id = await explained();
   await prepareFamilyAudio(id, secret, "Mom");
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.spyOn(fakeServices.storage, "delete").mockRejectedValue(
+  const { token } = (await createShareLink(id, secret, "Mom"))!;
+  const failing = vi.spyOn(fakeServices.storage, "delete").mockRejectedValue(
     Object.assign(new Error("Mom's Aspirin"), { code: "storage_down" }),
   );
 
-  expect((await deletePrescription(id)).status).toBe(200);
+  expect((await deletePrescription(id)).status).toBe(503);
 
   const lines = logged.mock.calls.map((call) => call.join(" "));
   expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) expect(line).toBe(`storage: delete failed id=${id} (storage_down)`);
+  // Its link is closed all the same, and trying again finishes the job.
+  expect(await resolveShareLink(token)).toEqual({ status: "missing" });
+  failing.mockRestore();
+  expect((await deletePrescription(id)).status).toBe(200);
+  expect([...state.files.keys()].filter((path) => path.startsWith(`prescriptions/${id}/`))).toEqual([]);
+  expect((await deletePrescription(id)).status).toBe(404);
+});
+
+test("a delete sent late by another account is refused, not taken for done", async () => {
+  const id = await explained();
+  const response = await deleteRoute(
+    new Request(`http://localhost/api/scan/${id}`, {
+      method: "DELETE",
+      headers: { "x-real-ip": "203.0.113.60", "x-prescription-secret": secret, "content-type": "application/json" },
+      body: JSON.stringify({ account: "someone-else" }),
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+
+  expect(response.status).toBe(409);
+  expect(await fakeServices.database.findPrescription(id)).not.toBeNull();
 });
 
 test("opening an expired link leaves the audio of a newer link to the same person", async () => {

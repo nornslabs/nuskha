@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, expect, test, vi } from "vitest";
+import sharp from "sharp";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DELETE as deleteAllRoute, GET as listRoute } from "@/app/api/conversations/route";
+import { POST as uploadRoute } from "@/app/api/scan/route";
 import { GET as openShareRoute } from "@/app/s/[token]/route";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
@@ -17,6 +19,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
   fakes.reset();
 });
+
+afterEach(() => vi.useRealTimers());
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -162,6 +166,47 @@ test("a file that cannot be deleted is not reported as success, and asking again
   expect((await deleteAll()).status).toBe(200);
   expect(await filesOf(stuck.id)).toEqual([]);
   expect(await listed(PATIENT)).toEqual({ conversations: [], prescriptions: [] });
+});
+
+test("a paper scanned again while its delete is unfinished is new, and outlives the retry", async () => {
+  const jpeg = await sharp({ create: { width: 90, height: 60, channels: 3, background: "#eee" } }).jpeg().toBuffer();
+  const upload = async () => {
+    const form = new FormData();
+    form.set("file", new File([new Uint8Array(jpeg)], "rx.jpg", { type: "image/jpeg" }));
+    const response = await uploadRoute(
+      new Request("http://localhost/api/scan", {
+        method: "POST",
+        body: form,
+        headers: { "x-real-ip": "203.0.113.70", "x-test-user-id": PATIENT },
+      }),
+    );
+    return (await response.json()) as { id: string; duplicate: boolean };
+  };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const first = await upload();
+  vi.setSystemTime(Date.now() + 60_000);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const failing = vi.spyOn(storage, "delete").mockRejectedValue(new Error("storage down"));
+  expect((await deleteAll()).status).toBe(503);
+  failing.mockRestore();
+
+  vi.setSystemTime(Date.now() + 60_000);
+  const again = await upload();
+  expect(again.duplicate).toBe(false);
+  expect((await deleteAll(PATIENT, { account: PATIENT, waitedMs: 60_000 })).status).toBe(200);
+
+  expect(await database.findPrescription(first.id)).toBeNull();
+  expect(await database.findPrescription(again.id)).not.toBeNull();
+});
+
+test("what is still being deleted is not listed on any device", async () => {
+  await aFullPrescription(PATIENT);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(storage, "delete").mockRejectedValue(new Error("storage down"));
+
+  expect((await deleteAll()).status).toBe(503);
+
+  expect((await listed(PATIENT)).prescriptions).toEqual([]);
 });
 
 test("storage that cannot list a folder is not taken to mean the folder is empty", async () => {

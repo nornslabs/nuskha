@@ -23,8 +23,9 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): [string, T[]
   return [...groups];
 }
 
-/** Does each item, a few at a time. One that fails is logged by id and code (P4) and left for the next run. */
-export async function forEach<T>(
+/** Does `job` for each item, a few at a time. One that fails is logged by id and code (P4) and left for the next try. */
+export async function inBatches<T>(
+  job: string,
   items: readonly T[],
   prescriptionId: (item: T) => string,
   remove: (item: T) => Promise<Deleted>,
@@ -33,7 +34,7 @@ export async function forEach<T>(
   for (let start = 0; start < items.length; start += AT_ONCE) {
     const batch = items.slice(start, start + AT_ONCE).map((item) =>
       remove(item).catch((error): Deleted => {
-        console.error(`cleanup: failed id=${prescriptionId(item)} (${errorCode(error)})`);
+        console.error(`${job}: failed id=${prescriptionId(item)} (${errorCode(error)})`);
         return {};
       }),
     );
@@ -43,7 +44,7 @@ export async function forEach<T>(
 }
 
 /** Every file on record for a prescription, and everything else in its folder. */
-export function prescriptionFiles(prescription: SavedPrescription, inFolder: readonly string[]): string[] {
+function prescriptionFiles(prescription: SavedPrescription, inFolder: readonly string[]): string[] {
   const recorded = [
     prescription.photoPath,
     ...prescription.medicines.map(({ clipPath }) => clipPath),
@@ -52,9 +53,17 @@ export function prescriptionFiles(prescription: SavedPrescription, inFolder: rea
   return [...new Set([...recorded.filter((path) => path !== null), ...inFolder])];
 }
 
+/** Takes a scan out of every list and closes its links, before any file goes. */
+export async function withdrawScan(id: string): Promise<void> {
+  const { database } = getServices();
+  await database.startDeleting(id);
+  await database.deleteShareLinks(id);
+}
+
 /** One whole prescription. Its record stays while any of its files does, so that it can be tried again. */
 export async function deleteScan(id: string): Promise<Deleted> {
   const { database, storage } = getServices();
+  await withdrawScan(id);
   const prescription = await database.findPrescription(id);
   if (!prescription) return {};
   const paths = prescriptionFiles(prescription, await storage.list(`prescriptions/${id}/`));
@@ -62,6 +71,10 @@ export async function deleteScan(id: string): Promise<Deleted> {
   if (deleted.length < paths.length) return { deletedFiles: deleted.length };
   await database.deletePrescription(id);
   return { deletedPrescriptions: 1, deletedFiles: deleted.length };
+}
+
+async function deleteAbandonedScan(id: string): Promise<Deleted> {
+  return (await getServices().database.startDeletingAbandoned(id)) ? deleteScan(id) : {};
 }
 
 async function deletePhotos(prescriptionId: string, paths: string[]): Promise<Deleted> {
@@ -87,13 +100,15 @@ export async function runRetentionCleanup(now = new Date()): Promise<CleanupResu
   const { database } = getServices();
   const dayAgo = new Date(now.getTime() - PHOTO_RETENTION_MS);
 
-  const scans = await forEach(await database.listScansToDelete(dayAgo), (id) => id, deleteScan);
-  const photos = await forEach(
+  const scans = await inBatches("cleanup", await database.listScansToDelete(dayAgo), (id) => id, deleteAbandonedScan);
+  const photos = await inBatches(
+    "cleanup",
     groupBy(await database.listPhotos(dayAgo), (photo) => photo.prescriptionId),
     ([id]) => id,
     ([id, stored]) => deletePhotos(id, [...new Set(stored.map(({ path }) => path))]),
   );
-  const shared = await forEach(
+  const shared = await inBatches(
+    "cleanup",
     groupBy(await database.listExpiredShareLinks(now), (link) => link.audioPath),
     ([, links]) => links[0].prescriptionId,
     ([audioPath, links]) => deleteSharedAudio(audioPath, links, now),

@@ -92,7 +92,8 @@ export const supabaseDatabase: DatabaseService = {
       .eq("id", id)
       .eq("user_id", userId)
       .or(`person_chosen_at.is.null,person_chosen_at.lte."${latest}"`)
-      .select("id");
+      // PostgREST looks for the columns of an `or` in what comes back.
+      .select("id, person_chosen_at");
     check("set person", updated);
     if (updated.data?.length) return "saved";
     const owned = await prescriptions().select("id").eq("id", id).eq("user_id", userId).maybeSingle();
@@ -494,6 +495,7 @@ export const supabaseDatabase: DatabaseService = {
       .from("prescriptions")
       .select("*, medicines(*), messages(*)")
       .eq("conversation_id", conversationId)
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -509,6 +511,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -608,6 +611,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("conversation_id")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .not("conversation_id", "is", null);
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
     check("list user conversation counts", result);
@@ -649,6 +653,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .in("id", scanIds)
       .eq("user_id", userId)
+      .is("delete_requested_at", null)
       .neq("status", "failed")
       .neq("status", "rejected")
       .order("created_at", { ascending: false })

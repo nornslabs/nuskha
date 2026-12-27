@@ -7,6 +7,9 @@ import type { DatabaseService } from "./types";
 
 type RetentionQueries = Pick<
   DatabaseService,
+  | "startDeleting"
+  | "startDeletingAbandoned"
+  | "isKept"
   | "listScansToDelete"
   | "listUserScanIds"
   | "listPhotos"
@@ -17,14 +20,44 @@ type RetentionQueries = Pick<
   | "deleteEmptyConversations"
 >;
 
+// A scan no one can open as a prescription, once it is old enough.
+const ABANDONED = "status.neq.ready,user_id.is.null";
+const DELETING = "delete_requested_at.not.is.null";
+
+const markDeleting = (id: string) =>
+  createAdminClient().from("prescriptions").update({ delete_requested_at: new Date().toISOString() }).eq("id", id);
+
 export const supabaseRetention: RetentionQueries = {
+  async startDeleting(id) {
+    check("start deleting", await markDeleting(id));
+  },
+
+  async startDeletingAbandoned(id) {
+    const result = await markDeleting(id)
+      .or(`${ABANDONED},${DELETING}`)
+      // PostgREST looks for the columns of an `or` in what comes back.
+      .select("id, status, user_id, delete_requested_at");
+    check("start deleting abandoned", result);
+    return (result.data ?? []).length > 0;
+  },
+
+  async isKept(id) {
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("id")
+      .eq("id", id)
+      .is("delete_requested_at", null)
+      .maybeSingle();
+    check("find kept scan", result);
+    return result.data !== null;
+  },
+
   async listScansToDelete(before) {
     const rows = await allRows("list scans to delete", (from, to) =>
       createAdminClient()
         .from("prescriptions")
         .select("id")
-        .lte("created_at", before.toISOString())
-        .or("status.neq.ready,user_id.is.null")
+        .or(`${DELETING},and(created_at.lte."${before.toISOString()}",or(${ABANDONED}))`)
         .order("id")
         .range(from, to),
     );

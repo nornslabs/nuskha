@@ -6,10 +6,10 @@ import { EXPRESSIVENESS, speechClipStoragePath, speechText } from "@/lib/explain
 import { sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
-import { prescriptionFiles } from "@/lib/retention/workflow";
+import { deleteScan } from "@/lib/retention/workflow";
 import { speak } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
-import { deleteFiles, listFiles } from "@/lib/services/files";
+import { deleteFiles } from "@/lib/services/files";
 import type { SpeakRequest } from "@/lib/services/types";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
@@ -267,14 +267,19 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
   return { status: "active", expiresAt: link.expiresAt, audioPath: link.audioPath, safetyLine };
 }
 
-/** Deletes a prescription and all its server artifacts (photo, clips, family audio, share links) (R7.21). */
-export async function deletePrescriptionData(id: string, secret: string | null, userId?: string | null): Promise<boolean> {
+/**
+ * Deletes a prescription and all its server artifacts (photo, clips, family audio,
+ * share links) (R7.21). Unfinished while a file is left: asking again tries it again.
+ */
+export async function deletePrescriptionData(
+  id: string,
+  secret: string | null,
+  userId?: string | null,
+): Promise<"deleted" | "unfinished" | "missing"> {
   const { database } = getServices();
   const prescription = await database.findPrescription(id);
-  if (!isAuthorizedPrescription(prescription, secret, userId)) return false;
+  if (!isAuthorizedPrescription(prescription, secret, userId)) return "missing";
 
-  // Everything in its folder too, such as family audio for other people and languages.
-  await deleteFiles(prescriptionFiles(prescription, await listFiles(`prescriptions/${id}/`)));
-  await database.deletePrescription(id);
-  return true;
+  await deleteScan(id);
+  return (await database.findPrescription(id)) ? "unfinished" : "deleted";
 }

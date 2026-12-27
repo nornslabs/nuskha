@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Prescription } from "@/lib/records";
 import type { ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService } from "@/lib/services/types";
-import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
+import { aMedicine, aMessage, aPage, aPrescription, aShareLink } from "./records";
 
 const aWorkflowState: ScanWorkflowState = {
   firstPageOnly: false,
@@ -51,6 +51,33 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       expect(ids).toEqual(expect.arrayContaining([read.id, refused.id]));
       expect(ids).not.toContain(newer.id);
       expect(await database().listUserScanIds(randomUUID(), BETWEEN)).toEqual([]);
+    });
+
+    test("a scan being deleted is in no list and not found by its paper, but is still on record", async () => {
+      const conversation = await database().createConversation(undefined, userId);
+      const scan = owned({ userId, conversationId: conversation.id, createdAt: LATER });
+      await database().savePrescription(scan);
+      await database().createScanPages([aPage(scan.id, 0, LATER)]);
+      const hash = `hash-${scan.id}-0`;
+      const listed = async () => [
+        ...(await database().listUserPrescriptions(userId)),
+        ...(await database().listConversationScans(conversation.id)),
+      ].filter(({ id }) => id === scan.id).length;
+      expect(await listed()).toBe(2);
+      expect((await database().findUserScanByImageHash(userId, [hash]))?.id).toBe(scan.id);
+      expect(await database().isKept(scan.id)).toBe(true);
+
+      await database().startDeleting(scan.id);
+
+      expect(await listed()).toBe(0);
+      expect(await database().listUserConversationCounts(userId)).not.toHaveProperty(conversation.id);
+      expect(await database().findUserScanByImageHash(userId, [hash])).toBeNull();
+      expect(await database().isKept(scan.id)).toBe(false);
+      expect(await database().findPrescription(scan.id)).not.toBeNull();
+      // Whatever its age, so that the cleanup finishes it.
+      expect(await database().listScansToDelete(BETWEEN)).toContain(scan.id);
+      expect(await database().listUserScanIds(userId, new Date(LATER))).toContain(scan.id);
+      expect(await database().isKept(randomUUID())).toBe(false);
     });
 
     test("deletes a conversation only once it holds no scan, and only its owner's", async () => {

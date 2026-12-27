@@ -3,32 +3,13 @@ import { describe, expect, test, vi } from "vitest";
 import { fakeServices } from "@/lib/fakes";
 import type { Prescription } from "@/lib/records";
 import { runRetentionCleanup } from "@/lib/retention/workflow";
-import type { ScanPageRecord } from "@/lib/scan/types";
 import type { Services } from "@/lib/services/types";
-import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
+import { aMedicine, aMessage, aPage, aPrescription, aShareLink } from "./records";
 
 const NOW = new Date("2026-12-27T12:00:00.000Z");
 const TOMORROW = new Date("2026-12-28T12:00:00.000Z");
 const OVER_A_DAY_OLD = "2026-12-26T11:59:00.000Z";
 const UNDER_A_DAY_OLD = "2026-12-26T12:01:00.000Z";
-
-function aPage(scanId: string, pageIndex: number, createdAt: string): ScanPageRecord {
-  return {
-    id: randomUUID(),
-    scanId,
-    pageIndex,
-    imageUrl: `prescriptions/${scanId}/pages/${pageIndex}.jpg`,
-    imageHash: `hash-${scanId}-${pageIndex}`,
-    docType: "Prescription",
-    classifyConfidence: 0.9,
-    classificationStatus: "matched",
-    status: "extracted",
-    extracted: null,
-    annotations: null,
-    error: null,
-    createdAt,
-  };
-}
 
 /**
  * What the daily cleanup has to do on any database, fake or real. Other records
@@ -140,6 +121,33 @@ export function cleanupContract(services: () => Services, owner: Partial<Prescri
       expect(await files(kept.prescription.id)).toEqual([kept.clipPath]);
       expect(await files(refused.prescription.id)).toEqual([]);
       expect(await services().database.findPrescription(refused.prescription.id)).toBeNull();
+    });
+
+    test("keeps a scan that becomes a prescription while the cleanup is running", async () => {
+      const { database } = services();
+      const { prescription } = await scanned({ status: "reading" });
+      const list = database.listScansToDelete;
+      vi.spyOn(database, "listScansToDelete").mockImplementationOnce(async (before) => {
+        const ids = await list(before);
+        await database.savePrescription({ ...prescription, status: "ready" });
+        return ids;
+      });
+
+      await runRetentionCleanup(NOW);
+
+      expect(await database.findPrescription(prescription.id)).toMatchObject({ status: "ready" });
+      expect(await database.isKept(prescription.id)).toBe(true);
+    });
+
+    test("finishes a delete the user asked for, whatever the scan's age", async () => {
+      const { database } = services();
+      const { prescription } = await scanned({ createdAt: UNDER_A_DAY_OLD });
+      await database.startDeleting(prescription.id);
+
+      await runRetentionCleanup(NOW);
+
+      expect(await database.findPrescription(prescription.id)).toBeNull();
+      expect(await files(prescription.id)).toEqual([]);
     });
 
     test("finds nothing left to do when run again", async () => {
