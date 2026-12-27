@@ -41,10 +41,10 @@ export const fakeDatabase: DatabaseService = {
     const prescription: Prescription & { messages?: unknown } = { ...record };
     delete prescription.messages;
     prescription.medicines.forEach(assertFieldStates);
-    const { createdAt, secretHash } = state.prescriptions.get(prescription.id) ?? prescription;
+    const { createdAt, secretHash, person } = state.prescriptions.get(prescription.id) ?? prescription;
     state.prescriptions.set(
       prescription.id,
-      structuredClone({ ...prescription, createdAt, secretHash }),
+      structuredClone({ ...prescription, createdAt, secretHash, person }),
     );
   },
 
@@ -73,6 +73,14 @@ export const fakeDatabase: DatabaseService = {
       if (key.startsWith(`${id}:`)) state.dailyFamilyAlerts.delete(key);
     }
     state.scanTurns.delete(id);
+  },
+
+  async setPerson(id, userId, person) {
+    await respond("database");
+    const prescription = state.prescriptions.get(id);
+    if (!prescription || prescription.userId !== userId) return false;
+    state.prescriptions.set(id, { ...prescription, person });
+    return true;
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -133,7 +141,8 @@ export const fakeDatabase: DatabaseService = {
     const record: Prescription & { messages?: unknown } = { ...prescription };
     delete record.messages;
     record.medicines.forEach(assertFieldStates);
-    state.prescriptions.set(id, structuredClone({ ...record, createdAt: existing.createdAt, secretHash: existing.secretHash }));
+    const { createdAt, secretHash, person } = existing;
+    state.prescriptions.set(id, structuredClone({ ...record, createdAt, secretHash, person }));
     state.scanWorkflows.set(id, { prescriptionId: id, state: structuredClone(workflowState) });
     state.scanLeases.delete(id);
     return true;

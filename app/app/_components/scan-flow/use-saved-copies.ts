@@ -15,6 +15,7 @@ import { savedLanguage } from "../../_store/language";
 import * as api from "../scan-api";
 import { explanationOf } from "./device-copy";
 import { deleteFromServer } from "./pending-deletes";
+import { forgetLabels, labelsNewerThan, labelPrescription, waitingLabels, type Labels } from "./person-labels";
 import type { Explain } from "./use-explain";
 import { BLANK_VIEW, type Show } from "./view";
 
@@ -35,18 +36,63 @@ function fromServerPrescription(rx: SavedPrescription): DeviceSavedPrescription 
   };
 }
 
-let conversationsInFlight: { at: number; promise: Promise<{ prescriptions?: SavedPrescription[] } | null> } | null = null;
+type ServerList = {
+  prescriptions: SavedPrescription[];
+  /** Names the server had not been told when it was asked. */
+  waiting: Labels;
+  askedAt: number;
+};
+
+let conversationsInFlight: { at: number; promise: Promise<ServerList | null> } | null = null;
+
+async function askForList(askedAt: number): Promise<ServerList | null> {
+  const waiting = await waitingLabels();
+  const response = await fetch("/api/conversations");
+  if (!response.ok) return null;
+  const { prescriptions } = (await response.json()) as { prescriptions?: SavedPrescription[] };
+  return prescriptions ? { prescriptions, waiting, askedAt } : null;
+}
 
 function fetchSavedConversations() {
   const now = Date.now();
   if (conversationsInFlight && now - conversationsInFlight.at < 5_000) {
     return conversationsInFlight.promise;
   }
-  const promise = fetch("/api/conversations")
-    .then((res) => (res.ok ? (res.json() as Promise<{ prescriptions?: SavedPrescription[] }>) : null))
-    .catch(() => null);
+  const promise = askForList(now).catch(() => null);
   conversationsInFlight = { at: now, promise };
   return promise;
+}
+
+const newestFirst = (items: Iterable<DeviceSavedPrescription>) =>
+  [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/**
+ * The server's list with the device's copies. The device's copy wins, except for
+ * who it is for: `fromDb` already has that right.
+ */
+function mergeLists(fromDb: DeviceSavedPrescription[], local: DeviceSavedPrescription[]): DeviceSavedPrescription[] {
+  const byId = new Map(fromDb.map((item) => [item.id, item]));
+  for (const item of local) {
+    const known = byId.get(item.id);
+    if (!known) byId.set(item.id, item);
+    else if (item.secret) byId.set(item.id, { ...known, ...item, person: known.person });
+  }
+  return newestFirst(byId.values());
+}
+
+/** Puts the device's new copies on the list, which may hold more than the device does. */
+export function withCopies(items: DeviceSavedPrescription[], copies: DeviceSavedPrescription[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  for (const copy of copies) {
+    const listed = byId.get(copy.id);
+    if (!listed) {
+      byId.set(copy.id, copy);
+      continue;
+    }
+    const { person, createdAt } = listed;
+    byId.set(copy.id, { ...copy, person, createdAt, conversationId: copy.conversationId ?? listed.conversationId });
+  }
+  return newestFirst(byId.values());
 }
 
 /** The list, newest first, hydrated from the database. */
@@ -57,16 +103,15 @@ export function useSavedItems() {
     let active = true;
     void fetchSavedConversations()
       .then((data) => {
-        if (!active || !data?.prescriptions) return;
-        const fromDb = data.prescriptions.map(fromServerPrescription);
-        setSavedItems((local) => {
-          const byId = new Map(fromDb.map((item) => [item.id, item]));
-          for (const item of local) {
-            if (!byId.has(item.id)) byId.set(item.id, item);
-            else if (item.secret) byId.set(item.id, { ...byId.get(item.id)!, ...item });
-          }
-          return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        });
+        if (!active || !data) return;
+        // The server's name is the right one, unless a newer choice has yet to reach it.
+        const newer: Labels = new Map([...data.waiting, ...labelsNewerThan(data.askedAt)]);
+        const fromDb = data.prescriptions
+          .map(fromServerPrescription)
+          .map((item) => ({ ...item, person: newer.get(item.id) ?? item.person }));
+        // On the device's copies too, which the list starts from next time.
+        for (const { id, person } of fromDb) setSavedPerson(id, person);
+        setSavedItems((local) => mergeLists(fromDb, local));
       })
       .catch(() => {});
     return () => {
@@ -113,14 +158,16 @@ export function useSavedCopies(needs: Needs) {
     if (outdated) void explain(opened);
   }
 
-  /** Who a saved prescription is for (R7.3). */
-  function renameSaved(id: string, person: string) {
+  /** Who a saved prescription is for (R7.3): here at once, and on the server as soon as it can be (R12.45). */
+  function renameSaved(id: string, person: string, typing: boolean) {
     setSavedPerson(id, person);
-    setSavedItems(listSavedPrescriptions());
+    setSavedItems((items) => items.map((item) => (item.id === id ? { ...item, person } : item)));
+    labelPrescription(id, person, typing);
   }
 
   async function deleteSaved(item: DeviceSavedPrescription) {
     removeSavedPrescription(item.id);
+    forgetLabels(item.id);
     void deleteClips(item.id);
     void deletePhotos(item.id);
     setSavedItems(listSavedPrescriptions());
@@ -135,6 +182,7 @@ export function useSavedCopies(needs: Needs) {
     const open = [scan, api.savedScan()].filter((found) => found !== null);
     const all = new Map([...open, ...listSavedPrescriptions()].map((item) => [item.id, item]));
     clearSavedPrescriptions();
+    forgetLabels();
     void deleteClips();
     void deletePhotos();
     setSavedItems([]);

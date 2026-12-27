@@ -226,8 +226,8 @@ describe("Phase 7 family audio, expiring share link, and confirmed delete", () =
 
     try {
       const res = await getShareRoute(
-        new Request(`http://localhost/api/scan/${rx.id}/share?person=Mom`, {
-          headers: { "x-real-ip": "203.0.113.19", "x-prescription-secret": SECRET },
+        new Request(`http://localhost/api/scan/${rx.id}/share`, {
+          headers: { "x-real-ip": "203.0.113.19", "x-prescription-person": encodeURIComponent('"Mom"'), "x-prescription-secret": SECRET },
         }),
         { params: Promise.resolve({ id: rx.id }) },
       );

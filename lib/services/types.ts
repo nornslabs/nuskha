@@ -97,11 +97,14 @@ export type UserPrefsRecord = {
 export type DatabaseService = Service & {
   /**
    * Creates the prescription, or replaces it and its medicines in one step. Its
-   * messages, creation time and secret hash stay as they were first saved.
+   * messages, creation time, secret hash and person stay as they were first
+   * saved: the person changes only through setPerson.
    */
   savePrescription(prescription: Prescription): Promise<void>;
   findPrescription(id: string): Promise<SavedPrescription | null>;
   deletePrescription(id: string): Promise<void>;
+  /** Names who it is for and changes nothing else. False unless `userId` owns it. */
+  setPerson(id: string, userId: string, person: string): Promise<boolean>;
   createScanWorkflow(workflow: ScanWorkflowRecord): Promise<void>;
   findScanWorkflow(id: string): Promise<ScanWorkflowRecord | null>;
   claimSpeechCache(input: {

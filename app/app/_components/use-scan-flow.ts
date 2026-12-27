@@ -9,9 +9,10 @@ import { saveLanguage, useSavedLanguage } from "../_store/language";
 import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
 import { flushPendingDeletes } from "./scan-flow/pending-deletes";
+import { chosenPerson, flushLabels } from "./scan-flow/person-labels";
 import { useExplain, useExplainAgain, type Explain } from "./scan-flow/use-explain";
 import { useScanPoll } from "./scan-flow/use-poll";
-import { useSavedCopies, useSavedItems } from "./scan-flow/use-saved-copies";
+import { useSavedCopies, useSavedItems, withCopies } from "./scan-flow/use-saved-copies";
 import { useUpload } from "./scan-flow/use-upload";
 import { BLANK_VIEW, useScanView, type Show } from "./scan-flow/view";
 
@@ -65,7 +66,7 @@ type Restore = {
   setSavedItems: Dispatch<SetStateAction<DeviceSavedPrescription[]>>;
 };
 
-/** Brings back what a reload left, and catches up on deletions made offline. */
+/** Brings back what a reload left, and catches up on deletions and names chosen offline. */
 function useRestore({ onStart, setScan, setSavedItems }: Restore) {
   useEffect(() => {
     const urlId = api.urlScanId();
@@ -87,10 +88,13 @@ function useRestore({ onStart, setScan, setSavedItems }: Restore) {
       setSavedItems(listSavedPrescriptions());
     });
     if (restored) onStart();
-    void flushPendingDeletes();
-    const onOnline = () => void flushPendingDeletes();
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    const catchUp = () => {
+      void flushPendingDeletes();
+      void flushLabels();
+    };
+    catchUp();
+    window.addEventListener("online", catchUp);
+    return () => window.removeEventListener("online", catchUp);
   }, [onStart, setScan, setSavedItems]);
 }
 
@@ -170,11 +174,15 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
   const chosenLanguage = useSavedLanguage();
   const language: Language = chosenLanguage ?? "en-IN";
   const { savedItems, setSavedItems } = useSavedItems();
+  const onSaved = useCallback(
+    (copies: DeviceSavedPrescription[]) => setSavedItems((items) => withCopies(items, copies)),
+    [setSavedItems],
+  );
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generationRef = useRef(0);
 
   useRestore({ onStart, setScan, setSavedItems });
-  const { explain, fallBack } = useExplain({ show, generationRef, onSaved: setSavedItems });
+  const { explain, fallBack } = useExplain({ show, generationRef, onSaved });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
   const onConversationId = useCallback((scanId: string, conversationId: string) => {
     setScan((prev) => {
@@ -191,7 +199,7 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
     show,
     explain,
     fallBack,
-    onSaved: setSavedItems,
+    onSaved,
     onConversationId,
   });
   const { uploading, photo, photos, choose, addPage, removePage, upload, keepPhotoAgain, dropPhoto } = useUpload({
@@ -207,12 +215,18 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
     dropPhoto();
   });
   const saved = useSavedCopies({ scan, setScan, setSavedItems, show, generationRef, explain, dropPhoto, startOver });
+  /** Known before the list has loaded too, from this visit's choice or the opened conversation. */
+  const personOf = (id: string): string | null =>
+    savedItems.find((item) => item.id === id)?.person ??
+    chosenPerson(id) ??
+    initialConversation?.scans.find((entry) => entry.id === id)?.person ??
+    null;
   const restartPolling = () => setRestart((value) => value + 1);
   const clearDuplicateNotice = useCallback(() => show({ duplicateNotice: null }), [show]);
 
   return {
     ...view, scan, language, uploading, photo, photos, savedItems,
-    setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, upload, startOver, ...saved,
+    setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, upload, startOver, personOf, ...saved,
     ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling, keepPhotoAgain }),
   };
 }

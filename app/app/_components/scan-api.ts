@@ -181,6 +181,16 @@ export async function deleteScan(scan: Scan): Promise<boolean> {
   }
 }
 
+/** Saves who it is for. True once there is nothing left to send: saved, or never going to be. */
+export async function savePerson(id: string, person: string): Promise<boolean> {
+  const response = await fetch(`/api/scan/${id}/person`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ person }),
+  });
+  return response.ok || response.status === 400 || response.status === 404;
+}
+
 export async function fetchScan(scan: Scan): Promise<ScanResponse> {
   const response = await fetch(`/api/scan/${scan.id}`, {
     headers: { "x-prescription-secret": scan.secret },

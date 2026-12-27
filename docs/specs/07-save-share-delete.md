@@ -32,7 +32,7 @@ Save on the device, send one audio file to family through the phone's share shee
 
 ## Implementation Decisions
 
-**Save:** **R7.1** device holds medicines, explanation, chat, clips. **R7.2** photo not kept past 24 h on device or server. **R7.3** person labels. **R7.4** list contents. **R7.5** privacy screen mentions storage clearing.
+**Save:** **R7.1** device holds medicines, explanation, chat, clips. **R7.2** photo not kept past 24 h on device or server. **R7.3** person labels, saved on the server as soon as one is chosen, and on reconnect if it could not be reached (R12.45). **R7.4** list contents. **R7.5** privacy screen mentions storage clearing.
 
 **Server retention:** photo 24 h, for every page; shared audio 48 h; medicine list, explanation, chat and clips until the patient deletes them (R12.44). Scans refused, failed, never finished or with no owner are deleted whole after 24 h. Reminder calls stop after the days on the paper, or 24 h after the scan if it gives none. **R7.6** if the server no longer has the prescription, a new question sends the saved medicine list from the device; the server validates its shape and does not trust it blindly.
 
