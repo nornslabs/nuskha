@@ -10,6 +10,7 @@
     0 40px 70px -28px color-mix(in srgb, var(--shadow) 42%, transparent);
 }
 .paper {
+  container-type: inline-size;
   padding: 17px 20px 16px;
   /* Between the page and a white card. */
   background: color-mix(in srgb, var(--color-card), var(--color-page));
@@ -24,6 +25,12 @@
   font-size: 23px;
   line-height: 32px;
   white-space: nowrap;
+}
+/* Narrower than the approved phone: the longest sample line, Pantoprazole's, just fits inside the padding. */
+@media (width < 390px) {
+  .handwriting {
+    font-size: 7.15cqi;
+  }
 }
 .part {
   padding: 16px 20px 15px;

@@ -251,6 +251,10 @@
     padding: 4px 5px 0;
     font-size: 17.5px;
   }
+  /* White on coral is only readable at the larger size (R2.5). */
+  .word[aria-pressed="true"] {
+    background: var(--color-coral-text);
+  }
   .meanings {
     padding: 20px 8px 8px;
   }

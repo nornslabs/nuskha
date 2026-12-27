@@ -16,6 +16,8 @@ const SERVER_ENV = {
   SARVAM_API_KEY: "e2e-secret-sarvam",
   SUPABASE_SERVICE_ROLE_KEY: "e2e-secret-supabase",
   BLOB_READ_WRITE_TOKEN: "e2e-secret-blob",
+  // Not where the tests open the app, so a link built from another address shows (R11.25).
+  NEXT_PUBLIC_APP_URL: "https://nuskha.example",
   OPENFDA_API_KEY: "e2e-secret-openfda",
 };
 

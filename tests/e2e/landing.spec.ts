@@ -1,10 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectReadableOnLanding } from "./contrast";
+
+/** NEXT_PUBLIC_APP_URL in playwright.config.ts: not the address the tests open. */
+const SITE = "https://nuskha.example";
 
 const SAFETY_LINE =
   "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.";
 
 const example = (page: Page) => page.getByRole("region", { name: "Three lines of handwriting. Thirty days of medicine." });
 const words = (page: Page) => page.getByRole("region", { name: "Touch a word. See what it means." });
+const heroCard = (page: Page) => page.getByRole("group", { name: "Example: one line of a prescription, explained" });
 /** A medicine's row on the 30-day board. */
 const boardRow = (page: Page, medicine: string) => example(page).getByRole("listitem").filter({ hasText: medicine });
 
@@ -56,7 +61,7 @@ test.describe("with scripts off", () => {
   test("the hero card shows its last stage", async ({ page }) => {
     await page.goto("/");
 
-    const card = page.getByRole("group", { name: "Example: one line of a prescription, explained" });
+    const card = heroCard(page);
     await expect(card).toContainText("Metformin 500 1-0-1 PC × 30 d");
     await expect(card).toContainText("After food, 30 days");
     await expect(card).toContainText("Take one tablet in the morning and one at night, after food, for 30 days.");
@@ -95,12 +100,95 @@ test("the header leads to the sections and to sign-in", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("on a phone the header keeps only the logo and Sign in", async ({ page }) => {
+test("the whole of / is prerendered, so it never waits for the sign-in check (R11.7)", async ({ request }) => {
+  const prerendered = async (path: string) => {
+    const headers = (await request.get(path)).headers();
+    if (!("x-nextjs-prerender" in headers)) return "no";
+    return "x-nextjs-postponed" in headers ? "in part" : "whole";
+  };
+
+  expect(await prerendered("/")).toBe("whole");
+  // The app's page reads the request, so the headers do tell the two apart.
+  expect(await prerendered("/app")).toBe("in part");
+});
+
+test("under 720 wide the header keeps only the logo and Sign in", async ({ page }) => {
   await page.setViewportSize({ width: 719, height: 900 });
   await page.goto("/");
 
   await expect(page.getByRole("banner").getByRole("link")).toHaveText(["Nuskha", "Sign in"]);
+
+  await page.setViewportSize({ width: 720, height: 900 });
+  await expect(page.getByRole("banner").getByRole("link")).toHaveText([
+    "Nuskha", "Example", "How it works", "Privacy", "Sign in",
+  ]);
 });
+
+test("under 960 wide the card goes below the headline, and the meaning below the paper without its line (R11.20)", async ({ page }) => {
+  await page.goto("/");
+  const line = words(page).locator("[data-wire] > span").first();
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const layout = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    const [headline, card, paper, meanings] = await Promise.all([
+      box(page.getByRole("heading", { level: 1 })),
+      box(heroCard(page)),
+      box(words(page).getByRole("group", { name: "The prescription, as written" })),
+      box(words(page).getByRole("list")),
+    ]);
+    return {
+      card: card.y >= headline.y + headline.height ? "below" : card.x >= headline.x + headline.width ? "beside" : "over",
+      meanings: meanings.y >= paper.y + paper.height ? "below" : meanings.x >= paper.x + paper.width ? "beside" : "over",
+      line: await line.isVisible(),
+    };
+  };
+
+  expect(await layout(959)).toEqual({ card: "below", meanings: "below", line: false });
+  expect(await layout(960)).toEqual({ card: "beside", meanings: "beside", line: true });
+});
+
+test("the handwriting fits inside the hero card, whichever medicine it shows", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  // Each line of the sample paper, as the card writes it.
+  const written = await words(page).getByRole("button").allTextContents();
+  const starts = written.flatMap((word, i) => (/^[A-Z][a-z]/.test(word) ? [i] : []));
+  const lines = starts.map((start, i) => written.slice(start, starts[i + 1]).join(" "));
+  expect(lines).toHaveLength(3);
+  const handwriting = await heroCard(page).getByText("Metformin 500 1-0-1 PC × 30 d", { exact: true }).elementHandle();
+
+  for (const width of [360, 375, 390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const line of lines) {
+      const { past, size } = await handwriting!.evaluate((element, text) => {
+        element.textContent = text;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const paper = element.parentElement!;
+        const { paddingLeft, paddingRight } = getComputedStyle(paper);
+        const [ink, card] = [range.getBoundingClientRect(), paper.getBoundingClientRect()];
+        return {
+          past: Math.max(card.left + parseFloat(paddingLeft) - ink.left, ink.right - (card.right - parseFloat(paddingRight))),
+          size: getComputedStyle(element).fontSize,
+        };
+      }, line);
+      // The approved size from 390 up. There the longest line may use half of the 20 px of padding.
+      const allowed = width === 390 ? 11 : 0.5;
+      expect.soft(past, `"${line}" at ${width} wide: pixels past the padding`).toBeLessThanOrEqual(allowed);
+      if (width >= 390) expect.soft(size, `${width} wide`).toBe("23px");
+    }
+  }
+});
+
+for (const width of [390, 820, 1440]) {
+  test(`every line of text is readable over the glow, ${width} wide (R2.5)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+
+    await expectReadableOnLanding(page.locator("body"), `${width} wide`);
+  });
+}
 
 test("both Install buttons open the app", async ({ page }) => {
   for (const place of [0, 1]) {
@@ -132,7 +220,24 @@ test("Telmisartan's food box is empty, and its food timing is not mentioned (S1)
   await expect(foodBox("Metformin 500 mg")).toHaveText("After food");
   await expect(foodBox("Telmisartan 40 mg")).toBeAttached();
   await expect(foodBox("Telmisartan 40 mg")).toHaveText("");
-  await expect(page.locator("body")).not.toContainText(/food (is )?not|no food/i);
+  // Neither is it anywhere else that speaks of Telmisartan alone, in words or in a label.
+  const about = await page.evaluate(() =>
+    [...document.body.querySelectorAll<HTMLElement>("*")]
+      .filter(({ textContent: text }) => text.includes("Telmisartan") && !/Pantoprazole|Metformin/.test(text))
+      .map((element) =>
+        [element, ...element.querySelectorAll("*")]
+          .flatMap((part) => ["aria-label", "aria-description", "title", "alt"].map((name) => part.getAttribute(name) ?? ""))
+          .concat(element.innerText)
+          .join(" "),
+      ),
+  );
+  expect(about.filter((text) => text.includes("Days not clear")).length).toBeGreaterThan(0);
+  expect(about.filter((text) => text.includes("× ~~")).length).toBeGreaterThan(0);
+  for (const text of about) expect(text).not.toMatch(/food|meal|eat|stomach|\b(AC|PC|BF|AF)\b/i);
+  // Nor does any sentence say that a food timing is missing, whatever it is about.
+  const sentences = await page.getByText(/food/i).allInnerTexts();
+  expect(sentences).toContain("Before food");
+  for (const text of sentences) expect(text).not.toMatch(/\b(not|no|without|unclear|missing|unknown)\b/i);
 });
 
 test("the safety line is shown word for word (S6)", async ({ page }) => {
@@ -152,7 +257,8 @@ test("a shared link has a title, a description and a picture (R11.25)", async ({
   expect(await content('property="og:description"')).toBe(description);
 
   const picture = await content('property="og:image"');
-  expect(picture).toMatch(/^https?:\/\/[^/]+\/.+/);
+  expect(picture).toBe(`${SITE}/landing-share.jpg`);
+  expect(new URL((await content('property="og:url"'))!).href).toBe(`${SITE}/`);
   const file = await request.get(new URL(new URL(picture!).pathname, baseURL).href);
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toMatch(/^image\//);
