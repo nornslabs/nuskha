@@ -32,22 +32,29 @@ const GENERIC_NAMES = `
   terbinafine theophylline thiocolchicoside thyroxine ticagrelor tinidazole tizanidine tolterodine topiramate
   torasemide torsemide tramadol tranexamic trazodone trihexyphenidyl trimetazidine ursodeoxycholic valproate
   valsartan venlafaxine verapamil vildagliptin voglibose warfarin zolpidem zonisamide
-`.trim().split(/\s+/u);
+`
+  .trim()
+  .split(/\s+/u);
 
 const BRANDS = `
-  aciloc aldactone allegra alprax amaryl amlokind amlong asthalin ativan atorva augmentin avil azee azithral becosules
+  aciloc aldactone allegra alprax amaryl amlokind amlong ascoril asthalin ativan atorva augmentin avil azee azithral becosules
   betaloc brufen calpol cardace cetzine ciplox clavam clopilet clopitab combiflam concor cremaffin crestor crocin
   cyclopam deplatt deriphyllin digene disprin dolo domstal duolin ecosprin eltroxin emeset eptoin evion flagyl folvite
   forcan galvus gelusil gemer glimestar gluconorm glycomet glyciphage istamet jalra janumet januvia lanoxin lasix
   levipil levocet limcee lipitor losar lyrica meftal metolar montair moxikind neurobion nexito nexium norflox
   omez omnacortil pantocid pantop rantac rivotril rosuvas saridon seroflo shelcal sinarest stamlo storvas taxim
   tegretol telma thyronorm ultracet urimax vomikind voveran warf wysolone zerodol zifi zinetac zincovit zovirax zyloric
-`.trim().split(/\s+/u);
+`
+  .trim()
+  .split(/\s+/u);
 
 const GENERIC: ReadonlySet<string> = new Set(GENERIC_NAMES);
 
 /** All of them, in small letters. */
-export const KNOWN_MEDICINES: readonly string[] = [...new Set([...GENERIC_NAMES, ...BRANDS])];
+export const KNOWN_MEDICINES: readonly string[] = [
+  ...new Set([...GENERIC_NAMES, ...BRANDS]),
+];
 
 /** Whether it is what a medicine is made of, and not a brand. */
-export const isKnownIngredient = (ingredient: string): boolean => GENERIC.has(baseOf(ingredient));
+export const isKnownIngredient = (ingredient: string): boolean =>
+  GENERIC.has(baseOf(ingredient));

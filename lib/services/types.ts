@@ -125,11 +125,11 @@ export type MemoryEpisodeRecord = {
   createdAt: string;
 };
 
-/** What the labels of one medicine say, in phrases the app has checked. */
+/** What the labels of one medicine say, in phrases the app has checked, or what a person wrote of it. */
 export type MedicineInfoRecord = {
   /** Its ingredients, as American labels name them, each with the salt if the paper has one. */
   name: string;
-  /** Null when no label matches. */
+  /** Null when no label matches. With uses or side effects all the same, they were written by hand. */
   labelId: string | null;
   uses: string[];
   sideEffects: string[];

@@ -58,9 +58,10 @@ export function generalInformation(parts: ReplyPart[], asked: Asked): General {
     }),
     ...others.map(copy.noInfoAbout),
   ];
+  const disclaimer = found.some(({ source }) => source === "by_hand") ? copy.disclaimerByHand : copy.disclaimer;
   return {
     kind: "answer",
     parts: found.map(({ text }) => ({ source: "general", text, sources: [] })),
-    ending: [copy.disclaimer, ...new Set(missing)].join(" "),
+    ending: [disclaimer, ...new Set(missing)].join(" "),
   };
 }
