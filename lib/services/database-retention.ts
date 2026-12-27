@@ -11,6 +11,8 @@ type RetentionQueries = Pick<
   | "startDeletingAbandoned"
   | "isKept"
   | "listScansToDelete"
+  | "recordDeleteEverything"
+  | "deletedEverythingUpTo"
   | "listUserScanIds"
   | "listPhotos"
   | "forgetPhotos"
@@ -62,6 +64,24 @@ export const supabaseRetention: RetentionQueries = {
         .range(from, to),
     );
     return rows.map((row) => row.id as string);
+  },
+
+  async recordDeleteEverything(userId, upTo) {
+    const row = { user_id: userId, up_to: upTo.toISOString() };
+    const requests = () => createAdminClient().from("delete_everything_requests");
+    check("record delete everything", await requests().upsert(row, { onConflict: "user_id", ignoreDuplicates: true }));
+    check("move delete everything on", await requests().update(row).eq("user_id", userId).lt("up_to", row.up_to));
+  },
+
+  async deletedEverythingUpTo(userId) {
+    if (!UUID.test(userId)) return null;
+    const result = await createAdminClient()
+      .from("delete_everything_requests")
+      .select("up_to")
+      .eq("user_id", userId)
+      .maybeSingle();
+    check("find delete everything", result);
+    return result.data ? new Date(result.data.up_to as string) : null;
   },
 
   async listUserScanIds(userId, before) {

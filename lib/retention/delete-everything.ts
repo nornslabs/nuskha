@@ -10,6 +10,8 @@ import { deleteScan, inBatches, withdrawScan } from "./workflow";
 export async function deleteEverything(userId: string, asOf: Date): Promise<boolean> {
   const { database } = getServices();
   const job = "delete everything";
+  // Before looking: an upload still being stored has no record to be found by, and checks this once it has.
+  await database.recordDeleteEverything(userId, asOf);
   const ids = await database.listUserScanIds(userId, asOf);
 
   // All of them first: a file that will not go must not keep a link open, or a

@@ -9,3 +9,15 @@ alter table public.prescriptions
 -- put in a record about to disappear. The row stays until every file has gone.
 alter table public.prescriptions
   add column if not exists delete_requested_at timestamptz;
+
+-- When each user last asked for everything to be deleted. An upload that was
+-- still being stored then has no record yet for the delete to find, so it looks
+-- here once it has one. Only the server reads and writes it.
+create table if not exists public.delete_everything_requests (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  up_to timestamptz not null
+);
+
+alter table public.delete_everything_requests enable row level security;
+revoke all on table public.delete_everything_requests from public, anon, authenticated;
+grant select, insert, update, delete on table public.delete_everything_requests to service_role;

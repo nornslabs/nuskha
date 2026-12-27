@@ -148,6 +148,9 @@ export type DatabaseService = Service & {
    * whose deleting has started.
    */
   listScansToDelete(before: Date): Promise<string[]>;
+  /** Remembers that this user's scans up to `upTo` are to go. An earlier time never replaces a later one. */
+  recordDeleteEverything(userId: string, upTo: Date): Promise<void>;
+  deletedEverythingUpTo(userId: string): Promise<Date | null>;
   /** Every scan of this user started at or before `before`, in any status. */
   listUserScanIds(userId: string, before: Date): Promise<string[]>;
   /** Photos still on record, of scans started at or before `before`. */

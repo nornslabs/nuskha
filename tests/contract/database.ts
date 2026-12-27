@@ -80,6 +80,17 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       expect(await database().isKept(randomUUID())).toBe(false);
     });
 
+    test("remembers the latest time everything was deleted up to", async () => {
+      const [earlier, later] = [new Date(EARLIER), new Date(LATER)];
+      expect(await database().deletedEverythingUpTo(randomUUID())).toBeNull();
+
+      await database().recordDeleteEverything(userId, later);
+      // One that waited longer on another device.
+      await database().recordDeleteEverything(userId, earlier);
+
+      expect(await database().deletedEverythingUpTo(userId)).toEqual(later);
+    });
+
     test("deletes a conversation only once it holds no scan, and only its owner's", async () => {
       const empty = await database().createConversation(undefined, userId);
       const used = await database().createConversation(undefined, userId);

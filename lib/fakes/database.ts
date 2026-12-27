@@ -209,6 +209,17 @@ export const fakeDatabase: DatabaseService = {
       .map((rx) => rx.id);
   },
 
+  async recordDeleteEverything(userId, upTo) {
+    await respond("database");
+    state.deletedEverything.set(userId, Math.max(state.deletedEverything.get(userId) ?? 0, upTo.getTime()));
+  },
+
+  async deletedEverythingUpTo(userId) {
+    await respond("database");
+    const upTo = state.deletedEverything.get(userId);
+    return upTo === undefined ? null : new Date(upTo);
+  },
+
   async listUserScanIds(userId, before) {
     await respond("database");
     return [...state.prescriptions.values()]

@@ -55,6 +55,20 @@ async function aFullPrescription(userId: string, changes: Partial<Prescription> 
   return { id, token: link.token, conversationId: conversation.id };
 }
 
+/** The same paper each time. */
+async function upload() {
+  const jpeg = await sharp({ create: { width: 90, height: 60, channels: 3, background: "#eee" } }).jpeg().toBuffer();
+  const form = new FormData();
+  form.set("file", new File([new Uint8Array(jpeg)], "rx.jpg", { type: "image/jpeg" }));
+  return uploadRoute(
+    new Request("http://localhost/api/scan", {
+      method: "POST",
+      body: form,
+      headers: { "x-real-ip": "203.0.113.70", "x-test-user-id": PATIENT },
+    }),
+  );
+}
+
 const request = (method: string, user: string, body?: unknown) =>
   new Request("http://localhost/api/conversations", {
     method,
@@ -169,21 +183,8 @@ test("a file that cannot be deleted is not reported as success, and asking again
 });
 
 test("a paper scanned again while its delete is unfinished is new, and outlives the retry", async () => {
-  const jpeg = await sharp({ create: { width: 90, height: 60, channels: 3, background: "#eee" } }).jpeg().toBuffer();
-  const upload = async () => {
-    const form = new FormData();
-    form.set("file", new File([new Uint8Array(jpeg)], "rx.jpg", { type: "image/jpeg" }));
-    const response = await uploadRoute(
-      new Request("http://localhost/api/scan", {
-        method: "POST",
-        body: form,
-        headers: { "x-real-ip": "203.0.113.70", "x-test-user-id": PATIENT },
-      }),
-    );
-    return (await response.json()) as { id: string; duplicate: boolean };
-  };
   vi.useFakeTimers({ toFake: ["Date"] });
-  const first = await upload();
+  const first = await (await upload()).json();
   vi.setSystemTime(Date.now() + 60_000);
   vi.spyOn(console, "error").mockImplementation(() => {});
   const failing = vi.spyOn(storage, "delete").mockRejectedValue(new Error("storage down"));
@@ -191,12 +192,32 @@ test("a paper scanned again while its delete is unfinished is new, and outlives 
   failing.mockRestore();
 
   vi.setSystemTime(Date.now() + 60_000);
-  const again = await upload();
+  const again = await (await upload()).json();
   expect(again.duplicate).toBe(false);
   expect((await deleteAll(PATIENT, { account: PATIENT, waitedMs: 60_000 })).status).toBe(200);
 
   expect(await database.findPrescription(first.id)).toBeNull();
   expect(await database.findPrescription(again.id)).not.toBeNull();
+});
+
+test("a photo still being stored when everything is deleted does not stay", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const save = storage.save;
+  vi.spyOn(storage, "save").mockImplementationOnce(async (...file) => {
+    await save(...file);
+    vi.setSystemTime(Date.now() + 1_000);
+    expect((await deleteAll()).status).toBe(200);
+  });
+
+  expect((await upload()).status).toBe(503);
+
+  expect(state.prescriptions.size).toBe(0);
+  expect(state.files.size).toBe(0);
+  // What is sent after it stays.
+  vi.setSystemTime(Date.now() + 1_000);
+  expect((await upload()).status).toBe(201);
+  expect(state.prescriptions.size).toBe(1);
 });
 
 test("what is still being deleted is not listed on any device", async () => {
