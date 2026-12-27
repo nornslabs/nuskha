@@ -135,6 +135,8 @@ export type DatabaseService = Service & {
    * refused, failed or never finished, or with no owner.
    */
   listScansToDelete(before: Date): Promise<string[]>;
+  /** Every scan of this user started at or before `before`, in any status. */
+  listUserScanIds(userId: string, before: Date): Promise<string[]>;
   /** Photos still on record, of scans started at or before `before`. */
   listPhotos(before: Date): Promise<StoredPhoto[]>;
   /** Drops these photos from a prescription and its pages. All else about them stays. */
@@ -158,6 +160,8 @@ export type DatabaseService = Service & {
   createConversation(id?: string, userId?: string, sessionId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
+  /** Those of this user started at or before `before` that no longer hold a scan. */
+  deleteEmptyConversations(userId: string, before: Date): Promise<void>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
   listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;

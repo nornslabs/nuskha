@@ -73,6 +73,9 @@ export const fakeDatabase: DatabaseService = {
       if (key.startsWith(`${id}:`)) state.dailyFamilyAlerts.delete(key);
     }
     state.scanTurns.delete(id);
+    for (const [key, reminder] of state.reminders) {
+      if (reminder.scanId === id) state.reminders.delete(key);
+    }
   },
 
   async setPerson(id, userId, person) {
@@ -178,6 +181,13 @@ export const fakeDatabase: DatabaseService = {
     await respond("database");
     return [...state.prescriptions.values()]
       .filter((rx) => Date.parse(rx.createdAt) <= before.getTime() && (rx.status !== "ready" || !rx.userId))
+      .map((rx) => rx.id);
+  },
+
+  async listUserScanIds(userId, before) {
+    await respond("database");
+    return [...state.prescriptions.values()]
+      .filter((rx) => rx.userId === userId && Date.parse(rx.createdAt) <= before.getTime())
       .map((rx) => rx.id);
   },
 
@@ -413,6 +423,14 @@ export const fakeDatabase: DatabaseService = {
         .filter((conv) => conv.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
+  },
+
+  async deleteEmptyConversations(userId, before) {
+    await respond("database");
+    const inUse = new Set([...state.prescriptions.values()].map((rx) => rx.conversationId));
+    for (const [id, { userId: owner, createdAt }] of state.conversations) {
+      if (owner === userId && Date.parse(createdAt) <= before.getTime() && !inUse.has(id)) state.conversations.delete(id);
+    }
   },
 
   async listConversationScans(conversationId) {

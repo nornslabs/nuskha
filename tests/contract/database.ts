@@ -34,6 +34,42 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
     });
   });
 
+  describe("everything one user has", () => {
+    const EARLIER = "2020-01-01T00:00:00.000Z";
+    const BETWEEN = new Date("2020-06-01T00:00:00.000Z");
+    const LATER = "2021-01-01T00:00:00.000Z";
+    const userId = owner.userId ?? randomUUID();
+
+    test("lists scans in any status up to a time, and nobody else's", async () => {
+      const read = owned({ userId, status: "ready", createdAt: EARLIER });
+      const refused = owned({ userId, status: "rejected", createdAt: EARLIER });
+      const newer = owned({ userId, createdAt: LATER });
+      for (const rx of [read, refused, newer]) await database().savePrescription(rx);
+
+      const ids = await database().listUserScanIds(userId, BETWEEN);
+
+      expect(ids).toEqual(expect.arrayContaining([read.id, refused.id]));
+      expect(ids).not.toContain(newer.id);
+      expect(await database().listUserScanIds(randomUUID(), BETWEEN)).toEqual([]);
+    });
+
+    test("deletes a conversation only once it holds no scan, and only its owner's", async () => {
+      const empty = await database().createConversation(undefined, userId);
+      const used = await database().createConversation(undefined, userId);
+      await database().savePrescription(owned({ userId, conversationId: used.id }));
+      const now = new Date(Date.now() + 60_000);
+
+      await database().deleteEmptyConversations(randomUUID(), now);
+      await database().deleteEmptyConversations(userId, BETWEEN);
+      expect(await database().findConversation(empty.id)).not.toBeNull();
+
+      await database().deleteEmptyConversations(userId, now);
+
+      expect(await database().findConversation(empty.id)).toBeNull();
+      expect(await database().findConversation(used.id)).not.toBeNull();
+    });
+  });
+
   describe("prescriptions", () => {
     test("reads back a saved prescription with its medicines in order", async () => {
       const prescription = owned({

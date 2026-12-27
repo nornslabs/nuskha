@@ -48,6 +48,8 @@ function parse<T extends z.ZodType>(operation: string, schema: T, data: unknown)
 
 // Supabase gives at most 1,000 rows a request, however many there are.
 const ROWS_PER_REQUEST = 500;
+// Ids to match travel in the address, which has a limit of its own.
+const IDS_PER_REQUEST = 100;
 
 /** Every row of an ordered query, however many requests that takes. */
 async function allRows(
@@ -262,6 +264,20 @@ export const supabaseDatabase: DatabaseService = {
         .select("id")
         .lte("created_at", before.toISOString())
         .or("status.neq.ready,user_id.is.null")
+        .order("id")
+        .range(from, to),
+    );
+    return rows.map((row) => row.id as string);
+  },
+
+  async listUserScanIds(userId, before) {
+    if (!UUID.test(userId)) return [];
+    const rows = await allRows("list user scans", (from, to) =>
+      createAdminClient()
+        .from("prescriptions")
+        .select("id")
+        .eq("user_id", userId)
+        .lte("created_at", before.toISOString())
         .order("id")
         .range(from, to),
     );
@@ -608,6 +624,31 @@ export const supabaseDatabase: DatabaseService = {
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list conversations", result);
     return (result.data ?? []).map((row) => camelKeys(row) as ConversationRecord);
+  },
+
+  async deleteEmptyConversations(userId, before) {
+    if (!UUID.test(userId)) return;
+    const rows = await allRows("list empty conversations", (from, to) =>
+      createAdminClient()
+        .from("conversations")
+        .select("id, prescriptions(id)")
+        .eq("user_id", userId)
+        .lte("created_at", before.toISOString())
+        .is("prescriptions", null)
+        .order("id")
+        .range(from, to),
+    );
+    const ids = rows.map((row) => row.id as string);
+    for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
+      check(
+        "delete empty conversations",
+        await createAdminClient()
+          .from("conversations")
+          .delete()
+          .eq("user_id", userId)
+          .in("id", ids.slice(start, start + IDS_PER_REQUEST)),
+      );
+    }
   },
 
   async listConversationScans(conversationId) {

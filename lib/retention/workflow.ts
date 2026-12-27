@@ -24,7 +24,7 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): [string, T[]
 }
 
 /** Does each item, a few at a time. One that fails is logged by id and code (P4) and left for the next run. */
-async function forEach<T>(
+export async function forEach<T>(
   items: readonly T[],
   prescriptionId: (item: T) => string,
   remove: (item: T) => Promise<Deleted>,
@@ -52,7 +52,8 @@ export function prescriptionFiles(prescription: SavedPrescription, inFolder: rea
   return [...new Set([...recorded.filter((path) => path !== null), ...inFolder])];
 }
 
-async function deleteScan(id: string): Promise<Deleted> {
+/** One whole prescription. Its record stays while any of its files does, so that it can be tried again. */
+export async function deleteScan(id: string): Promise<Deleted> {
   const { database, storage } = getServices();
   const prescription = await database.findPrescription(id);
   if (!prescription) return {};
