@@ -36,22 +36,38 @@ function timed<Request, Reply>(
   };
 }
 
-/**
- * Real Sarvam, with the database in memory. The V1 answer code then runs unchanged,
- * reads the made-up prescription and saves its turns nowhere.
- */
-export async function onlySarvamIsReal(): Promise<void> {
-  process.env.NUSKHA_FAKES = "1";
+function timedSarvam(): SarvamService {
   const real = realServices.sarvam;
-  const sarvam: SarvamService = {
+  return {
     ...real,
     chat: timed("chat", real.chat),
     speak: timed("speak", real.speak),
     translate: timed("translate", real.translate),
     identifyLanguage: timed("identifyLanguage", real.identifyLanguage),
   };
-  Object.assign(fakeServices, { sarvam });
-  await fakeServices.database.savePrescription(prescription());
+}
+
+/**
+ * Does the work with the real Sarvam and the database in memory. The V1 answer code
+ * then runs unchanged, reads the made-up prescription and saves its turns nowhere.
+ *
+ * `getServices` gives out either every real service or every fake one, so the only way
+ * to mix them is to change the shared fakes. They are put back when the work ends.
+ */
+export async function withOnlySarvamReal<T>(work: () => Promise<T>): Promise<T> {
+  const { sarvam } = fakeServices;
+  const { NUSKHA_FAKES } = process.env;
+  fakeServices.sarvam = timedSarvam();
+  process.env.NUSKHA_FAKES = "1";
+  try {
+    await fakeServices.database.savePrescription(prescription());
+    return await work();
+  } finally {
+    fakeServices.sarvam = sarvam;
+    // Assigning undefined would set the text "undefined".
+    if (NUSKHA_FAKES === undefined) delete process.env.NUSKHA_FAKES;
+    else process.env.NUSKHA_FAKES = NUSKHA_FAKES;
+  }
 }
 
 function prescription(): Prescription {
