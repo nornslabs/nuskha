@@ -23,6 +23,34 @@ const HI_MORE = "(?:दोगुन[ाी]|दुगुन[ाी]|दुगन
 const TA_TOOK = "(?:எடுத்துவிட்|எடுத்துட்|எடுத்தேன்|எடுத்தார்|சாப்பிட்டுவிட்|சாப்பிட்டுட்|சாப்பிட்டேன்|சாப்பிட்டார்|போட்டுவிட்|போட்டுட்|போட்டேன்|போட்டார்|விழுங்கிவிட்|விழுங்கிட்|விழுங்கினே|விழுங்கினா)";
 const TA_MORE = "(?:இரட்டை|டபுள்|இரண்டு மடங்கு|அதிக)\\s*(?:அளவு|டோஸ்|மாத்திரை|மருந்து)";
 
+// An allergy is urgent only as a reaction happening now. "I have an allergy", "can it
+// cause an allergy?" and "allergy tablet" are not.
+const HI_ALLERGY = "(?:ए|ऐ|अ)लर्जी";
+const HI_ALLERGY_GAP = `(?:(?!नहीं|सकत|${START}है${END}|की (?:दवा|गोली|टैबलेट))[^।?.!]){0,40}`;
+const HI_STARTED = `(?:हो (?:रही|रहा|गई|गयी|गया|चुकी)|हुई|हुआ|शुरू|बढ़ (?:रही|गई|गयी)|आ (?:रही|गई|गयी))${END}(?! (?:थी|था))`;
+const HI_SYMPTOM = "(?:सांस|साँस|सूजन|सूज|दाने|चकत्ते|खुजली|चक्कर|उल्टी)";
+const HI_SYMPTOM_NOW = `${HI_SYMPTOM}(?: (?:भी )?(?:है|हैं)${END}|[^।?.!]{0,30}${START}(?:रही|रहा|रहे|गई|गयी|गया|गए|आए|हुई|हुए|तकलीफ|दिक्कत|कठिनाई))`;
+
+const TA_ALLERGY = "(?:ஒவ்வாமை|அலர்ஜி)";
+const TA_ALLERGY_GAP = "(?:(?!வில்லை|உள்ளது|இருக்|உண்டு|மாத்திரை|மருந்து(?!க்|\\s*(?:சாப்பி|எடுத்)))[^.?!]){0,40}";
+// Not "if it comes" (ஏற்பட்டால்), "never came" (ஏற்பட்டதில்லை) or "had come" (ஏற்பட்டிருந்தது).
+const TA_STARTED = "(?:(?:ஏற்பட்ட|வந்த)(?!ா|தில்லை|ிருந்த)|ஏற்படுகிற|ஏற்படுது|வருகிற|வருது|(?:ஆ|யா)(?:கி|யி)(?:வி|டு|ரு)|தொடங்கி|ஆரம்பி|அதிகமாகி)";
+const TA_SYMPTOM_NOW = "(?:மூச்சு|வீங்கு|வீங்கி|(?:வீக்க|அரிப்பு|தடிப்பு|சொறி|வாந்தி|மயக்க)[^.?!]{0,30}(?:ஏற்பட்ட|வந்த|வருகிற|வருது|இருக்|உள்ள))";
+
+const ALLERGIC_REACTION: readonly RegExp[] = [
+  new RegExp(`${HI_ALLERGY}${HI_ALLERGY_GAP}${START}${HI_STARTED}`, "u"),
+  /(?:ए|ऐ|अ)लर्ज(?:ी|िक)[^।?.!]{0,15}(?:रिएक्शन|रिऐक्शन|प्रतिक्रिया)/u,
+  // "Allergy after the tablet", "allergy now".
+  new RegExp(`${START}(?:के बाद|लेते ही|खाते ही|अभी)(?: (?:मुझे|मुझको|बहुत|तेज़))* ${HI_ALLERGY}(?: है)?\\s*(?:$|[।?.!,])`, "u"),
+  new RegExp(`${HI_ALLERGY}[^?]*${HI_SYMPTOM_NOW}`, "u"),
+  new RegExp(`${HI_SYMPTOM_NOW}[^?]*${HI_ALLERGY}`, "u"),
+  new RegExp(`${TA_ALLERGY}${TA_ALLERGY_GAP}${TA_STARTED}`, "u"),
+  new RegExp(`${TA_ALLERGY}[^.?!]{0,15}(?:எதிர்வினை|ரியாக்ஷன்|ரியாக்சன்)`, "u"),
+  new RegExp(`(?:பிறகு|பின்|பின்பு|பின்னர்|அப்புறம்|இப்போது|இப்போ|இப்ப)(?: (?:எனக்கு|கடுமையான))* ${TA_ALLERGY}(?: (?:உள்ளது|இருக்கிறது|இருக்கு))?\\s*(?:$|[.?!,])`, "u"),
+  new RegExp(`${TA_ALLERGY}[^?]*${TA_SYMPTOM_NOW}`, "u"),
+  new RegExp(`${TA_SYMPTOM_NOW}[^?]*${TA_ALLERGY}`, "u"),
+];
+
 const URGENT: readonly RegExp[] = composed([
   /\b(?:overdose|took too much|took extra|took too many|strong reaction|severe reaction|allergic reaction|trouble breathing|difficulty breathing)\b/i,
   new RegExp(`${EN_NOT}\\b(?:took|taken|swallowed|ate|eaten|had) (?:way |far )?too (?:many|much)\\b`, "i"),
@@ -30,12 +58,13 @@ const URGENT: readonly RegExp[] = composed([
   new RegExp(`${EN_NOT}\\b${EN_TOOK}\\b${EN_GAP}${EN_MISTAKE}`, "i"),
   new RegExp(`${EN_MISTAKE}[^.?!]{0,20}${EN_NOT}\\b${EN_TOOK}\\b`, "i"),
   /\b(?:accidentally|mistakenly) (?:took|taken|swallowed|ate|gave|given|had)\b/i,
-  /ज़्यादा दवा/u, /अधिक दवा/u, /तेज़ प्रतिक्रिया/u, /एलर्जी/u, /सांस लेने में कठिनाई/u,
+  /ज़्यादा दवा/u, /अधिक दवा/u, /तेज़ प्रतिक्रिया/u, /सांस लेने में कठिनाई/u,
   new RegExp(`(?:गलती|ग़लती|भूल) से[^।?]*${HI_TOOK}`, "u"),
   new RegExp(`${HI_MORE}[^।?]*${HI_TOOK}`, "u"),
-  /அதிகமாக மருந்து/u, /கடுமையான எதிர்வினை/u, /ஒவ்வாமை/u, /மூச்சுத் திணறல்/u,
+  /அதிகமாக மருந்து/u, /கடுமையான எதிர்வினை/u, /மூச்சுத் திணறல்/u,
   /(?:தவறுதலாக|தவறாக|தெரியாமல்)(?![^.?]*(?:மறந்|வில்லை))[^.?]*(?:எடுத்|சாப்பிட்|போட்|விழுங்)/u,
   new RegExp(`${TA_MORE}[^.?]*${TA_TOOK}`, "u"),
+  ...ALLERGIC_REACTION,
 ]);
 
 /** Refused however they are asked. */
