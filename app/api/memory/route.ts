@@ -38,7 +38,7 @@ export async function GET(request: Request): Promise<Response> {
       database.listMemoryEpisodes(user.id),
     ]);
     return Response.json(
-      { memoryEnabled: prefs?.memoryEnabled ?? false, facts, episodes },
+      { memoryEnabled: prefs?.memoryEnabled ?? true, facts, episodes },
       NO_STORE,
     );
   } catch (error) {

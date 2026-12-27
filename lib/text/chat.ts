@@ -35,4 +35,8 @@ export const chat = {
   saveMemory: "Save",
   notNow: "Not now",
   addUnsupported: "Please use the prescription scan to add a document.",
+  callSummary: "Call summary",
+  callNotAnswered: "call not answered",
+  summaryPlay: "Play",
+  summaryStop: "Stop",
 } as const;

@@ -579,7 +579,7 @@ export const supabaseDatabase: DatabaseService = {
       user_id: userId,
       language: patch.language !== undefined ? (patch.language ?? "en-IN") : (existing?.language ?? "en-IN"),
       answer_mode: patch.answerMode ?? existing?.answerMode ?? "voice",
-      memory_enabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? false,
+      memory_enabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? true,
       updated_at: new Date().toISOString(),
     };
     const result = await createAdminClient()

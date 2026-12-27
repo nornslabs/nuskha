@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/design/Button";
+import { Icon } from "@/components/design/Icon";
+import { PLAY, STOP } from "@/components/design/icons";
+import { TEXT } from "@/lib/text";
+
+type CallCardData = {
+  attemptId: string;
+  kind: string;
+  status: string;
+  duration: number | null;
+  hasTranscript: boolean;
+  summary: string | null;
+  summaryGeneratedAt: string | null;
+  createdAt: string;
+  audio?: string | null;
+};
+
+function formatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: CallCardData) => void }) {
+  const [loading, setLoading] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const canSummarise = call.status !== "no_answer" && call.hasTranscript;
+
+  async function handleSummarise() {
+    if (!canSummarise || loading) return;
+    setLoading(true);
+    try {
+      const response = await fetch(`/api/calls/${encodeURIComponent(call.attemptId)}/summary`, {
+        method: "POST",
+      });
+      if (response.ok) {
+        const data = (await response.json()) as {
+          ok: boolean;
+          summary?: string;
+          generatedAt?: string;
+          audio?: string | null;
+        };
+        if (data.ok && data.summary) {
+          onUpdated({
+            ...call,
+            summary: data.summary,
+            summaryGeneratedAt: data.generatedAt ?? new Date().toISOString(),
+            audio: data.audio ?? null,
+          });
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function togglePlay() {
+    if (!call.audio) return;
+    if (playing && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      setPlaying(false);
+      return;
+    }
+    const next = new Audio(call.audio);
+    next.onended = () => setPlaying(false);
+    next.onerror = () => setPlaying(false);
+    audioRef.current = next;
+    setPlaying(true);
+    void next.play().catch(() => setPlaying(false));
+  }
+
+  return (
+    <article className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-label font-semibold text-ink-secondary">{formatTime(call.createdAt)}</span>
+        {canSummarise ? (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleSummarise()}
+            className="text-label inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint disabled:opacity-60"
+          >
+            {loading && (
+              <span
+                aria-hidden="true"
+                className="size-3 animate-spin rounded-full border-2 border-ink-secondary border-t-transparent"
+              />
+            )}
+            {TEXT.chat.callSummary}
+          </button>
+        ) : (
+          <span className="text-label text-ink-secondary">{TEXT.chat.callNotAnswered}</span>
+        )}
+      </div>
+      {call.summary && (
+        <div className="flex flex-col gap-2 border-t border-line pt-2">
+          <div className="flex items-center justify-between gap-2">
+            {call.summaryGeneratedAt && (
+              <span className="text-label text-ink-secondary">{formatTime(call.summaryGeneratedAt)}</span>
+            )}
+            {call.audio && (
+              <Button
+                variant="white"
+                className="min-h-8 gap-1 border border-line px-2.5 py-0.5 text-label"
+                onClick={togglePlay}
+              >
+                <Icon d={playing ? STOP : PLAY} className="size-3.5" />
+                {playing ? TEXT.chat.summaryStop : TEXT.chat.summaryPlay}
+              </Button>
+            )}
+          </div>
+          <p className="text-body text-ink">{call.summary}</p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function CallCards({ scanId }: { scanId: string }) {
+  const [calls, setCalls] = useState<CallCardData[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`/api/scan/${encodeURIComponent(scanId)}/calls`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ calls?: CallCardData[] }>) : { calls: [] }))
+      .then((data) => {
+        if (active && Array.isArray(data.calls)) setCalls(data.calls);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scanId]);
+
+  if (!calls.length) return null;
+
+  return (
+    <section className="mx-4 mt-2 flex flex-col gap-2">
+      {calls.map((call) => (
+        <CallCard
+          key={call.attemptId}
+          call={call}
+          onUpdated={(next) =>
+            setCalls((prev) => prev.map((c) => (c.attemptId === next.attemptId ? next : c)))
+          }
+        />
+      ))}
+    </section>
+  );
+}

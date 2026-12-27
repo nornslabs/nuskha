@@ -1,31 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/design/Button";
-import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import type { MemoryFactRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 
 const copy = TEXT.settings.memory;
-const SWITCH_OPTIONS = [
-  { value: "off" as const, label: copy.off },
-  { value: "on" as const, label: copy.on },
-];
 
-/** Settings section for "What Nuskha remembers" (B4, R12.35, R12.38). */
+/** Settings section for "What Nuskha remembers" (enabled by default, no toggle shown). */
 export function MemorySettings() {
-  const [enabled, setEnabled] = useState(false);
   const [facts, setFacts] = useState<MemoryFactRecord[]>([]);
-  const [askDelete, setAskDelete] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetch("/api/memory")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { memoryEnabled?: boolean; facts?: MemoryFactRecord[] } | null) => {
+      .then((data: { facts?: MemoryFactRecord[] } | null) => {
         if (!active || !data) return;
-        setEnabled(Boolean(data.memoryEnabled));
         setFacts(Array.isArray(data.facts) ? data.facts : []);
         setLoaded(true);
       })
@@ -34,29 +25,6 @@ export function MemorySettings() {
       active = false;
     };
   }, []);
-
-  async function toggle(next: "on" | "off") {
-    const nextEnabled = next === "on";
-    setEnabled(nextEnabled);
-    const res = await fetch("/api/memory", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ memoryEnabled: nextEnabled }),
-    });
-    if (res.ok && !nextEnabled && facts.length > 0) {
-      setAskDelete(true);
-    } else if (nextEnabled) {
-      setAskDelete(false);
-    }
-  }
-
-  async function deleteAllSaved() {
-    const res = await fetch("/api/memory", { method: "DELETE" });
-    if (res.ok) {
-      setFacts([]);
-      setAskDelete(false);
-    }
-  }
 
   async function deleteOne(id: string) {
     const res = await fetch(`/api/memory/${id}`, { method: "DELETE" });
@@ -74,25 +42,7 @@ export function MemorySettings() {
 
   return (
     <section aria-label={copy.heading} className="flex flex-col gap-3 border-t border-hairline pt-4">
-      <SegmentedSwitch
-        label={copy.heading}
-        options={SWITCH_OPTIONS}
-        value={enabled ? "on" : "off"}
-        onChange={toggle}
-      />
-      {askDelete && (
-        <div role="status" className="flex flex-col gap-2 rounded-2xl border border-line bg-tint p-3">
-          <p className="text-body">{copy.askDeleteOnOff}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="tint" onClick={() => void deleteAllSaved()}>
-              {copy.deleteSaved}
-            </Button>
-            <Button variant="white" onClick={() => setAskDelete(false)}>
-              {copy.keepSaved}
-            </Button>
-          </div>
-        </div>
-      )}
+      <h2 className="text-label font-semibold text-ink-secondary">{copy.heading}</h2>
       {loaded && facts.length === 0 ? (
         <p className="text-label text-ink-secondary">{copy.empty}</p>
       ) : (

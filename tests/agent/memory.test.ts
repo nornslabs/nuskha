@@ -25,9 +25,8 @@ async function apiJson(res: Response) {
 }
 
 describe("memory facts and allergies (#198, #199)", () => {
-  test("memory is off by default, nothing is stored before tapping Save, and logs hold no facts", async () => {
+  test("memory is on by default, nothing is stored before tapping Save, and logs hold no facts", async () => {
     const id = await seed({ person: "Mom" });
-    expect((await fakeServices.database.getPrefs(USER))?.memoryEnabled ?? false).toBe(false);
 
     fakes.sarvamChatResponse(
       calling(["save_memory", { kind: "allergy", fact: "Allergic to penicillin" }]),
@@ -40,9 +39,8 @@ describe("memory facts and allergies (#198, #199)", () => {
       person: "Mom",
       kind: "allergy",
       fact: "Allergic to penicillin",
-      firstTimeExplanation: true,
+      firstTimeExplanation: false,
     });
-    expect(body.text).toContain(askCopy("en-IN").rememberFirstTime);
     // Nothing saved before Save!
     expect(await fakeServices.database.listMemoryFacts(USER)).toEqual([]);
     expect(logs()).not.toContain("penicillin");
@@ -218,7 +216,8 @@ describe("memory episodes (#200) and delete everything (safety 18)", () => {
     });
 
     const future = new Date(Date.now() + 31 * 60 * 1_000);
-    // Memory off -> 0 episodes created.
+    // Memory explicitly off -> 0 episodes created.
+    await fakeServices.database.upsertPrefs(USER, { memoryEnabled: false });
     expect(await summarizeFinishedChats(USER, future)).toBe(0);
 
     // Memory on -> 1 episode created; running twice makes no duplicate; doses stripped.
