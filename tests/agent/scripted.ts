@@ -77,7 +77,7 @@ export const METFORMIN_LABEL = {
   ...FORBIDDEN_FIELDS,
 };
 
-export const lookingUp = (medicineIndex: unknown) => calling(["lookup_medicine", { medicineIndex }]);
+export const lookingUp = (...medicineIndexes: unknown[]) => calling(["lookup_medicine", { medicineIndexes }]);
 /** What the model that reads a label picks out of it. */
 export const picking = (uses: string[], sideEffects: string[] = []) => saying(JSON.stringify({ uses, sideEffects }));
 export const generalAbout = (...medicineIndexes: number[]): Part => ({ source: "general", text: "", medicineIndexes });

@@ -4,19 +4,23 @@ import "server-only";
 import { z } from "zod";
 import { errorCode } from "@/lib/errors";
 import type { AskProgress } from "@/lib/answer/progress";
-import { ingredientsIn, isTakenByMouth, withoutStrength } from "@/lib/medicine-info/names";
 import { lookUpMedicine, type Lookup } from "@/lib/medicine-info/lookup";
+import { ingredientsOnPaper, spokenName } from "@/lib/medicine-info/on-paper";
 import { sayInfo } from "@/lib/medicine-info/say";
-import { certainMedicine } from "@/lib/readable";
-import type { Field, Language, Medicine } from "@/lib/records";
+import type { Language, Medicine } from "@/lib/records";
 import { topicsAsked } from "./questions";
 import type { AgentTool } from "./tools";
 
-/** For the label, its reader and the translation. The rest of the 12 seconds is the agent's own. */
+/** For every lookup of the turn together: the labels, their reader and the translation. */
 const LOOKUP_BUDGET_MS = 6_000;
+/** What the model needs after them to choose its reply, within the turn's own limit. */
+const REPLY_RESERVE_MS = 3_000;
+/** In one turn. Any more are said to be unavailable, and are not left out in silence. */
+const MAX_LOOKUPS = 5;
+const MAX_ASKED = 25;
 
 /** What the app may say of one medicine, already in its own words. */
-export type LookedUp = { index: number; name: string } & (
+export type LookedUp = { index: number } & (
   | { status: "found"; text: string }
   | { status: "not_found" | "unavailable" }
 );
@@ -24,64 +28,70 @@ export type LookedUp = { index: number; name: string } & (
 type Outcome = { said: LookedUp; told: Lookup };
 type Asked = { question: string; medicines: Medicine[]; language: Language };
 
-const certain = ({ value, state }: Field<string>) => (state === "ok" ? value?.trim() || null : null);
+const without = (index: number, status: "not_found" | "unavailable"): Outcome => ({ said: { index, status }, told: { status } });
 
-/** The generic name on the paper, or else the name as written. Never the second if the first is there but not found. */
-function namesOf(saved: Medicine): { spoken: string; lookedUp: string } | null {
-  const medicine = certainMedicine(saved);
-  const [name, generic] = [certain(medicine.name), certain(medicine.genericName)];
-  const lookedUp = generic ?? name;
-  return lookedUp ? { spoken: withoutStrength(name ?? lookedUp), lookedUp } : null;
-}
-
-function withinBudget(work: Promise<Outcome>, late: Outcome): Promise<Outcome> {
+function withinBudget(work: Promise<Outcome>, late: Outcome, endsAt: number): Promise<Outcome> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // What comes after it is not used now, but is still kept for the next question.
   const timeUp = new Promise<Outcome>((resolve) => {
-    timer = setTimeout(() => resolve(late), LOOKUP_BUDGET_MS);
+    timer = setTimeout(() => resolve(late), Math.max(0, endsAt - Date.now()));
   });
   return Promise.race([work, timeUp]).finally(() => clearTimeout(timer));
 }
 
-async function lookUp({ question, medicines, language }: Asked, index: number): Promise<Outcome> {
-  const names = namesOf(medicines[index]);
-  const about = { index, name: names?.spoken ?? "" };
-  const without = (status: "not_found" | "unavailable"): Outcome => ({ said: { ...about, status }, told: { status } });
-  const ingredients = names && isTakenByMouth(medicines[index].form.value) ? ingredientsIn(names.lookedUp) : null;
-  if (!names || !ingredients) return without("not_found");
-
-  const look = async (): Promise<Outcome> => {
-    const told = await lookUpMedicine(ingredients);
-    if (told.status !== "found") return without(told.status);
-    const text = await sayInfo(names.spoken, told.info, topicsAsked(question), language);
-    return text ? { said: { ...about, status: "found", text }, told } : without("not_found");
-  };
-  const work = look().catch((error: unknown) => {
-    console.error(`agent: lookup could not be said (${errorCode(error)})`);
-    return without("unavailable");
-  });
-  return withinBudget(work, without("unavailable"));
+/** What the labels say of it, and that in the patient's language. */
+async function findAndSay({ question, medicines, language }: Asked, index: number): Promise<Outcome> {
+  const name = spokenName(medicines[index]);
+  const ingredients = ingredientsOnPaper(medicines[index]);
+  if (!name || !ingredients) return without(index, "not_found");
+  const told = await lookUpMedicine(ingredients);
+  if (told.status !== "found") return without(index, told.status);
+  const text = await sayInfo(name, told.info, topicsAsked(question), language);
+  return text ? { said: { index, status: "found", text }, told } : without(index, "not_found");
 }
 
-const inputSchema = z.strictObject({ medicineIndex: z.number().int().nonnegative() });
+function outcomeOf(asked: Asked, index: number, endsAt: number): Promise<Outcome> {
+  const work = findAndSay(asked, index).catch((error: unknown) => {
+    console.error(`agent: lookup could not be said (${errorCode(error)})`);
+    return without(index, "unavailable");
+  });
+  return withinBudget(work, without(index, "unavailable"), endsAt);
+}
 
-/** The tool for these medicines, which come from the saved prescription and not from the model. */
-export function lookupTool(asked: Asked, onProgress: (progress: AskProgress) => void) {
+const inputSchema = z.strictObject({ medicineIndexes: z.array(z.number().int().nonnegative()).min(1).max(MAX_ASKED) });
+
+/**
+ * The tool for these medicines, which come from the saved prescription and not from
+ * the model. The whole turn has to be over by `deadline`, a time in milliseconds.
+ */
+export function lookupTool(asked: Asked, onProgress: (progress: AskProgress) => void, deadline: number) {
   const done = new Map<number, Outcome>();
+  let endsAt: number | null = null;
+
+  async function lookUpAll(indexes: number[]): Promise<void> {
+    endsAt ??= Math.min(Date.now() + LOOKUP_BUDGET_MS, deadline - REPLY_RESERVE_MS);
+    const until = endsAt;
+    const allowed = Math.max(0, MAX_LOOKUPS - done.size);
+    onProgress("looking_up");
+    const outcomes = await Promise.all(indexes.map((index, at) =>
+      at < allowed ? outcomeOf(asked, index, until) : without(index, "unavailable")));
+    outcomes.forEach((outcome) => done.set(outcome.said.index, outcome));
+    onProgress("checking");
+  }
 
   const tool: AgentTool = {
     name: "lookup_medicine",
-    description: "Looks up what one medicine on the prescription is commonly used for, and its side effects. Knows nothing about food, drink, doses or other medicines.",
+    description: "Looks up what medicines on the prescription are commonly used for, and their side effects. Knows nothing about food, drink, doses or other medicines.",
     input: inputSchema,
-    async run({ medicineIndex }: z.infer<typeof inputSchema>) {
-      if (!asked.medicines[medicineIndex]) return { status: "not_on_the_prescription" };
-      const before = done.get(medicineIndex);
-      if (!before) onProgress("looking_up");
-      const outcome = before ?? (await lookUp(asked, medicineIndex));
-      if (!before) onProgress("checking");
-      done.set(medicineIndex, outcome);
-      const { told } = outcome;
-      return told.status === "found" ? { status: told.status, ...told.info } : { status: told.status };
+    async run({ medicineIndexes }: z.infer<typeof inputSchema>) {
+      const indexes = [...new Set(medicineIndexes)];
+      const waiting = indexes.filter((index) => asked.medicines[index] && !done.has(index));
+      if (waiting.length) await lookUpAll(waiting);
+      return indexes.map((index) => {
+        const told = done.get(index)?.told;
+        if (!told) return { medicineIndex: index, status: "not_on_the_prescription" };
+        return { medicineIndex: index, status: told.status, ...(told.status === "found" ? told.info : {}) };
+      });
     },
   };
   return { tool, lookedUp: (): LookedUp[] => [...done.values()].map(({ said }) => said) };
