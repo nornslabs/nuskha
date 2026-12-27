@@ -14,7 +14,7 @@ import type { AgentTool } from "./tools";
 /** For every lookup of the turn together: the labels, their reader and the translation. */
 const LOOKUP_BUDGET_MS = 6_000;
 /** What the model needs after them to choose its reply, within the turn's own limit. */
-const REPLY_RESERVE_MS = 3_000;
+const REPLY_RESERVE_MS = 5_000;
 /** In one turn. Any more are said to be unavailable, and are not left out in silence. */
 const MAX_LOOKUPS = 5;
 const MAX_ASKED = 25;

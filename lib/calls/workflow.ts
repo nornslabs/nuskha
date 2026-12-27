@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isAuthorizedPrescription, secretMatches } from "@/lib/access";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
+import { lookUpMedicine } from "@/lib/medicine-info/lookup";
+import { ingredientsOnPaper, spokenName } from "@/lib/medicine-info/on-paper";
+import { sayInfo } from "@/lib/medicine-info/say";
 import { readableMedicine } from "@/lib/readable";
 import type { Language, SavedPrescription } from "@/lib/records";
 import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAgent";
@@ -185,11 +188,58 @@ function buildFactualFamilyMessage(person: string | null, medicine: string, take
   return `${who} said they have not taken ${medicine} today. You can call them now.`;
 }
 
+const CALL_LOOKUP_TIMEOUT_MS = 4_000;
+
 /** Every medicine's sentence for a call. One not explained yet is left for the pharmacist. */
-function sentencesToSay(medicines: SavedPrescription["medicines"]): string {
-  return medicines
-    .map((m) => m.spokenSentence ?? `${readableMedicine(m).name.value ?? "Medicine"}: please confirm with your pharmacist.`)
+function sentenceFor(medicine: SavedPrescription["medicines"][number]): string {
+  return medicine.spokenSentence ?? `${readableMedicine(medicine).name.value ?? "Medicine"}: please confirm with your pharmacist.`;
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function lookupMedicineSummary(
+  medicine: SavedPrescription["medicines"][number],
+  language: Language,
+): Promise<string | null> {
+  const name = spokenName(medicine);
+  const ingredients = ingredientsOnPaper(medicine);
+  if (!name || !ingredients) return null;
+  const work = (async () => {
+    const result = await lookUpMedicine(ingredients);
+    if (result.status !== "found") return null;
+    return await sayInfo(name, result.info, ["uses", "sideEffects"], language);
+  })().catch((error: unknown) => {
+    console.warn("calls: medicine lookup failed", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
+  return withTimeout(work, CALL_LOOKUP_TIMEOUT_MS, null);
+}
+
+/**
+ * Fetches uses and side effects for every medicine in parallel (`Promise.all`) before
+ * placing or answering a voice call so the agent can answer why a medicine was prescribed
+ * and what its common side effects are. Never throws or blocks a call on lookup failure.
+ */
+async function enrichMedicinesForCall(
+  medicines: SavedPrescription["medicines"],
+  language: Language,
+): Promise<{ medicinesText: string; medicineInfoText: string }> {
+  const summaries = await Promise.all(medicines.map((medicine) => lookupMedicineSummary(medicine, language)));
+  const medicinesText = medicines
+    .map((medicine, index) => {
+      const base = sentenceFor(medicine);
+      const info = summaries[index];
+      return info ? `${base} ${info}` : base;
+    })
     .join(" ");
+  const medicineInfoText = summaries.filter((s): s is string => Boolean(s)).join(" ");
+  return { medicinesText, medicineInfoText };
 }
 
 async function placeOutbound(input: {
@@ -228,7 +278,10 @@ export async function placePatientCall(
     throw new CallWorkflowError("no_consent");
   }
 
-  const medicineSentences = sentencesToSay(prescription.medicines);
+  const { medicinesText, medicineInfoText } = await enrichMedicinesForCall(
+    prescription.medicines,
+    prescription.language,
+  );
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
     (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
@@ -242,7 +295,8 @@ export async function placePatientCall(
     agentVariables: {
       patient_name: prescription.person ?? "Patient",
       person: prescription.person ?? "Patient",
-      medicines: medicineSentences,
+      medicines: medicinesText,
+      ...(medicineInfoText ? { medicine_info: medicineInfoText } : {}),
       family_relation: prescription.person ?? "Patient",
       escalation_armed: familyArmed ? "true" : "false",
       safety_line: safetyLine,
@@ -634,7 +688,7 @@ export async function resolveInboundCall(
     }
   }
 
-  const medicines = sentencesToSay(prescription.medicines);
+  const { medicinesText } = await enrichMedicinesForCall(prescription.medicines, prescription.language);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   return {
@@ -642,7 +696,7 @@ export async function resolveInboundCall(
     agent_variables: {
       patient_name: prescription.person ?? "Patient",
       language: LANGUAGE_NAME[prescription.language],
-      medicines,
+      medicines: medicinesText,
       safety_line: safetyLine,
     },
   };
