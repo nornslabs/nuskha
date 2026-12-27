@@ -1,4 +1,5 @@
 import "server-only";
+import { errorCode } from "@/lib/errors";
 import { checkReply, type CheckedAnswer } from "./check";
 import { buildContext, type ContextInput } from "./context";
 import { runAgent } from "./loop";
@@ -6,8 +7,13 @@ import { runAgent } from "./loop";
 /** With it off, the V1 path answers every question. */
 export const isAgentEnabled = () => process.env.NUSKHA_AGENT === "1";
 
-/** The agent's answer, checked. Null when it has none in time, and V1 should answer instead. */
+/** The agent's answer, checked. Null when it has none in time or the check fails, and V1 should answer instead. */
 export async function answerWithAgent(input: ContextInput): Promise<CheckedAnswer | null> {
   const reply = await runAgent({ messages: buildContext(input) });
-  return reply && checkReply(reply, input);
+  try {
+    return reply && checkReply(reply, input);
+  } catch (error) {
+    console.error(`agent: check failed (${errorCode(error)})`);
+    return null;
+  }
 }

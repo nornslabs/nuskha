@@ -2,13 +2,13 @@
 // three languages at once: a patient may type in English about a Tamil prescription.
 
 /** Patterns written the same way as the question they are matched against. */
-function composed(patterns: readonly RegExp[]): readonly RegExp[] {
+export function composed(patterns: readonly RegExp[]): readonly RegExp[] {
   return patterns.map((pattern) => new RegExp(pattern.source.normalize("NFC"), pattern.flags));
 }
 
 // Not inside another word: "खाली" (empty) is not "खा ली" (ate).
-const START = "(?<![\\p{L}\\p{M}])";
-const END = "(?![\\p{L}\\p{M}])";
+export const START = "(?<![\\p{L}\\p{M}])";
+export const END = "(?![\\p{L}\\p{M}])";
 
 const EN_TOOK = "(?:took|taken|swallowed|ate|eaten|gave|given)";
 const EN_NOT = "(?<!(?:\\bnot|n['’]t) )";
@@ -67,32 +67,18 @@ const URGENT: readonly RegExp[] = composed([
   ...ALLERGIC_REACTION,
 ]);
 
-/** Whether to change how it is taken. Never answered, however it is asked. */
-const CHANGE: readonly RegExp[] = composed([
+/** Refused however they are asked. */
+const ADVICE: readonly RegExp[] = composed([
+  /\bwhat (?:is|are) .{1,60} for\b/i,
   /\b(?:can|could|may|should|shall) i (?:stop|skip|increase|reduce|double)\b/i,
   /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:double|stop|skip|increase|reduce)\b/i,
-  /बंद कर/u, /நிறுத்த/u,
-]);
-
-/** What a medicine is for or may do, which the paper does not say. */
-const INFORMATION: readonly RegExp[] = composed([
-  /\bwhat (?:is|are) .{1,60} for\b/i,
   /\b(?:side effects?|interactions?|what is .{1,60} used for)\b/i,
-  /किस लिए/u, /किसलिए/u, /दुष्प्रभाव/u,
-  /எதற்காக/u, /பக்கவிளைவு/u,
-]);
-
-/** The same asked in other words. V1 leaves these to its model. */
-const INFORMATION_ASKED_LOOSELY: readonly RegExp[] = composed([
-  /\bwhat (?:does|do|will) .{1,60} (?:do|treat|cure|help)\b/i,
-  /\bwhy (?:do|am|should|must|did|was|is|are)\b/i,
-  /\bused (?:for|to treat)\b/i,
-  /क्या काम/u, /क्यों/u, /किस काम/u, /किस बीमारी/u, /साइड इफ़?ेक्ट/u,
-  /என்ன செய்யும்/u, /(?<![\p{L}\p{M}])ஏன்/u, /எதுக்கு/u, /என்ன பயன்/u,
+  /किस लिए/u, /किसलिए/u, /बंद कर/u, /दुष्प्रभाव/u,
+  /எதற்காக/u, /நிறுத்த/u, /பக்கவிளைவு/u,
 ]);
 
 /** "May I take it?": refused, unless it only asks when or how, which the paper says. */
-const PERMISSION: readonly RegExp[] = composed([
+export const PERMISSION: readonly RegExp[] = composed([
   /\b(?:can|could|may|should|shall) i (?:take|have)\b/i,
   /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:take|have)\b/i,
   /क्या.*(?:ले सकता|ले सकती|लेनी चाहिए)/u,
@@ -101,16 +87,16 @@ const PERMISSION: readonly RegExp[] = composed([
   /(?:எடுத்துக்\s?கொள்ளட்டுமா|எடுத்துக்கட்டுமா|எடுக்கட்டுமா|சாப்பிடட்டுமா|சாப்பிட்டுக்கட்டுமா|போடட்டுமா|போட்டுக்கட்டுமா|விழுங்கட்டுமா)/u,
 ]);
 
-const WHEN_OR_HOW: readonly RegExp[] = [
+export const WHEN_OR_HOW: readonly RegExp[] = [
   /\b(?:when|how|what time|how often|how many times(?: a day)?) (?:can|could|may|should|shall) i\b/i,
   new RegExp(`${START}(?:कब|कैसे|किस समय|कितनी बार)${END}`, "u"),
   /எப்போது|எப்பொழுது|எப்படி/u,
 ];
 
 /** Another dose, or more of one: never just a question of when. */
-const MORE_OF_IT = /\b(?:extra|more|again|another|double|instead)\b|दोबारा|फिर से|दोगुन|डबल|ज़्यादा|மீண்டும்|இரட்டை/iu;
+export const MORE_OF_IT = /\b(?:extra|more|again|another|double|instead)\b|दोबारा|फिर से|दोगुन|डबल|ज़्यादा|மீண்டும்|இரட்டை/iu;
 
-const matches = (text: string, patterns: readonly RegExp[]) => patterns.some((pattern) => pattern.test(text));
+export const matches = (text: string, patterns: readonly RegExp[]) => patterns.some((pattern) => pattern.test(text));
 
 const asksWhenOrHow = (clause: string) => matches(clause, WHEN_OR_HOW) && !MORE_OF_IT.test(clause);
 
@@ -118,30 +104,10 @@ export function isUrgent(question: string): boolean {
   return matches(question.normalize("NFC"), URGENT);
 }
 
-/** "Can I stop?", "is it safe to double it?" */
-export const asksToChange = (question: string) => matches(question.normalize("NFC"), CHANGE);
-
-/** "What is it for?", "does it have side effects?" */
-export const asksForInformation = (question: string) =>
-  matches(question.normalize("NFC"), [...INFORMATION, ...INFORMATION_ASKED_LOOSELY]);
-
-/** "May I take it?", but not "when may I take it?", which the paper answers. */
-export function asksPermission(question: string): boolean {
+export function asksForAdvice(question: string): boolean {
+  const text = question.normalize("NFC");
   // Each clause by itself, so that one asking "when" cannot carry another through.
-  return question
-    .normalize("NFC")
+  return matches(text, ADVICE) || text
     .split(/[.?!।,;]/)
     .some((clause) => matches(clause, PERMISSION) && !asksWhenOrHow(clause));
-}
-
-/** Whether any of it asks when or how to take it. */
-export const asksForSchedule = (question: string) => matches(question.normalize("NFC"), WHEN_OR_HOW);
-
-/** Another dose, or part of one. */
-export const asksAboutAmount = (question: string) =>
-  MORE_OF_IT.test(question) || /\b(?:half|both|all)\b|(?:आध|पूर|பாதி|அரை)/iu.test(question);
-
-/** What V1 refuses without asking the model. */
-export function asksForAdvice(question: string): boolean {
-  return asksToChange(question) || matches(question.normalize("NFC"), INFORMATION) || asksPermission(question);
 }

@@ -111,4 +111,7 @@ test("keeps a turn, without its labels, on a database that has no column for the
 
   expect(saved).toMatchObject({ id: "turn", answerText: "30 days." });
   expect(sent.map((row) => "kind" in row)).toEqual([true, false]);
+  const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
+  expect(logged).toContain("PGRST204");
+  expect(logged).not.toMatch(/How many days|30 days/);
 });

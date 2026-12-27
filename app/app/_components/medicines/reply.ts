@@ -1,4 +1,5 @@
 // Where an answer comes from: the server for a real prescription, made up for a sample.
+import { isGrounded } from "@/lib/answer/grounded";
 import { silentClip } from "../../_audio/silent-clip";
 import { sampleAnswer } from "../../_sample/answer";
 import type { Reply, Turn } from "../../_store/conversation";
@@ -19,7 +20,7 @@ export async function answerFor(shown: Shown, question: string, answerLanguage?:
     sources,
     kind,
     parts,
-    grounded: kind !== "refusal",
+    grounded: isGrounded({ kind, parts }),
     load: audio ? () => Promise.resolve(wav(audio)) : null,
   };
 }

@@ -1,18 +1,14 @@
 import { useEffect, useRef } from "react";
 import { AudioRow } from "@/components/design/AudioRow";
-import { Message } from "@/components/design/Message";
 import { TEXT } from "@/lib/text";
 import { useApp } from "../app-context";
 import { useAnswerMode } from "../../_store/answer-mode";
 import type { Turn } from "../../_store/conversation";
-import type { AnswerKind } from "@/lib/records";
-import { AnswerParts } from "./AnswerParts";
+import { isRefusal } from "@/lib/answer/grounded";
+import { AnswerMessage } from "./AnswerMessage";
 import type { Conversation } from "./use-conversation";
 
 const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
-
-/** Not a refusal, though they may rest on no line of the paper. */
-const NOT_REFUSALS: readonly (AnswerKind | undefined)[] = ["consult", "no_info", "off_topic"];
 
 /** One question, or one answer with Play and the line of the paper it rests on. */
 function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
@@ -20,11 +16,10 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
   const parts = turn.parts ?? [];
   // A part has its own lines under it.
   const [first, ...others] = parts.length ? [] : turn.sources.map((source) => source.originalLine);
-  const isRefusal =
+  const notOnPaper =
     !turn.badge &&
     turn.from === "nuskha" &&
-    !NOT_REFUSALS.includes(turn.kind) &&
-    (turn.grounded === false ||
+    (isRefusal(turn) ||
       (turn.sources.length === 0 && turn.text.toLowerCase().includes("does not say")));
 
   return (
@@ -41,7 +36,7 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           {turn.badge.text}
         </span>
       )}
-      {isRefusal && (
+      {notOnPaper && (
         <span
           role="status"
           className="text-label inline-flex w-fit items-center rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
@@ -49,17 +44,14 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           {TEXT.scan.notOnPrescription}
         </span>
       )}
-      {parts.length ? (
-        <AnswerParts parts={parts} lang={turn.language} />
-      ) : (
-        <Message
-          from={turn.from}
-          text={turn.text}
-          lang={turn.language}
-          imageUrl={turn.imageUrl}
-          imageAlt={turn.imageAlt}
-        />
-      )}
+      <AnswerMessage
+        from={turn.from}
+        text={turn.text}
+        lang={turn.language}
+        imageUrl={turn.imageUrl}
+        imageAlt={turn.imageAlt}
+        parts={parts}
+      />
       {load ? (
         <AudioRow
           playing={chat.isPlaying(turn.id)}

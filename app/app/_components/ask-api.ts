@@ -1,15 +1,13 @@
 // Asking about a prescription: a typed question, or a recording to put into words.
-import type { AnswerKind, AnswerPart, Language, Medicine } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { Scan } from "./scan-api";
-
-export type Source = { medicine: string; originalLine: string };
 
 export type Answer = {
   turnId?: string;
   kind: AnswerKind;
   text: string;
-  sources: Source[];
+  sources: PaperLine[];
   language: Language;
   /** A WAV in base64. Null when speech is unavailable. */
   audio: string | null;

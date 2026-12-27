@@ -132,3 +132,25 @@ test("the labels are still there when the chat is reopened, and a turn V1 saved 
   // And under the earlier prescription of the same chat.
   await expect(page.getByRole("main").getByText(LABEL, { exact: true })).toHaveCount(2);
 });
+
+test("an answer from V1, when the agent has none, is shown as V1's are: with its line and no label", async ({ page }) => {
+  await openChat(page);
+  await page.route("**/api/ask", (route) => route.fulfill({ json: { ...answer, kind: "answer", text: PAPER, parts: undefined } }));
+
+  await ask(page, "How many days?");
+
+  await expect(turns(page)).toContainText(PAPER);
+  await expect(turns(page).getByText(LINE)).toHaveCount(1);
+  await expect(turns(page).getByText(LABEL)).toHaveCount(0);
+});
+
+test("an off-topic answer is not marked as missing from the prescription, new or reopened", async ({ page }) => {
+  const text = "I can only help with your medicines.";
+  await openChat(page, [{ ...saved, questionText: "Who won?", answerText: text, kind: "off_topic", grounded: false, parts: [] }]);
+  await page.route("**/api/ask", (route) => route.fulfill({ json: { ...answer, kind: "off_topic", text, sources: [], parts: [] } }));
+
+  await ask(page, "What is the weather?");
+
+  await expect(turns(page).getByText(text)).toHaveCount(2);
+  await expect(turns(page).getByText("Not on your prescription")).toHaveCount(0);
+});
