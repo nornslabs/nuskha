@@ -31,9 +31,9 @@ export function questionMedicineIndexes(medicines: Medicine[], question: string)
 }
 
 /** A question without the names in it, whose numbers are not amounts asked about. */
-export function withoutMedicineNames(medicines: Medicine[], question: string): string {
+export function withoutMedicineNames(medicines: Medicine[], question: string, instead = " "): string {
   const names = medicines.flatMap(namesOf).map((name) => name.toLocaleLowerCase()).sort((a, b) => b.length - a.length);
-  return names.reduce((left, name) => left.replaceAll(name, " "), question.toLocaleLowerCase());
+  return names.reduce((left, name) => left.replaceAll(name, instead), question.toLocaleLowerCase());
 }
 
 /** The lines of the paper behind an answer, or null if it rests on none that exists. */

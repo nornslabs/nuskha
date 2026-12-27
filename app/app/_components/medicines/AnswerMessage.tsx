@@ -13,6 +13,7 @@ export function AnswerMessage({ parts, ...message }: MessageProps & { parts: rea
     <div key={index} className="flex flex-col gap-1">
       <Message from="nuskha" text={text} lang={message.lang} />
       {source && <p className="text-label font-semibold text-ink-secondary">{TEXT.chat.sources[source]}</p>}
+      {source === "general" && <p className="text-label text-ink-secondary">{TEXT.chat.credit}</p>}
       {sources.map(({ originalLine }, at) => (
         <p key={at} className="font-paper text-paper text-ink-secondary wrap-anywhere">{originalLine}</p>
       ))}

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import type { Prescription } from "@/lib/records";
 import type { ScanWorkflowState } from "@/lib/scan/types";
-import type { DatabaseService } from "@/lib/services/types";
+import type { DatabaseService, MedicineInfoRecord } from "@/lib/services/types";
 import { aMedicine, aMessage, aPage, aPrescription, aShareLink } from "./records";
 
 const aWorkflowState: ScanWorkflowState = {
@@ -352,6 +352,32 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       const [saved] = await database().getRemindersForScan(prescription.id, userId);
       expect(saved).toMatchObject({ days: 7, enabled: false });
       expect(Date.parse(saved.endsAt!)).toBe(Date.parse("2027-01-01T00:00:00.000Z"));
+    });
+  });
+
+  describe("medicine information", () => {
+    const record = (changes: Partial<MedicineInfoRecord> = {}): MedicineInfoRecord => ({
+      name: `medicine ${randomUUID()}`, labelId: "label-1", uses: ["type 2 diabetes mellitus"], sideEffects: ["diarrhea", "nausea"],
+      fetchedAt: "2026-12-27T10:00:00.000Z", ...changes,
+    });
+
+    test("reads back what a label says, by name", async () => {
+      const saved = record();
+      await database().saveMedicineInfo(saved);
+
+      expect(await database().findMedicineInfo(saved.name)).toEqual(saved);
+      expect(await database().findMedicineInfo("never looked up")).toBeNull();
+    });
+
+    test("remembers that there is no label, and replaces it when there is", async () => {
+      const none = record({ labelId: null, uses: [], sideEffects: [] });
+      await database().saveMedicineInfo(none);
+      expect(await database().findMedicineInfo(none.name)).toEqual(none);
+
+      const later = record({ name: none.name, fetchedAt: "2027-01-27T10:00:00.000Z" });
+      await database().saveMedicineInfo(later);
+
+      expect(await database().findMedicineInfo(none.name)).toEqual(later);
     });
   });
 

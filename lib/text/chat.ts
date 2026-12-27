@@ -26,6 +26,10 @@ export const chat = {
     memory: "From your history",
   },
   checking: "Checking your prescription…",
+  /** Only while the server is looking a medicine up. */
+  lookingUp: "Looking it up…",
+  /** Under general information. openFDA asks for this credit. */
+  credit: "Data provided by the U.S. Food and Drug Administration (open.fda.gov)",
   preparingVoice: "Preparing voice answer…",
   setReminder: "Set a reminder",
   addUnsupported: "Please use the prescription scan to add a document.",

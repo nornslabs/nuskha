@@ -1,4 +1,4 @@
-// What the agent may call. `reply` is the only tool the app has so far; it ends the loop.
+// The shape of what the agent may call, and `reply`, which ends the loop.
 import { z } from "zod";
 import type { ChatRequest } from "@/lib/services/types";
 

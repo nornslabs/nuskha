@@ -1,5 +1,6 @@
 // Where an answer comes from: the server for a real prescription, made up for a sample.
 import { isGrounded } from "@/lib/answer/grounded";
+import type { AskProgress } from "@/lib/answer/progress";
 import { silentClip } from "../../_audio/silent-clip";
 import { sampleAnswer } from "../../_sample/answer";
 import type { Reply, Turn } from "../../_store/conversation";
@@ -10,9 +11,14 @@ function wav(base64: string): Blob {
   return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
 }
 
-export async function answerFor(shown: Shown, question: string, answerLanguage?: Shown["language"]): Promise<Reply> {
+export async function answerFor(
+  shown: Shown,
+  question: string,
+  answerLanguage?: Shown["language"],
+  onProgress?: (progress: AskProgress) => void,
+): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { turnId, kind, text, language, sources, audio, parts, offeredAction } = await askQuestion(shown.scan, question, shown, answerLanguage);
+  const { turnId, kind, text, language, sources, audio, parts, offeredAction } = await askQuestion(shown.scan, question, shown, answerLanguage, onProgress);
   return {
     turnId,
     text,

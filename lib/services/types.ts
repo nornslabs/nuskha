@@ -100,7 +100,22 @@ export type UserPrefsRecord = {
   updatedAt: string;
 };
 
+/** What the labels of one medicine say, in phrases the app has checked. */
+export type MedicineInfoRecord = {
+  /** Its ingredients, as American labels name them, each with the salt if the paper has one. */
+  name: string;
+  /** Null when no label matches. */
+  labelId: string | null;
+  uses: string[];
+  sideEffects: string[];
+  /** ISO 8601, UTC. */
+  fetchedAt: string;
+};
+
 export type DatabaseService = Service & {
+  findMedicineInfo(name: string): Promise<MedicineInfoRecord | null>;
+  /** Replaces what was saved under the same name. */
+  saveMedicineInfo(record: MedicineInfoRecord): Promise<void>;
   /**
    * Creates the prescription, or replaces it and its medicines in one step. Its
    * messages, creation time, secret hash and person stay as they were first
@@ -233,10 +248,21 @@ export type StorageService = Service & {
   list(prefix: string): Promise<string[]>;
 };
 
+/** General medicine information, from a public source that is told nothing but the name. */
+export type MedicineLabelService = {
+  /**
+   * The labels that name all of these ingredients, unchecked: they may name more.
+   * Empty when there is none. Rejects, with a code only, when the source cannot say.
+   */
+  find(ingredients: readonly string[]): Promise<unknown[]>;
+};
+
 export type Services = {
   sarvam: SarvamService;
   database: DatabaseService;
   storage: StorageService;
+  medicineLabels: MedicineLabelService;
 };
 
-export type ServiceName = keyof Services;
+/** What the app cannot run without, as the health check reports it. */
+export type ServiceName = Exclude<keyof Services, "medicineLabels">;

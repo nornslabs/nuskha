@@ -84,8 +84,11 @@ export function formatComparison(comparison: PrescriptionComparison, language: L
   return sections.length > 0 ? sections.join(" ") : compare.same;
 }
 
-/** Creates the per-turn history tools and mutable state checked by A8 after the loop. */
-export function createHistoryTools(input: HistoryInput): { tools: AgentTool[]; state: HistoryState } {
+/**
+ * Creates the per-turn history tools and mutable state checked by A8 after the loop.
+ * `complete` makes the comparison that a reply speaks of but the model had no call left for.
+ */
+export function createHistoryTools(input: HistoryInput): { tools: AgentTool[]; state: HistoryState; complete(): Promise<void> } {
   const state: HistoryState = {
     needsPerson: false,
     noneFound: false,
@@ -139,16 +142,20 @@ export function createHistoryTools(input: HistoryInput): { tools: AgentTool[]; s
     },
   };
 
+  async function compare(): Promise<PrescriptionComparison | null> {
+    const older = state.olderPrescription ?? (await findOlder());
+    if (older) state.comparison = compareTwoPrescriptions({ medicines: input.medicines }, older);
+    return state.comparison;
+  }
+
   const comparePrescriptionsTool: AgentTool = {
     name: "compare_prescriptions",
     description: "Compares the current prescription with the older prescription for the same person.",
     input: z.strictObject({}),
     async run() {
-      const older = state.olderPrescription ?? (await findOlder());
+      const comparison = await compare();
       if (state.needsPerson) return { status: "needs_person" };
-      if (!older) return { status: "none_found", person: input.person };
-      const comparison = compareTwoPrescriptions({ medicines: input.medicines }, older);
-      state.comparison = comparison;
+      if (!comparison) return { status: "none_found", person: input.person };
       return {
         status: "compared",
         comparison: {
@@ -161,5 +168,8 @@ export function createHistoryTools(input: HistoryInput): { tools: AgentTool[]; s
     },
   };
 
-  return { tools: [getPrescriptionTool, comparePrescriptionsTool], state };
+  const complete = async () => {
+    if (!state.comparison && !state.noneFound && !state.needsPerson) await compare();
+  };
+  return { tools: [getPrescriptionTool, comparePrescriptionsTool], state, complete };
 }

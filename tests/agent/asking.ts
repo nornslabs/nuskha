@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import { POST as askRoute } from "@/app/api/ask/route";
 import { hashSecret } from "@/lib/access";
 import { fakeServices } from "@/lib/fakes";
-import type { Medicine, Prescription } from "@/lib/records";
+import type { Language, Medicine, Prescription } from "@/lib/records";
 import { aMedicine, aPrescription } from "../contract/records";
 
 export const USER = "00000000-0000-4000-8000-000000000001";
@@ -53,6 +53,19 @@ async function post(id: string, question: string, more: object = {}) {
 
 export async function ask(id: string, question: string, more: object = {}) {
   const response = await post(id, question, more);
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+/** Sends a recording, as the voice screen does before it asks. */
+export async function hear(id: string): Promise<{ transcript: string; detectedLanguage: Language }> {
+  const form = new FormData();
+  form.set("id", id);
+  form.set("audio", new Blob(["fake-recording"], { type: "audio/webm" }), "question-audio.webm");
+  ip = (ip % 60_000) + 1;
+  const response = await askRoute(new Request("http://localhost/api/ask", {
+    method: "POST", headers: { "x-real-ip": `203.0.${ip >> 8}.${ip & 255}`, "x-prescription-secret": SECRET }, body: form,
+  }));
   expect(response.status).toBe(200);
   return response.json();
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { createSarvamClient } from "@/lib/sarvam/client";
 import { supabaseDatabase } from "./database";
+import { openFda } from "./open-fda";
 import { blobStorage } from "./storage";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { CallOptions, ChatResponse, Services } from "./types";
@@ -35,4 +36,5 @@ export const realServices: Services = {
   },
   database: supabaseDatabase,
   storage: blobStorage,
+  medicineLabels: openFda,
 };

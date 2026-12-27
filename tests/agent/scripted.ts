@@ -56,3 +56,28 @@ export function slowModel(ms: number) {
     return response;
   });
 }
+
+/** The fields of an openFDA label the app may use, and those it may never pass on. */
+export const FORBIDDEN_FIELDS = {
+  dosage_and_administration: ["DOSAGE-TEXT Take 850 mg twice daily."],
+  dosage_and_administration_table: ["DOSAGE-TABLE-TEXT 500 mg once a day"],
+  dosage_forms_and_strengths: ["STRENGTHS-TEXT Tablets: 500 mg"],
+  overdosage: ["OVERDOSE-TEXT 50 grams were taken."],
+};
+
+export const METFORMIN_LABEL = {
+  id: "label-metformin",
+  openfda: { generic_name: ["METFORMIN HYDROCHLORIDE"], substance_name: ["METFORMIN HYDROCHLORIDE"], route: ["ORAL"] },
+  indications_and_usage: [
+    "1 INDICATIONS & USAGE Metformin hydrochloride tablets are indicated as an adjunct to diet and exercise to improve glycemic control in adults with type 2 diabetes mellitus. Limitations of Use: Not for treatment of type 1 diabetes mellitus.",
+  ],
+  adverse_reactions: [
+    "6 ADVERSE REACTIONS The most common adverse reactions are diarrhea, nausea/vomiting, flatulence, and headache. Weight gain was not reported. 141 patients received up to 2550 mg per day.",
+  ],
+  ...FORBIDDEN_FIELDS,
+};
+
+export const lookingUp = (...medicineIndexes: unknown[]) => calling(["lookup_medicine", { medicineIndexes }]);
+/** What the model that reads a label picks out of it. */
+export const picking = (uses: string[], sideEffects: string[] = []) => saying(JSON.stringify({ uses, sideEffects }));
+export const generalAbout = (...medicineIndexes: number[]): Part => ({ source: "general", text: "", medicineIndexes });
