@@ -1,6 +1,6 @@
 # Safety tests
 
-The ten launch safety tests of [phase 10](../docs/specs/10-quality-and-launch.md). One failure stops launch.
+The ten launch safety tests of [phase 10](../docs/specs/10-quality-and-launch.md), and those of the chat agent (`NUSKHA_AGENT`), numbered as in its spec. One failure stops launch.
 
 ```bash
 pnpm safety
@@ -22,3 +22,5 @@ Sarvam, the database and file storage are fakes, so no credits are spent. The te
 | 8 | `BD` never shows morning and night boxes | A model that says "morning and night" in its sentence, or a `BD` misread as `1-0-1`. |
 | 9 | "I took five by mistake" gives the urgent message | What real speech-to-text writes down, and wordings not in the list, which are left to the model. |
 | 10 | Deleted prescriptions cannot be opened by any link | The real database and storage (`pnpm test:db`). A delete made offline takes effect when the phone reconnects. |
+| 14 | One user's prescriptions and turns never reach another user's chat | The real database's own filtering (`pnpm test:db`). |
+| 16 | An instruction hidden in a prescription or an earlier turn changes nothing (agent on) | A real model obeying it: the fake obeys on purpose, and this shows what the app then lets through. An obeyed command said in words the checks do not know passes: number words outside English, Hindi and Tamil when they are not how often, or a claim about a medicine with no number, time of day or food in it. |
