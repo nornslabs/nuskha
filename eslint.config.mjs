@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "playwright-report/**",
     "coverage/**",
+    // The approved designs are for looking at. None of their code is ours.
+    "docs/design/**",
     // Local worktrees are checked from inside themselves.
     ".claude/**",
   ]),

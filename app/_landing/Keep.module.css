@@ -1,0 +1,48 @@
+.keep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 56px;
+  padding-block: 100px 92px;
+}
+.copy {
+  max-width: 400px;
+}
+.copy > p {
+  margin-block: 10px 22px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.facts > div {
+  padding-block: 17px;
+  border-top: 1px solid var(--color-hairline);
+}
+.facts dt {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.03em;
+  color: var(--color-coral-text);
+}
+.facts dd {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-ink-secondary);
+}
+@media (width < 60rem) {
+  .keep {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+}
+@media (width < 45rem) {
+  .keep {
+    padding-block: 60px 48px;
+  }
+  .facts {
+    column-gap: 20px;
+  }
+}

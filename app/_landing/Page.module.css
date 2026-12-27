@@ -1,0 +1,52 @@
+/* Shared by every section. 45rem is `tablet:` in app/globals.css; 60rem is this page's own. */
+.page {
+  position: relative;
+  isolation: isolate;
+  /* The glow reaches past the edges. `clip`, so a link to a section cannot scroll it sideways. */
+  overflow: clip;
+  /* A warm brown under the cards, from two of the app's colours. */
+  --shadow: color-mix(in srgb, var(--color-warning) 60%, var(--color-ink));
+}
+
+/* Behind the header and the hero, measured from the edges of the screen. */
+.glow {
+  right: -6%;
+  top: -40px;
+  width: min(1080px, 120%);
+  height: 900px;
+}
+
+/* 1120 of content, with 32 of space at each side. */
+.wrap {
+  position: relative;
+  width: 100%;
+  max-width: 1184px;
+  margin-inline: auto;
+  padding-inline: 32px;
+}
+
+.headline {
+  font-size: clamp(27px, 2.5vw, 35px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.text {
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--color-ink-secondary);
+}
+
+@media (width < 45rem) {
+  .wrap {
+    padding-inline: 20px;
+  }
+  .glow {
+    top: 260px;
+    right: -35%;
+    width: 170%;
+    height: 760px;
+  }
+}

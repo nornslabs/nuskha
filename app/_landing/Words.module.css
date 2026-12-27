@@ -1,0 +1,275 @@
+.section {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-block: 1px solid color-mix(in srgb, var(--color-ink) 13%, transparent);
+}
+.glow {
+  left: 50%;
+  top: -90px;
+  width: max(1180px, 88%);
+  height: 860px;
+  translate: -46%;
+}
+.inner {
+  padding-block: 84px 96px;
+}
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 40px;
+  margin-bottom: 46px;
+}
+.headline {
+  font-size: clamp(32px, 3.3vw, 46px);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+.headline > span {
+  display: block;
+}
+.text {
+  max-width: 400px;
+  font-size: 15px;
+  line-height: 23px;
+  text-wrap: pretty;
+  /* On the glow, so darker than other text. */
+  color: color-mix(in srgb, var(--color-ink) 82%, var(--color-page));
+}
+
+.cards {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 442px) minmax(0, 1fr);
+  align-items: center;
+  gap: 64px;
+}
+.paper,
+.meanings {
+  box-shadow: 0 34px 60px -28px color-mix(in srgb, var(--shadow) 52%, transparent);
+}
+
+/* The paper. */
+.paper {
+  padding: 34px 22px 38px;
+  border-radius: 14px;
+  /* Between the page and a white card. */
+  background: color-mix(in srgb, var(--color-card), var(--color-page));
+}
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px 54px 88px;
+  justify-items: start;
+  align-items: center;
+  padding-block: 9px 11px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.word {
+  height: 46px;
+  padding: 4px 9px 0;
+  border-radius: 10px;
+  font-family: var(--font-paper);
+  font-size: 25px;
+  line-height: 42px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.word[data-kind="name"] {
+  grid-column: 1;
+}
+.word[data-kind="times"] {
+  grid-column: 2;
+}
+.word[data-kind="food"] {
+  grid-column: 3;
+}
+.word[data-kind="days"] {
+  grid-column: 4;
+}
+.word[aria-pressed="true"] {
+  background: var(--color-coral);
+  color: var(--color-card);
+}
+
+/* The meaning. */
+.meanings {
+  padding: 24px 14px 12px;
+  border-radius: 22px;
+  background: var(--color-card);
+}
+.chosen {
+  min-height: 62px;
+  padding: 0 12px 18px;
+}
+.chosenWord {
+  font-family: var(--font-paper);
+  font-size: 21px;
+  line-height: 28px;
+  color: var(--color-ink-secondary);
+}
+.chosenMeaning {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.035em;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1.25fr 1.2fr 0.95fr 0.9fr;
+  align-items: center;
+  gap: 2px;
+  padding-block: 7px;
+  border-top: 1px solid var(--color-hairline);
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 54px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+.box[data-box="name"],
+.box[data-chosen] {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.box[data-chosen] {
+  background: var(--color-tint);
+}
+.box[data-unclear] {
+  color: var(--color-warning);
+}
+.dots {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.dots > span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  /* Not dot-empty, which cannot be seen on the tint. */
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.dots > [data-dot="filled"] {
+  background: var(--color-coral);
+}
+
+/*
+ * The line from the chosen word to its medicine: down and across, then down into
+ * the card, ending in a dot. It is only decoration, so a browser without anchor
+ * positioning goes without it.
+ */
+.wire {
+  display: none;
+}
+@supports (left: anchor(--word center)) {
+  .word[aria-pressed="true"] {
+    anchor-name: --word;
+  }
+  .meanings {
+    anchor-name: --meanings;
+  }
+  .row[data-chosen] {
+    anchor-name: --row;
+  }
+  .wire {
+    --turn: 28px;
+    --drop: 6px;
+    /* No box of its own, which would add a row to the grid. */
+    display: contents;
+  }
+  .wire > span {
+    position: absolute;
+    border: 0 solid var(--color-ink);
+    border-width: 0 0 1.5px 1.5px;
+  }
+  .wire > :nth-child(1) {
+    top: anchor(--word bottom);
+    left: anchor(--word center);
+    right: calc(anchor(--meanings left) + var(--turn) - 1px);
+    height: var(--drop);
+  }
+  .wire > :nth-child(2) {
+    top: calc(anchor(--word bottom) + var(--drop) - 1px);
+    bottom: anchor(--row center);
+    left: calc(anchor(--meanings left) - var(--turn));
+    width: var(--turn);
+  }
+  .wire > :nth-child(3) {
+    top: calc(anchor(--row center) - 4px);
+    left: calc(anchor(--meanings left) - 3.5px);
+    width: 7px;
+    height: 7px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+}
+
+/* R11.20: the meaning goes below the paper, without the line. */
+@media (width < 60rem) {
+  .intro,
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .intro {
+    gap: 14px;
+  }
+  .cards {
+    gap: 22px;
+  }
+  .paper {
+    width: 100%;
+    max-width: 520px;
+  }
+  .wire {
+    display: none;
+  }
+}
+@media (width < 45rem) {
+  .glow {
+    top: 60px;
+    width: 190%;
+    height: 1000px;
+  }
+  .inner {
+    padding: 52px 14px 44px;
+  }
+  .intro {
+    margin-bottom: 26px;
+    padding-inline: 6px;
+  }
+  .cards {
+    gap: 12px;
+  }
+  .paper {
+    padding: 18px 10px 22px;
+  }
+  .line {
+    grid-template-columns: minmax(0, 1fr) 58px 44px 66px;
+  }
+  .word {
+    height: 44px;
+    padding: 4px 5px 0;
+    font-size: 17.5px;
+  }
+  .meanings {
+    padding: 20px 8px 8px;
+  }
+  .row {
+    grid-template-columns: 1fr 1fr;
+    padding-block: 9px;
+  }
+  .box {
+    min-height: 44px;
+    padding: 6px 11px;
+  }
+}

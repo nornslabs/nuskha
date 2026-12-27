@@ -1,0 +1,30 @@
+/* Three soft shapes, each fading to nothing. Fainter than the app's Haze. Place it with `className`. */
+.glow {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.shape {
+  position: absolute;
+}
+.pink {
+  left: 4%;
+  top: 0;
+  width: 92%;
+  height: 92%;
+  background: radial-gradient(closest-side, rgb(245 185 174 / 0.62), rgb(245 185 174 / 0.34) 48%, rgb(245 185 174 / 0));
+}
+.coral {
+  left: 32%;
+  top: 14%;
+  width: 62%;
+  height: 66%;
+  background: radial-gradient(closest-side, rgb(238 111 66 / 0.42), rgb(238 111 66 / 0.18) 55%, rgb(238 111 66 / 0));
+}
+.cream {
+  left: -6%;
+  top: 30%;
+  width: 60%;
+  height: 66%;
+  background: radial-gradient(closest-side, rgb(248 230 207 / 0.9), rgb(248 230 207 / 0));
+}
