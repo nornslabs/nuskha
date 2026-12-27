@@ -313,7 +313,10 @@ export const supabaseDatabase: DatabaseService = {
     const row = toRow(turn);
     let result = await save(row);
     // 20270101100000_turn_parts.sql has not been applied yet: the turn is kept without its labels.
-    if (result.error?.code === "PGRST204") result = await save(omit(row, "kind", "parts"));
+    if (result.error?.code === "PGRST204") {
+      console.error(`database: turn saved without kind and parts (${result.error.code})`);
+      result = await save(omit(row, "kind", "parts"));
+    }
     check("save scan turn", result);
     return camelKeys(result.data) as ScanTurnRecord;
   },
