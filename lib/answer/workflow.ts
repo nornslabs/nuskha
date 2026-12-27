@@ -10,6 +10,7 @@ import { languageSchema, type AnswerKind, type AnswerPart, type Language, type M
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
+import { isGrounded } from "./grounded";
 import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
 import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
@@ -239,27 +240,11 @@ async function answerFromPaper(question: string, language: Language, medicines: 
     : fixedResult("refusal", copy.refusal, language);
 }
 
-/** Whether it rests on the paper. The agent's own fixed sentences do not, unless a part before them does. */
-function isGrounded({ kind, parts = [] }: WrittenResult): boolean {
-  if (kind === "consult" || kind === "no_info" || kind === "off_topic") return parts.length > 0;
-  return kind !== "refusal";
-}
-
-/** Whether it rests on the paper. The agent's own fixed sentences do not, unless a part before them does. */
-function isGrounded({ kind, parts = [] }: WrittenResult): boolean {
-  if (kind === "consult" || kind === "no_info" || kind === "off_topic") return parts.length > 0;
-  return kind !== "refusal";
-}
-
-/** With NUSKHA_AGENT on, the agent's answer, or V1's when it has none. Both are labelled. */
+/** With NUSKHA_AGENT on, the agent's answer, or V1's when it has none. V1's has not passed the agent's check, so it has no label. */
 async function writtenAnswer(input: ContextInput): Promise<WrittenResult> {
   const { question, language, medicines } = input;
-  if (!isAgentEnabled()) return answerFromPaper(question, language, medicines);
-  const checked = medicines.length ? await answerWithAgent(input) : null;
-  if (checked) return { ...checked, language };
-  const result = await answerFromPaper(question, language, medicines);
-  const { kind, text, sources } = result;
-  return { ...result, parts: kind === "answer" ? [{ source: "prescription", text, sources }] : [] };
+  const checked = isAgentEnabled() && medicines.length ? await answerWithAgent(input) : null;
+  return checked ? { ...checked, language } : answerFromPaper(question, language, medicines);
 }
 
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */

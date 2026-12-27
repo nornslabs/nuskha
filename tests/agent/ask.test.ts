@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import * as check from "@/lib/agent/check";
 import { askCopy } from "@/lib/answer/copy";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { languageSchema, type Language } from "@/lib/records";
@@ -308,8 +309,23 @@ describe("when the agent fails, V1 answers", () => {
     const body = await ask(id, question);
 
     expect(body).toMatchObject({ kind: "answer", text: V1_TEXT, sources: [line(METFORMIN)] });
+    // It has not passed the agent's check, so it has no label, now or when it is reopened.
+    expect(body).not.toHaveProperty("parts");
+    expect(await fakeServices.database.listScanTurns(id)).toMatchObject([{ answerText: V1_TEXT, grounded: true, parts: [] }]);
     expect(chats().at(-1)!.model).toBe("sarvam-105b-conversations");
     expect(spoken()).toEqual([V1_TEXT]);
+  });
+
+  test("because the safety check itself fails, with only a code in the logs", async () => {
+    const id = await seed();
+    vi.spyOn(check, "checkReply").mockImplementationOnce(() => {
+      throw new TypeError("could not read Metformin");
+    });
+    fakes.sarvamChatResponse(replying("answer", [fromPaper("Take it.", 0)]), v1Says(V1_TEXT, 0));
+
+    expect(await ask(id, question)).toMatchObject({ kind: "answer", text: V1_TEXT });
+    expect(logs()).toContain("agent: check failed (TypeError)");
+    expect(logs()).not.toContain("Metformin");
   });
 
   test("after 12 seconds, and what the agent says later is neither used nor saved", async () => {
