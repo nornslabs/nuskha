@@ -52,16 +52,20 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
 
           if (status === "ready") {
             const language = savedLanguage();
+            const targetLanguage =
+              language === "en-IN" && result.language && result.language !== "en-IN"
+                ? result.language
+                : language;
             if (turns) {
-              hydrateTurns(current.id, turns, explanation?.language ?? language ?? "en-IN");
+              hydrateTurns(current.id, turns, explanation?.language ?? targetLanguage ?? "en-IN");
             }
-            if (explanation && (!language || explanation.language === language)) {
+            if (explanation && (!targetLanguage || explanation.language === targetLanguage)) {
               onSaved(keepOnDevice(current, explanation));
               show({ status, summary, timedOut, explanation, pages: pages ?? [], error: null, savedIn: null, recording: false });
               return;
             }
             show({ status, summary, timedOut, pages: pages ?? [] });
-            return void (await explain(current));
+            return void (await explain(current, targetLanguage));
           }
           show({ status, summary, timedOut, pages: pages ?? [] });
           if (status === "rejected" || status === "failed" || timedOut) return;

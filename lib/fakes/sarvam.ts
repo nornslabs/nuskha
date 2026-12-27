@@ -1,3 +1,4 @@
+import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import type { SarvamService } from "@/lib/services/types";
 import { respond, state, type SarvamOperation } from "./state";
 
@@ -64,6 +65,10 @@ export const fakeSarvam: SarvamService = {
   async translate(request) {
     record("translate", request);
     return { request_id: "fake-translation", translated_text: request.input, source_language_code: request.source_language_code };
+  },
+  async identifyLanguage(request) {
+    record("identifyLanguage", request);
+    return { request_id: "fake-identify", language_code: detectScriptLanguage(request.input) ?? "en-IN" };
   },
   async transcribe(request) {
     record("transcribe", request);
