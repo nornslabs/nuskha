@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/design/Button";
 import { DottedCapsule } from "@/components/design/DottedCapsule";
@@ -65,6 +66,7 @@ function FileButtons({ pickers }: Pick<HomeScreenProps, "pickers">) {
  */
 export function HomeScreen({ error, pickers }: HomeScreenProps) {
   const words = TEXT.home;
+  const { isSignedIn } = useApp();
 
   return (
     <main className="flex flex-1 flex-col px-5 tablet:mx-auto tablet:w-full tablet:max-w-140 large:max-w-6xl large:flex-row-reverse large:items-center large:gap-10 large:px-10">
@@ -79,6 +81,17 @@ export function HomeScreen({ error, pickers }: HomeScreenProps) {
         </h1>
         <p className="mt-3 hidden text-body text-ink-secondary large:block">{words.sentence}</p>
         <div className="min-h-4 flex-1 tablet:flex-none" />
+        {!isSignedIn && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3 text-label text-ink-secondary">
+            <span>{TEXT.auth.notSignedInNotice}</span>
+            <Link
+              href="/login?next=/app"
+              className="shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-label text-page"
+            >
+              {TEXT.auth.signUp}
+            </Link>
+          </div>
+        )}
         {error && <div className="mb-3"><ErrorAlert message={error} /></div>}
         <FileButtons pickers={pickers} />
         {/* A file can be dropped anywhere on Home; pressing this chooses one instead. */}
