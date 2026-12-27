@@ -79,7 +79,7 @@ A speaker of each language approves its voice. For Malayalam and Odia, find a v4
 - **P6.** Real prescriptions never go into the public repo.
 
 ### Defaults in force
-Language names also show in their own script. The Voice/Text switch lives in Settings only. Saved prescriptions stay until deleted. Typing is allowed alongside voice.
+Language names also show in their own script. The Voice/Text switch lives in Settings only. Saved prescriptions stay until deleted, on the device and the server; only the photo goes after 24 hours. Typing is allowed alongside voice.
 
 ### Open spec changes (post-hackathon hardening)
 These approved changes update earlier defaults above and are tracked in the owning phase specs and GitHub issues:
