@@ -1,7 +1,7 @@
 import type { SarvamAIClient } from "sarvamai";
 
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
-import type { Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
 import type { ScanPageRecord, ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 
 export type Service = {
@@ -73,9 +73,15 @@ export type ScanTurnRecord = {
   answerText: string;
   answerAudioUrl: string | null;
   grounded: boolean;
+  /** "answer" for a turn saved before kinds were kept. */
+  kind?: AnswerKind;
+  /** Empty when no part of it has a label. */
+  parts?: AnswerPart[];
 };
 
 export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
+
+export type RecentTurn = Pick<ScanTurnRecord, "scanId" | "questionText" | "answerText">;
 
 export type StoredPhoto = { prescriptionId: string; path: string };
 
@@ -173,6 +179,11 @@ export type DatabaseService = Service & {
   saveScanTurn(turn: NewScanTurn): Promise<ScanTurnRecord>;
   listScanTurns(scanId: string): Promise<ScanTurnRecord[]>;
   listScanTurnsForScans(scanIds: string[]): Promise<ScanTurnRecord[]>;
+  /**
+   * The newest turns about this scan and the others in its conversation, oldest
+   * first. Only what belongs to `userId` is read, turns and scans alike.
+   */
+  listRecentTurns(input: { userId: string; scanId: string; conversationId: string | null; limit: number }): Promise<RecentTurn[]>;
   createConversation(id?: string, userId?: string, sessionId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
