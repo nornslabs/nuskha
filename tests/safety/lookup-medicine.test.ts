@@ -122,7 +122,7 @@ describe("a question about another medicine does not get the use of this one", (
   });
 
   test.each([
-    ["hi-IN", "यह दवा किस लिए है?"], ["hi-IN", "दूसरी दवा क्या काम करती है?"], ["hi-IN", "मेटफॉर्मिन किस लिए है?"], ["hi-IN", "मेटफ़ोर्मिन किस लिए दी गई है?"],
+    ["hi-IN", "यह दवा किस लिए है?"], ["hi-IN", "यह दवा किस लिए इस्तेमाल होती है?"], ["hi-IN", "दूसरी दवा क्या काम करती है?"], ["hi-IN", "मेटफॉर्मिन किस लिए है?"], ["hi-IN", "मेटफ़ोर्मिन किस लिए दी गई है?"],
     ["ta-IN", "இந்த மருந்து எதற்காக?"], ["ta-IN", "இரண்டாவது மாத்திரை என்ன செய்யும்?"], ["ta-IN", "மெட்ஃபார்மின் எதற்காக?"],
   ] as const)("in %s too: %s", async (language, question) => {
     fakes.medicineLabels(METFORMIN_LABEL);

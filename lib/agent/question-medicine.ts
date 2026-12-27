@@ -47,7 +47,7 @@ function indicSound(word: string): string {
 
 /** Shorter ones are too like other words. */
 const LEAST_SOUNDS = 3;
-const LEAST_SOUNDS_OF_KNOWN = 4;
+const LEAST_SOUNDS_OF_KNOWN = 5;
 const KNOWN_SOUNDS: ReadonlyMap<string, string> = new Map(
   KNOWN_MEDICINES.map((name) => [latinSound(name), name] as const).filter(([sound]) => sound.length >= LEAST_SOUNDS_OF_KNOWN));
 const KNOWN: ReadonlySet<string> = new Set(KNOWN_MEDICINES);
@@ -96,13 +96,6 @@ function heardAs(word: string, medicines: Medicine[]): Heard {
   return { word, indexes };
 }
 
-/** A medicine that is not on the paper, if this word is one the app knows. */
-function knownOther(word: string): string | null {
-  if (KNOWN.has(word)) return said(word);
-  const sound = INDIC.test(word) ? KNOWN_SOUNDS.get(indicSound(word)) : undefined;
-  return sound ? said(sound) : null;
-}
-
 /** Every ingredient of a combination on the paper, in any order. */
 function combinationAsked(words: readonly string[], medicines: Medicine[]): { indexes: number[]; parts: Set<string> } {
   const matching = medicines.flatMap((medicine, index) => {
@@ -145,9 +138,20 @@ const SCRIPT_WORDS: readonly (readonly [RegExp, (word: string) => boolean])[] = 
   [/\p{Script=Tamil}/u, (word) => matches(word, TAMIL)],
 ];
 
+const wordsOfScript = (word: string) => SCRIPT_WORDS.find(([script]) => script.test(word))?.[1];
+/** "Prescription" in Malayalam, which sounds much like Carvedilol. */
+const SOUNDS_LIKE_A_MEDICINE = /^കുറിപ്പടി/u;
+/** An ordinary word of a question: "इस्तेमाल" sounds much like Stamlo. */
+const isPlainWord = (word: string): boolean => SOUNDS_LIKE_A_MEDICINE.test(word) || (wordsOfScript(word)?.(word) ?? false);
 /** In the scripts the app has no such words for, only medicines it knows are noticed. */
-const isKnownWord = (word: string): boolean =>
-  !/\p{L}/u.test(word) || (SCRIPT_WORDS.find(([script]) => script.test(word))?.[1](word) ?? true);
+const mayBeAName = (word: string): boolean => /\p{L}/u.test(word) && wordsOfScript(word) !== undefined && !isPlainWord(word);
+
+/** A medicine that is not on the paper, if this word is one the app knows. */
+function knownOther(word: string): string | null {
+  if (KNOWN.has(word)) return said(word);
+  const sound = INDIC.test(word) && !isPlainWord(word) ? KNOWN_SOUNDS.get(indicSound(word)) : undefined;
+  return sound ? said(sound) : null;
+}
 
 export function medicinesAsked(question: string, medicines: Medicine[]): MedicinesAsked {
   const marked = markNames(question.normalize("NFC").toLowerCase(), medicines);
@@ -162,6 +166,6 @@ export function medicinesAsked(question: string, medicines: Medicine[]): Medicin
   return {
     named: isAllVariants ? [] : named,
     others: [...new Set(strangers.map(knownOther).filter((name) => name !== null))],
-    mayBeAnother: isAllVariants || (!named.length && strangers.some((word) => !isKnownWord(word))),
+    mayBeAnother: isAllVariants || (!named.length && strangers.some(mayBeAName)),
   };
 }

@@ -144,5 +144,3 @@ export const plainTerm = (topic: Topic, phrase: string): string | null => PLAIN[
 /** Everything a label may call one of them, longest first. */
 export const namesOnLabels = (topic: Topic): string[] => [...PLAIN[topic].keys()].sort((a, b) => b.length - a.length);
 
-/** Every name that may be said. */
-export const everyTerm = (topic: Topic): string[] => Object.keys(LISTS[topic]);
