@@ -4,7 +4,7 @@ import "server-only";
 import { z } from "zod";
 import { errorCode } from "@/lib/errors";
 import type { AskProgress } from "@/lib/answer/progress";
-import { lookUpMedicine, type Lookup } from "@/lib/medicine-info/lookup";
+import { lookUpMedicine, type InfoSource, type Lookup } from "@/lib/medicine-info/lookup";
 import { ingredientsOnPaper, spokenName } from "@/lib/medicine-info/on-paper";
 import { sayInfo } from "@/lib/medicine-info/say";
 import type { Language, Medicine } from "@/lib/records";
@@ -21,7 +21,7 @@ const MAX_ASKED = 25;
 
 /** What the app may say of one medicine, already in its own words. */
 export type LookedUp = { index: number } & (
-  | { status: "found"; text: string }
+  | { status: "found"; text: string; source: InfoSource }
   | { status: "not_found" | "unavailable" }
 );
 
@@ -47,7 +47,7 @@ async function findAndSay({ question, medicines, language }: Asked, index: numbe
   const told = await lookUpMedicine(ingredients);
   if (told.status !== "found") return without(index, told.status);
   const text = await sayInfo(name, told.info, topicsAsked(question), language);
-  return text ? { said: { index, status: "found", text }, told } : without(index, "not_found");
+  return text ? { said: { index, status: "found", text, source: told.source }, told } : without(index, "not_found");
 }
 
 function outcomeOf(asked: Asked, index: number, endsAt: number): Promise<Outcome> {
