@@ -195,6 +195,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;
   // Only compare and list scans that belong to this same conversation.
   const earlierScans = currentConv ? currentConv.scans.filter((s) => s.id !== shown.scan?.id) : [];
+  const totalScans = currentConv ? currentConv.scans.length : 1;
   const comparison = earlierScans.length > 0 ? (currentConv?.comparison ?? null) : null;
 
   useEffect(() => {
@@ -288,6 +289,11 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
               {shown.summary}
             </p>
+            {totalScans > 1 && (
+              <p className="text-label font-semibold text-ink-secondary">
+                {TEXT.medicines.prescriptionMedicines(totalScans)}
+              </p>
+            )}
             <MedicineList
               medicines={shown.medicines}
               lang={lang}
@@ -301,10 +307,10 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           </>
         )}
         <ChatTurns chat={chat} followOnOpen />
-        {earlierScans.map((older) => (
+        {earlierScans.map((older, idx) => (
           <section key={older.id} className="mt-2 flex flex-col gap-2 border-t border-hairline pt-4">
             <p className="text-label font-semibold text-ink-secondary">
-              {TEXT.medicines.earlierPrescription}
+              {TEXT.medicines.prescriptionMedicines(earlierScans.length - idx)}
             </p>
             <PanelPhoto id={older.id} />
             {older.explanationSummary && <p className="text-body">{older.explanationSummary}</p>}
