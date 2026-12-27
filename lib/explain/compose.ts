@@ -5,6 +5,7 @@ import { explain } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
 import { certainMedicine, readableMedicine, valuesOf } from "@/lib/readable";
 import type { PaperDetails } from "@/lib/scan/paper";
+import { TEXT } from "@/lib/text";
 import { brief } from "./brief";
 import { EXPLANATION_COPY } from "./copy";
 import { saysTheFacts } from "./facts";
@@ -178,10 +179,12 @@ function addingWhatWasRead(output: Explanation, medicines: Medicine[], language:
   return {
     ...output,
     medicines: output.medicines.map((item, index) => {
-      const written = writtenFrequency(medicines[index]);
-      if (!written) return item;
-      const unsure = `${copy.seemsToSay(written.replace(/[.!?।]+$/u, ""))} ${copy.confirm}`;
-      return { ...item, sentence: `${item.sentence} ${unsure}` };
+      const medicine = medicines[index];
+      const written = writtenFrequency(medicine);
+      const extras: string[] = [];
+      if (written) extras.push(`${copy.seemsToSay(written.replace(/[.!?।]+$/u, ""))} ${copy.confirm}`);
+      if (medicine.conflict) extras.push(TEXT.scan.conflictNote);
+      return extras.length ? { ...item, sentence: `${item.sentence} ${extras.join(" ")}` } : item;
     }),
   };
 }

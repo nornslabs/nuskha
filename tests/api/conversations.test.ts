@@ -6,9 +6,12 @@ import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
 import { aMedicine } from "../contract/records";
 
+let photoSeq = 0;
+
 async function photoFile(name = "rx.jpg") {
+  photoSeq += 1;
   const bytes = await sharp({
-    create: { width: 120, height: 80, channels: 3, background: { r: 245, g: 245, b: 245 } },
+    create: { width: 120 + (photoSeq % 50), height: 80, channels: 3, background: { r: 245, g: 245, b: 245 } },
   })
     .jpeg()
     .toBuffer();

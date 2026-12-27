@@ -1,6 +1,6 @@
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import type { Message, Prescription, ShareLink } from "@/lib/records";
-import type { ScanWorkflowRecord } from "@/lib/scan/types";
+import type { ScanPageRecord, ScanWorkflowRecord } from "@/lib/scan/types";
 import type { SessionUser } from "@/lib/auth/session";
 import type { ConversationRecord, SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
 
@@ -23,6 +23,7 @@ const createState = () => ({
   messages: new Map<string, Message[]>(),
   shareLinks: new Map<string, ShareLink>(),
   scanWorkflows: new Map<string, ScanWorkflowRecord>(),
+  scanPages: new Map<string, ScanPageRecord[]>(),
   scanLeases: new Map<string, { token: string; expiresAt: number }>(),
   speechCache: new Map<string, { path: string; token: string | null; expiresAt: number; ready: boolean }>(),
   files: new Map<string, { data: Uint8Array<ArrayBuffer>; contentType: string }>(),

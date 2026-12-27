@@ -30,12 +30,14 @@ export type PhotoPickers = {
 type PhotoPickerOptions = {
   /** Only set when uploading from inside an open conversation. */
   conversationId?: string | null;
+  mode?: "choose" | "add";
 };
 
 /** The camera or webcam, the file chooser and dropped files. An accepted file goes to Check the photo. */
 export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers {
   const { flow } = useApp();
   const targetConversationId = options.conversationId ?? null;
+  const mode = options.mode ?? "choose";
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const refused = useCameraRefused();
@@ -50,6 +52,10 @@ export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers 
   }
 
   function take(file: File, source: PhotoSource) {
+    if (mode === "add") {
+      flow.addPage(file, source, targetConversationId);
+      return;
+    }
     if (flow.choose(file, source, targetConversationId)) showPhoto();
   }
 

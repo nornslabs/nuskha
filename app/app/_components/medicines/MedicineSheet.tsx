@@ -172,7 +172,7 @@ export function MedicineSheet({ medicines, clip, photoUrl, open, onClose }: Medi
             />
           </div>
           <figcaption className="text-label text-ink-secondary">
-            This line is where {lines.name.text} came from.
+            {TEXT.scan.evidenceLine(lines.name.text)}
           </figcaption>
         </figure>
       )}

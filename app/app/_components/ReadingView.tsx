@@ -43,6 +43,29 @@ export function ReadingView({ flow, sample, onCancel }: ReadingViewProps) {
         )}
       >
         <h1 className={classNames("text-screen", WIDE.headline)}>{TEXT.reading.title}</h1>
+        {flow.pages.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {flow.pages.map((page) => {
+              const dotColor =
+                page.status === "extracted"
+                  ? "bg-emerald-600"
+                  : page.status === "skipped"
+                    ? "bg-ink-faded"
+                    : page.status === "failed"
+                      ? "bg-warning"
+                      : "bg-coral";
+              return (
+                <span
+                  key={page.page_index}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card px-2.5 py-1 text-label"
+                >
+                  <span aria-hidden className={`size-2 rounded-full ${dotColor}`} />
+                  {TEXT.scan.pageLabel(page.page_index + 1)}
+                </span>
+              );
+            })}
+          </div>
+        )}
         {flow.summary && <p className="text-body">{flow.summary}</p>}
         <div aria-live="polite">
           <StepList steps={readingSteps(flow)} />

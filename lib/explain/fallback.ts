@@ -1,5 +1,6 @@
 import { isAbsent, isUnclear } from "@/lib/field-state";
 import type { Language, Medicine } from "@/lib/records";
+import { TEXT } from "@/lib/text";
 import { EXPLANATION_COPY } from "./copy";
 
 export type FixedExplanation = {
@@ -63,6 +64,7 @@ function fallbackMedicine(medicine: Medicine, language: Language): { name: strin
     actionSentence(medicine, copy),
     medicine.days.state === "ok" && medicine.days.value !== null ? `${copy.days(medicine.days.value)}.` : null,
     ...warningSentences(medicine, copy),
+    medicine.conflict ? TEXT.scan.conflictNote : null,
   ];
 
   return { name, sentence: sentences.filter(Boolean).join(" ") };

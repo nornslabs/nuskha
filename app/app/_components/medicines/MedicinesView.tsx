@@ -17,6 +17,7 @@ import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
+import { PageThumbnails, SkippedPageLines } from "./PageThumbnails";
 import { PanelPhoto } from "./PanelPhoto";
 import { PaperSnippet } from "./PaperSnippet";
 import type { Shown } from "./shown";
@@ -154,7 +155,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const sheet = useSheet("medicine");
   const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
-  const { initialConversation } = useApp();
+  const { flow, initialConversation } = useApp();
   const [convData, setConvData] = useState<ConversationResponse | null>(() => initialConversation ?? null);
   const [speakingComparison, setSpeakingComparison] = useState(false);
   const [sheetMedicines, setSheetMedicines] = useState<readonly Medicine[] | null>(null);
@@ -231,6 +232,14 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         )}
         <Heading count={shown.medicines.length} person={shown.person} />
         <p className="text-label text-ink-secondary">{TEXT.language.englishNames[shown.language]}</p>
+        {shown.scan && flow.pages.length > 0 && (
+          <PageThumbnails
+            scanId={shown.scan.id}
+            pages={flow.pages}
+            medicines={shown.medicines}
+            onRetake={onRetake}
+          />
+        )}
         <Banners shown={shown} />
         {comparison && (
           <section
@@ -288,6 +297,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
                 sheet.show({ medicine });
               }}
             />
+            <SkippedPageLines pages={flow.pages} onRetake={onRetake} />
           </>
         )}
         <ChatTurns chat={chat} followOnOpen />

@@ -48,7 +48,7 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
             api.saveConversationId(result.conversationId);
             onConversationId?.(current.id, result.conversationId);
           }
-          const { status, summary, timedOut, explanation, turns } = result;
+          const { status, summary, timedOut, explanation, turns, pages } = result;
 
           if (status === "ready") {
             const language = savedLanguage();
@@ -57,13 +57,13 @@ export function useScanPoll({ scan, offlineOpened, restart, show, explain, fallB
             }
             if (explanation && (!language || explanation.language === language)) {
               onSaved(keepOnDevice(current, explanation));
-              show({ status, summary, timedOut, explanation, error: null, savedIn: null, recording: false });
+              show({ status, summary, timedOut, explanation, pages: pages ?? [], error: null, savedIn: null, recording: false });
               return;
             }
-            show({ status, summary, timedOut });
+            show({ status, summary, timedOut, pages: pages ?? [] });
             return void (await explain(current));
           }
-          show({ status, summary, timedOut });
+          show({ status, summary, timedOut, pages: pages ?? [] });
           if (status === "rejected" || status === "failed" || timedOut) return;
           await api.wait(2_000);
         } catch (cause) {

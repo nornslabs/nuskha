@@ -8,6 +8,7 @@ import * as api from "../scan-api";
 import { BLANK_VIEW, type Show } from "./view";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_PAGES = 5;
 
 /** Where a photo came from, so "Take again" opens the same thing. */
 export type PhotoSource = "camera" | "files";
@@ -49,7 +50,8 @@ function usePhotoCopy(photo: Photo | null) {
 export function useUpload({ language, show, setScan, generationRef, onStart }: Needs) {
   const [uploading, setUploading] = useState(false);
   // It is not sent until the patient says so.
-  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const photo: Photo | null = photos.length > 0 ? photos[0] : null;
   const copy = usePhotoCopy(photo);
 
   /** Keeps a chosen file to be checked. False when it cannot be read. */
@@ -57,11 +59,27 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     const refused = refusal(file);
     show({ error: refused });
     if (refused) return false;
-    setPhoto({ file, source, conversationId: targetConversationId ?? null });
+    setPhotos([{ file, source, conversationId: targetConversationId ?? null }]);
     return true;
   }
 
-  async function upload(file: File, targetConversationId?: string | null) {
+  /** Appends an additional page up to 5 total. */
+  function addPage(file: File, source: PhotoSource, targetConversationId?: string | null): boolean {
+    const refused = refusal(file);
+    show({ error: refused });
+    if (refused) return false;
+    setPhotos((prev) => {
+      if (prev.length >= MAX_PAGES) return prev;
+      return [...prev, { file, source, conversationId: targetConversationId ?? prev[0]?.conversationId ?? null }];
+    });
+    return true;
+  }
+
+  function removePage(index: number) {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function upload(files: File | File[], targetConversationId?: string | null) {
     // The photo stays chosen, to be sent once there is a connection.
     if (stoppedOffline()) return;
     // A new file replaces whatever was on screen.
@@ -74,12 +92,24 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     setUploading(true);
     onStart();
     try {
-      const next = await api.uploadScan(file, language, joinConversationId);
+      const next = await api.uploadScan(files, language, joinConversationId);
       if (generationRef.current !== asked) return;
+      if (next.duplicate) {
+        show({ duplicateNotice: TEXT.scan.duplicateToast });
+        if (next.conversationId && next.duplicateStatus === "ready" && typeof window !== "undefined") {
+          window.location.assign(`/conversations/${encodeURIComponent(next.conversationId)}`);
+          setUploading(false);
+          return;
+        }
+      }
       api.saveScan(next);
-      copy.keep(next.id, file);
+      const primaryFile = Array.isArray(files) ? files[0] : files;
+      if (primaryFile) copy.keep(next.id, primaryFile);
       setScan(next);
-      show({ status: "uploaded" });
+      show({
+        status: next.duplicate && next.duplicateStatus === "ready" ? "ready" : "uploaded",
+        ...(next.duplicate ? { duplicateNotice: TEXT.scan.duplicateToast } : {}),
+      });
     } catch {
       if (generationRef.current !== asked) return;
       show({ uploadFailed: true });
@@ -90,8 +120,8 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
   /** Nothing is being sent or waiting to be. */
   function dropPhoto() {
     setUploading(false);
-    setPhoto(null);
+    setPhotos([]);
   }
 
-  return { uploading, photo, choose, upload, keepPhotoAgain: copy.keepAgain, dropPhoto };
+  return { uploading, photo, photos, choose, addPage, removePage, upload, keepPhotoAgain: copy.keepAgain, dropPhoto };
 }

@@ -37,7 +37,7 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           role="status"
           className="text-label inline-flex w-fit items-center rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
         >
-          Not on your prescription
+          {TEXT.scan.notOnPrescription}
         </span>
       )}
       <Message

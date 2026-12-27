@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
-import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
+import { scanWorkflowStateSchema, type ScanPageRecord, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
@@ -608,5 +608,68 @@ export const supabaseDatabase: DatabaseService = {
       .single();
     check("upsert prefs", result);
     return camelKeys(result.data) as UserPrefsRecord;
+  },
+
+  async createScanPages(pages) {
+    if (pages.length === 0) return;
+    const rows = pages.map((page) => toRow(page));
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .insert(rows);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("create scan pages", result);
+  },
+
+  async listScanPages(scanId) {
+    if (!UUID.test(scanId)) return [];
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .select("*")
+      .eq("scan_id", scanId)
+      .order("page_index", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list scan pages", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ScanPageRecord);
+  },
+
+  async updateScanPage(scanId, pageIndex, patch) {
+    if (!UUID.test(scanId)) return;
+    const row = toRow(patch);
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .update(row)
+      .eq("scan_id", scanId)
+      .eq("page_index", pageIndex);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("update scan page", result);
+  },
+
+  async findUserScanByImageHash(userId, hashes) {
+    if (!UUID.test(userId) || hashes.length === 0) return null;
+    const pagesResult = await createAdminClient()
+      .from("scan_pages")
+      .select("scan_id")
+      .in("image_hash", hashes);
+    if (pagesResult.error && isMissingSchemaError({ code: pagesResult.error.code || pagesResult.status })) {
+      return null;
+    }
+    check("find scan pages by hash", pagesResult);
+    const scanIds = [...new Set((pagesResult.data ?? []).map((row) => String((row as { scan_id: string }).scan_id)))];
+    if (scanIds.length === 0) return null;
+
+    const rxResult = await createAdminClient()
+      .from("prescriptions")
+      .select("*, medicines(*), messages(*)")
+      .in("id", scanIds)
+      .eq("user_id", userId)
+      .neq("status", "failed")
+      .neq("status", "rejected")
+      .order("created_at", { ascending: false })
+      .order("position", { referencedTable: "medicines" })
+      .order("id", { referencedTable: "messages" })
+      .limit(1);
+    check("find user scan by image hash", rxResult);
+    const row = rxResult.data?.[0];
+    return row ? toSavedPrescription(row) : null;
   },
 };

@@ -1,8 +1,19 @@
 import type { Language, Medicine } from "@/lib/records";
 import type { PrescriptionComparison } from "@/lib/scan/compare";
+import type { ScanPageSummary } from "@/lib/scan/types";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
-export type Scan = { id: string; secret: string; conversationId?: string | null; hydrated?: boolean };
+export type { ScanPageSummary };
+
+export type Scan = {
+  id: string;
+  secret: string;
+  conversationId?: string | null;
+  hydrated?: boolean;
+  duplicate?: boolean;
+  duplicateStatus?: string;
+  duplicatesRemoved?: number;
+};
 
 export type Explanation = {
   language: Language;
@@ -22,6 +33,7 @@ export type ScanResponse = {
   timedOut: boolean;
   notSurePrescription: boolean;
   partial: boolean;
+  pages?: ScanPageSummary[];
   turns?: ScanTurnRecord[];
   explanation?: Explanation;
 };
@@ -118,23 +130,30 @@ export function forgetScan() {
 }
 
 export async function uploadScan(
-  file: File,
+  files: File | File[],
   language: Language,
   conversationId?: string | null,
 ): Promise<Scan> {
   const form = new FormData();
-  form.set("file", file);
+  if (Array.isArray(files)) {
+    for (const file of files) form.append("images[]", file);
+  } else {
+    form.set("file", files);
+  }
   form.set("language", language);
   const targetConvId = conversationId?.trim() || null;
   if (targetConvId) form.set("conversation_id", targetConvId);
   const response = await fetch("/api/scan", { method: "POST", body: form });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? "upload_failed");
+  if (!response.ok) throw new Error(result.message ?? result.error ?? "upload_failed");
   if (typeof result.conversationId === "string") saveConversationId(result.conversationId);
   return {
-    id: result.id as string,
-    secret: result.secret as string,
+    id: (result.id ?? result.scan_id) as string,
+    secret: (result.secret as string | undefined) ?? "",
     conversationId: (result.conversationId as string | null | undefined) ?? targetConvId,
+    duplicate: Boolean(result.duplicate),
+    duplicateStatus: typeof result.status === "string" ? result.status : undefined,
+    duplicatesRemoved: typeof result.duplicates_removed === "number" ? result.duplicates_removed : 0,
   };
 }
 

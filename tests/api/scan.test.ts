@@ -55,8 +55,8 @@ async function pdf(pageCount = 2): Promise<File> {
   return new File([fileBytes], "private-name.pdf", { type: "application/pdf" });
 }
 
-async function uploadedScan() {
-  const { response, body } = await upload(await jpeg());
+async function uploadedScan(width = 120, height = 80) {
+  const { response, body } = await upload(await jpeg(width, height));
   expect(response.status).toBe(201);
   return body as { id: string; secret: string; status: string };
 }
@@ -169,7 +169,7 @@ test("continues with a warning at the uncertain threshold and for missing gate s
   const uncertain = await poll(id, secret);
   expect(await uncertain.json()).toMatchObject({ status: "reading", notSurePrescription: true });
 
-  const second = await uploadedScan();
+  const second = await uploadedScan(121, 80);
   await poll(second.id, second.secret);
   fakes.sarvamJobResult("fake-gate-job", {
     result: { type: "prescription", classification_status: "matched", confidence: null },

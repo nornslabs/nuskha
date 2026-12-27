@@ -64,9 +64,12 @@ function gateModelSees(type: string, classification = "matched", confidence = 0.
   fakes.sarvamJobResult("fake-gate-job", { result: { type, classification_status: classification, confidence } });
 }
 
+let scanSeq = 0;
+
 /** Uploads a photo and polls as the app does, until the scan stops moving. */
 async function scan(language: Language = "en-IN"): Promise<Scanned> {
-  const bytes = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+  scanSeq += 1;
+  const bytes = await sharp({ create: { width: 80 + (scanSeq % 50), height: 60, channels: 3, background: "#fff" } }).jpeg().toBuffer();
   const form = new FormData();
   form.set("file", new File([new Uint8Array(bytes)], "rx.jpg", { type: "image/jpeg" }));
   form.set("language", language);
