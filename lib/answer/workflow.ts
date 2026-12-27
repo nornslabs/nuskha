@@ -252,15 +252,21 @@ async function writtenAnswer(input: ContextInput, onProgress?: (progress: AskPro
   return checked ? { ...checked, language } : answerFromPaper(question, language, medicines);
 }
 
+type AnswerOptions = {
+  /** What the phone has, in case the server's copy has expired. */
+  fallback?: { language: Language; medicines: Medicine[] };
+  /** Found from the question when it is not given. */
+  answerLanguage?: Language;
+  userId?: string | null;
+  onProgress?: (progress: AskProgress) => void;
+};
+
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */
 export async function answerQuestion(
   id: string,
   secret: string | null,
   question: string,
-  fallback?: { language: Language; medicines: Medicine[] },
-  answerLanguage?: Language,
-  userId?: string | null,
-  onProgress?: (progress: AskProgress) => void,
+  { fallback, answerLanguage, userId, onProgress }: AnswerOptions = {},
 ): Promise<AskResult | null> {
   const prescription = await authorizedPrescription(id, secret, fallback, userId);
   if (!prescription) return null;

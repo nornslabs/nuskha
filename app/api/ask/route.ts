@@ -104,7 +104,7 @@ async function answerTyped(
     const secret = request.headers.get("x-prescription-secret");
     const result = await runWithSarvamContext(
       { route: "/api/ask", scanId: id },
-      () => answerQuestion(id, secret, question, fallback, answerLanguage, userId, onProgress),
+      () => answerQuestion(id, secret, question, { fallback, answerLanguage, userId, onProgress }),
     );
     return result
       ? Response.json(result, { headers: { "Cache-Control": "no-store" } })
