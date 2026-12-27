@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { isAbsent, isUnclear } from "@/lib/field-state";
 import type { Language, Medicine } from "@/lib/records";
-import { explain } from "@/lib/sarvam/calls";
+import { explain, translate } from "@/lib/sarvam/calls";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
 import { certainMedicine, readableMedicine, valuesOf } from "@/lib/readable";
+import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import type { PaperDetails } from "@/lib/scan/paper";
 import { TEXT } from "@/lib/text";
 import { brief } from "./brief";
@@ -189,6 +190,21 @@ function addingWhatWasRead(output: Explanation, medicines: Medicine[], language:
   };
 }
 
+async function translateIfEnglish(text: string, language: Language): Promise<string> {
+  if (language === "en-IN" || detectScriptLanguage(text) === language) return text;
+  try {
+    const reply = await translate({
+      input: text,
+      source_language_code: "en-IN",
+      target_language_code: language,
+      model: "sarvam-translate:v1",
+    });
+    return reply.translated_text.trim() || text;
+  } catch {
+    return text;
+  }
+}
+
 export async function explainMedicines(saved: Medicine[], language: Language, paper?: PaperDetails): Promise<Explanation> {
   const medicines = saved.map(readableMedicine);
   if (medicines.length === 0) return fixedExplanation([], language);
@@ -211,7 +227,20 @@ export async function explainMedicines(saved: Medicine[], language: Language, pa
     });
     const parsed = parseResponse(response.choices[0]?.message.content);
     const output = parsed && named(parsed);
-    if (output && safeText(output, medicines, language, known)) return addingWhatWasRead(output, medicines, language);
+    if (output && safeText(output, medicines, language, known)) {
+      const enriched = addingWhatWasRead(output, medicines, language);
+      if (language === "en-IN") return enriched;
+      const [summary, translatedMedicines] = await Promise.all([
+        translateIfEnglish(enriched.summary, language),
+        Promise.all(
+          enriched.medicines.map(async (item) => ({
+            ...item,
+            sentence: await translateIfEnglish(item.sentence, language),
+          })),
+        ),
+      ]);
+      return { ...enriched, summary, medicines: translatedMedicines };
+    }
     reason = output ? "Preserve exact names and order. In each medicine sentence say every supplied time of day, the food words exactly and for_days in digits, and nothing else. Mark uncertain fields clearly, and keep each medicine to three sentences." : "Return the required JSON object.";
   }
 

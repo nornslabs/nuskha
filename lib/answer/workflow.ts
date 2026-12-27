@@ -11,7 +11,7 @@ import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
 import { asksForAdvice, isUrgent } from "./patterns";
-import { answer, listen, speak } from "@/lib/sarvam/calls";
+import { answer, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
 const MAX_ANSWER_CHARACTERS = 2_500;
@@ -243,6 +243,21 @@ function groundedAnswer(
   return { kind: "answer", text, sources, language };
 }
 
+async function ensureLanguage(text: string, language: Language): Promise<string> {
+  if (language === "en-IN" || detectScriptLanguage(text) === language) return text;
+  try {
+    const reply = await translate({
+      input: text,
+      source_language_code: "en-IN",
+      target_language_code: language,
+      model: "sarvam-translate:v1",
+    });
+    return reply.translated_text.trim() || text;
+  } catch {
+    return text;
+  }
+}
+
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */
 export async function answerQuestion(
   id: string,
@@ -276,7 +291,10 @@ export async function answerQuestion(
       result = await includeSpeech(fixedResult(kind, askCopy(language)[kind], language));
     } else {
       const grounded = parsed && groundedAnswer(parsed, text, prescription.medicines, language);
-      result = await includeSpeech(grounded ?? fixedResult("refusal", askCopy(language).refusal, language));
+      const translated = grounded
+        ? { ...grounded, text: await ensureLanguage(grounded.text, language) }
+        : fixedResult("refusal", askCopy(language).refusal, language);
+      result = await includeSpeech(translated);
     }
   }
 
