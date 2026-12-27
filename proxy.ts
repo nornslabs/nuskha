@@ -8,6 +8,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/calls/schedule",
   "/api/calls/webhook",
   "/api/calls/inbound",
+  "/api/tools",
 ];
 
 const PROTECTED_PAGE_PREFIXES = ["/scan", "/conversations"];

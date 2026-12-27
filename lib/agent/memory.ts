@@ -118,7 +118,7 @@ export async function loadMemoryContext(input: {
   if (!userId) return { enabled: false, facts: [], episodes: [] };
   const database = getServices().database;
   const prefs = await database.getPrefs(userId);
-  if (!prefs?.memoryEnabled) return { enabled: false, facts: [], episodes: [] };
+  if (prefs?.memoryEnabled === false) return { enabled: false, facts: [], episodes: [] };
   if (!person?.trim()) return { enabled: true, facts: [], episodes: [] };
 
   const [allFacts, allEpisodes] = await Promise.all([
@@ -225,7 +225,7 @@ export function createMemoryTools(input: {
 export async function summarizeFinishedChats(userId: string, now = new Date()): Promise<number> {
   const database = getServices().database;
   const prefs = await database.getPrefs(userId);
-  if (!prefs?.memoryEnabled) return 0;
+  if (prefs?.memoryEnabled === false) return 0;
 
   const conversations = await database.listConversations(userId);
   let created = 0;

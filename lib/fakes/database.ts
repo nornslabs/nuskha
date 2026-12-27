@@ -532,7 +532,7 @@ export const fakeDatabase: DatabaseService = {
       userId,
       language: patch.language !== undefined ? patch.language : (existing?.language ?? "en-IN"),
       answerMode: patch.answerMode ?? existing?.answerMode ?? "voice",
-      memoryEnabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? false,
+      memoryEnabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? true,
       updatedAt: new Date().toISOString(),
     };
     state.prefs.set(userId, structuredClone(record));

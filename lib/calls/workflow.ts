@@ -10,6 +10,7 @@ import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAge
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { getServices } from "@/lib/services";
 import { createShareLink } from "@/lib/share/workflow";
+import { listRefillRequests } from "@/lib/tools/store";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
 import type { CallAttemptStatus, CallConsentRecord, CallTakenStatus } from "./types";
 
@@ -229,15 +230,25 @@ async function lookupMedicineSummary(
 async function enrichMedicinesForCall(
   medicines: SavedPrescription["medicines"],
   language: Language,
+  refillOwner?: { userId: string | null; scanId: string },
 ): Promise<{ medicinesText: string; medicineInfoText: string }> {
-  const summaries = await Promise.all(medicines.map((medicine) => lookupMedicineSummary(medicine, language)));
-  const medicinesText = medicines
-    .map((medicine, index) => {
+  const [summaries, refills] = await Promise.all([
+    Promise.all(medicines.map((medicine) => lookupMedicineSummary(medicine, language))),
+    refillOwner?.userId
+      ? listRefillRequests(refillOwner.userId, [refillOwner.scanId]).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+  const refillLines = refills
+    .filter((r) => r.status === "requested")
+    .map((r) => `a refill for ${r.medicine} has been requested.`);
+  const medicinesText = [
+    ...medicines.map((medicine, index) => {
       const base = sentenceFor(medicine);
       const info = summaries[index];
       return info ? `${base} ${info}` : base;
-    })
-    .join(" ");
+    }),
+    ...refillLines,
+  ].join(" ");
   const medicineInfoText = summaries.filter((s): s is string => Boolean(s)).join(" ");
   return { medicinesText, medicineInfoText };
 }
@@ -281,6 +292,7 @@ export async function placePatientCall(
   const { medicinesText } = await enrichMedicinesForCall(
     prescription.medicines,
     prescription.language,
+    { userId: prescription.userId ?? options.userId ?? null, scanId: prescription.id },
   );
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
@@ -309,7 +321,7 @@ export async function placePatientCall(
 export async function placeFamilyCall(
   id: string,
   secret: string | null,
-  options: { retryCount?: number; userId?: string | null } = {},
+  options: { retryCount?: number; userId?: string | null; escalationReason?: string } = {},
 ): Promise<{ attemptId: string; disabled?: false } | { disabled: true } | null> {
   if (!isVoiceAgentConfigured()) return { disabled: true };
   if (process.env.CALLING_ENABLED === "0") throw new CallWorkflowError("calling_disabled");
@@ -339,7 +351,7 @@ export async function placeFamilyCall(
     kind: "family",
     retryCount: options.retryCount ?? 0,
     agentVariables: {
-      escalation_reason: "manual",
+      escalation_reason: options.escalationReason ?? "manual",
       missed_medicines: firstMedicine,
       family_name: "Family",
       family_relation: prescription.person ?? "Patient",
@@ -687,7 +699,11 @@ export async function resolveInboundCall(
     }
   }
 
-  const { medicinesText } = await enrichMedicinesForCall(prescription.medicines, prescription.language);
+  const { medicinesText } = await enrichMedicinesForCall(
+    prescription.medicines,
+    prescription.language,
+    { userId: prescription.userId ?? null, scanId: prescription.id },
+  );
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   return {
