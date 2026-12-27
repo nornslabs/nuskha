@@ -46,7 +46,7 @@ async function translated(advice: string | null, language: Language): Promise<st
   if (!source) return null;
   try {
     const reply = await translate({
-      input: advice, source_language_code: source, target_language_code: language, model: "sarvam-translate:v1",
+      input: advice, source_language_code: source, target_language_code: language, model: "mayura:v1",
     });
     return reply.translated_text.trim() || null;
   } catch (error) {
