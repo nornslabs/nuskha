@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { state } from "@/lib/fakes/state";
 import { NO_STORE } from "@/lib/no-store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -26,7 +27,8 @@ function isFakesEnabled(): boolean {
 async function pageHeaders(): Promise<Pick<Headers, "get"> | null> {
   try {
     return await headers();
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return null;
   }
 }
@@ -70,7 +72,9 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
     } = await supabase.auth.getUser();
     if (error || !user) return null;
     return { id: user.id, email: user.email ?? null, sessionId: await readSessionId(supabase) };
-  } catch {
+  } catch (error) {
+    // Next's own, which says that the page needs a request, is not for us to handle.
+    unstable_rethrow(error);
     return null;
   }
 }
