@@ -11,7 +11,7 @@ import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
 import { asksForAdvice, isUrgent } from "./patterns";
-import { answer, listen, speak, translate } from "@/lib/sarvam/calls";
+import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
 const MAX_ANSWER_CHARACTERS = 2_500;
@@ -258,6 +258,18 @@ async function ensureLanguage(text: string, language: Language): Promise<string>
   }
 }
 
+async function detectQuestionLanguage(text: string): Promise<Language | null> {
+  const byScript = detectScriptLanguage(text);
+  if (byScript) return byScript;
+  try {
+    const res = await identifyLanguage({ input: text.slice(0, 500) });
+    const parsed = languageSchema.safeParse(res.language_code);
+    return parsed.success && parsed.data !== "en-IN" ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */
 export async function answerQuestion(
   id: string,
@@ -271,7 +283,7 @@ export async function answerQuestion(
   if (!prescription) return null;
   const text = question.trim();
   if (!text) throw new AskWorkflowError("invalid_audio");
-  const language = answerLanguage ?? detectScriptLanguage(text) ?? prescription.language;
+  const language = answerLanguage ?? (await detectQuestionLanguage(text)) ?? prescription.language;
 
   let result: AskResult;
   if (isUrgent(text)) {

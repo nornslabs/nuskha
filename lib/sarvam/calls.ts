@@ -4,6 +4,7 @@ import type {
   ChatRequest,
   ClassifyRequest,
   ExtractRequest,
+  IdentifyLanguageRequest,
   SarvamService,
   SpeakRequest,
   TranscribeRequest,
@@ -92,6 +93,10 @@ export function translate(request: TranslateRequest) {
     "translate",
     () => sarvam().translate({ model: MODELS.translate, ...request }, options),
   );
+}
+
+export function identifyLanguage(request: IdentifyLanguageRequest) {
+  return attempt("identifyLanguage", () => sarvam().identifyLanguage(request, options));
 }
 
 export function listen(request: Omit<TranscribeRequest, "model">) {

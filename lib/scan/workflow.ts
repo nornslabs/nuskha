@@ -6,7 +6,7 @@ import { hashSecret, secretMatches } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import type { Language, Medicine, Prescription, SavedPrescription } from "@/lib/records";
 import { getServices } from "@/lib/services";
-import { jobResults, jobStatus, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
+import { jobResults, jobStatus, identifyLanguage, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
 import { TEXT } from "@/lib/text";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { classifyPageResult, gateDecision } from "./gate";
@@ -477,11 +477,11 @@ async function startReadStep(
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, prescription), nextState, pages);
 }
 
-function detectPrescriptionLanguage(
+async function detectPrescriptionLanguage(
   current: Language,
   medicines: Medicine[],
   paper?: ReturnType<typeof paperFromExtraction>,
-): Language {
+): Promise<Language> {
   if (current !== "en-IN") return current;
   const sample = [
     ...medicines.flatMap((m) => [m.name.value, m.originalLine.value, m.otherInstructions.value]),
@@ -490,7 +490,16 @@ function detectPrescriptionLanguage(
   ]
     .filter(Boolean)
     .join(" ");
-  return detectScriptLanguage(sample) ?? current;
+  const byScript = detectScriptLanguage(sample);
+  if (byScript) return byScript;
+  if (!sample.trim()) return current;
+  try {
+    const res = await identifyLanguage({ input: sample.slice(0, 500) });
+    const detected = res.language_code;
+    return LANGUAGES.has(detected as Language) && detected !== "en-IN" ? (detected as Language) : current;
+  } catch {
+    return current;
+  }
 }
 
 async function pollReadStep(
@@ -518,7 +527,7 @@ async function pollReadStep(
     annotations: (extraction as { annotations?: unknown })?.annotations ?? null,
   });
   const paper = paperFromExtraction(extraction);
-  const detectedLang = detectPrescriptionLanguage(prescription.language, medicines, paper);
+  const detectedLang = await detectPrescriptionLanguage(prescription.language, medicines, paper);
   const ready: SavedPrescription = {
     ...cleaned,
     language: detectedLang,
@@ -753,7 +762,7 @@ async function pollMultiReadStep(
     return finishFailure(scan, leaseToken, TEXT.scan.noMedicines);
   }
 
-  const detectedLang = detectPrescriptionLanguage(prescription.language, mergedMedicines, mergedPaper);
+  const detectedLang = await detectPrescriptionLanguage(prescription.language, mergedMedicines, mergedPaper);
   const ready: SavedPrescription = {
     ...prescription,
     language: detectedLang,

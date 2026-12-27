@@ -25,6 +25,7 @@ export type ChatRequest = Omit<Parameters<Chat["completions"]>[0], "stream">;
 export type SpeakRequest = Parameters<Tts["convert"]>[0];
 export type TransliterateRequest = Parameters<Text["transliterate"]>[0];
 export type TranslateRequest = Parameters<Text["translate"]>[0];
+export type IdentifyLanguageRequest = Parameters<Text["identifyLanguage"]>[0];
 export type TranscribeRequest = Request<Parameters<Stt["transcribe"]>[0]> & { file: UploadFile };
 
 /** Never streamed, so the reply is one object. */
@@ -48,6 +49,10 @@ export type SarvamService = Service & {
     options: CallOptions,
   ): Promise<Awaited<ReturnType<Text["transliterate"]>>>;
   translate(request: TranslateRequest, options: CallOptions): Promise<Awaited<ReturnType<Text["translate"]>>>;
+  identifyLanguage(
+    request: IdentifyLanguageRequest,
+    options: CallOptions,
+  ): Promise<Awaited<ReturnType<Text["identifyLanguage"]>>>;
   transcribe(
     request: TranscribeRequest,
     options: CallOptions,
