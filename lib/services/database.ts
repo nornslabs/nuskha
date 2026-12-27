@@ -520,10 +520,18 @@ export const supabaseDatabase: DatabaseService = {
     if (id && UUID.test(id)) row.id = id;
     if (userId) row.user_id = userId;
     if (sessionId) row.session_id = sessionId;
-    const query = row.id
-      ? createAdminClient().from("conversations").upsert(row, { onConflict: "id", ignoreDuplicates: true })
-      : createAdminClient().from("conversations").insert(row);
-    const result = await query.select("*").single();
+    const run = async (payload: Record<string, unknown>) => {
+      const query = payload.id
+        ? createAdminClient().from("conversations").upsert(payload, { onConflict: "id", ignoreDuplicates: true })
+        : createAdminClient().from("conversations").insert(payload);
+      return query.select("*").single();
+    };
+    let result = await run(row);
+    if (result.error?.code === "23503" && sessionId) {
+      const withoutSession = { ...row };
+      delete withoutSession.session_id;
+      result = await run(withoutSession);
+    }
     check("create conversation", result);
     return camelKeys(result.data) as ConversationRecord;
   },

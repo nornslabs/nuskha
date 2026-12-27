@@ -43,8 +43,8 @@ export const medicineSchema = z.object({
     .optional(),
   spokenSentence: z.string().nullable(),
   clipPath: z.string().nullable(),
-  conflict: z.boolean().optional(),
-  pageIndex: z.number().int().nonnegative().optional(),
+  conflict: z.boolean().nullable().optional(),
+  pageIndex: z.number().int().nonnegative().nullable().optional(),
 });
 
 export const messageSchema = z.object({
