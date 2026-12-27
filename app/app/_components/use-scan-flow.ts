@@ -8,8 +8,8 @@ import { stoppedOffline } from "../_nav/navigation";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
 import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
-import { flushDeleteEverything, useDeleteUnfinished } from "./scan-flow/delete-everything";
-import { flushPendingDeletes } from "./scan-flow/pending-deletes";
+import { useDeleteUnfinished } from "./scan-flow/delete-everything";
+import { flushDeletes } from "./scan-flow/going";
 import { chosenPerson, flushLabels } from "./scan-flow/person-labels";
 import { useExplain, useExplainAgain, type Explain } from "./scan-flow/use-explain";
 import { useScanPoll } from "./scan-flow/use-poll";
@@ -64,13 +64,14 @@ function initialViewFrom(initialConversation?: api.ConversationResponse | null) 
 export type ScanFlow = ReturnType<typeof useScanFlow>;
 
 type Restore = {
+  account: string | null;
   onStart: () => void;
   setScan: Dispatch<SetStateAction<api.Scan | null>>;
   setSavedItems: Dispatch<SetStateAction<DeviceSavedPrescription[]>>;
 };
 
 /** Brings back what a reload left, and catches up on deletions and names chosen offline. */
-function useRestore({ onStart, setScan, setSavedItems }: Restore) {
+function useRestore({ account, onStart, setScan, setSavedItems }: Restore) {
   useEffect(() => {
     const urlId = api.urlScanId();
     const activeSaved = api.savedScan();
@@ -91,15 +92,17 @@ function useRestore({ onStart, setScan, setSavedItems }: Restore) {
       setSavedItems(listSavedPrescriptions());
     });
     if (restored) onStart();
+  }, [onStart, setScan, setSavedItems]);
+
+  useEffect(() => {
     const catchUp = () => {
-      void flushDeleteEverything();
-      void flushPendingDeletes();
-      void flushLabels();
+      void flushDeletes(account);
+      void flushLabels(account);
     };
     catchUp();
     window.addEventListener("online", catchUp);
     return () => window.removeEventListener("online", catchUp);
-  }, [onStart, setScan, setSavedItems]);
+  }, [account]);
 }
 
 type Recovery = {
@@ -185,7 +188,7 @@ export function useScanFlow({ onStart, account, initialConversation }: ScanFlowE
   // Goes up on "new prescription", so late answers about the old one are dropped.
   const generationRef = useRef(0);
 
-  useRestore({ onStart, setScan, setSavedItems });
+  useRestore({ account, onStart, setScan, setSavedItems });
   const { explain, fallBack } = useExplain({ show, generationRef, onSaved });
   useExplainAgain({ chosenLanguage, scan, view, show, generationRef, explain });
   const onConversationId = useCallback((scanId: string, conversationId: string) => {
@@ -207,6 +210,7 @@ export function useScanFlow({ onStart, account, initialConversation }: ScanFlowE
     onConversationId,
   });
   const { uploading, photo, photos, choose, addPage, removePage, upload, keepPhotoAgain, dropPhoto } = useUpload({
+    account,
     language,
     show,
     setScan,

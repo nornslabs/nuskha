@@ -24,14 +24,7 @@ export function needsExplaining(item: DeviceSavedPrescription, language: Languag
   return item.outdated === true && item.language !== language;
 }
 
-export type PendingServerDelete = {
-  id: string;
-  secret: string;
-  queuedAt: string;
-};
-
 const SAVED_KEY = "nuskha:saved-prescriptions:v1";
-const PENDING_DELETES_KEY = "nuskha:pending-deletes:v1";
 
 const memoryStore = new Map<string, string>();
 const fallbackStorage: Storage = {
@@ -162,24 +155,4 @@ export function removeSavedPrescription(id: string, storage?: Storage): void {
 export function clearSavedPrescriptions(storage?: Storage): void {
   const store = getStorage(storage);
   writeJson(store, SAVED_KEY, []);
-}
-
-/** Queues a server-side deletion to run when the device reconnects (R7.22). */
-export function queuePendingServerDelete(id: string, secret: string, storage?: Storage): void {
-  const store = getStorage(storage);
-  const current = readJson<PendingServerDelete[]>(store, PENDING_DELETES_KEY, []).filter((item) => item.id !== id);
-  current.push({ id, secret, queuedAt: new Date().toISOString() });
-  writeJson(store, PENDING_DELETES_KEY, current);
-}
-
-/** Returns queued server deletions waiting for connectivity (R7.22). */
-export function listPendingServerDeletes(storage?: Storage): PendingServerDelete[] {
-  return readJson<PendingServerDelete[]>(getStorage(storage), PENDING_DELETES_KEY, []);
-}
-
-/** Removes a queued server deletion after it succeeds. */
-export function clearPendingServerDelete(id: string, storage?: Storage): void {
-  const store = getStorage(storage);
-  const next = readJson<PendingServerDelete[]>(store, PENDING_DELETES_KEY, []).filter((item) => item.id !== id);
-  writeJson(store, PENDING_DELETES_KEY, next);
 }

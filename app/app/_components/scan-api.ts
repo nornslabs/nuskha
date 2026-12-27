@@ -10,6 +10,8 @@ export type Scan = {
   secret: string;
   conversationId?: string | null;
   hydrated?: boolean;
+  /** Of a duplicate: when the paper was first scanned. */
+  createdAt?: string;
   duplicate?: boolean;
   duplicateStatus?: string;
   duplicatesRemoved?: number;
@@ -153,6 +155,7 @@ export async function uploadScan(
     id: (result.id ?? result.scan_id) as string,
     secret: (result.secret as string | undefined) ?? "",
     conversationId: (result.conversationId as string | null | undefined) ?? targetConvId,
+    createdAt: typeof result.createdAt === "string" ? result.createdAt : undefined,
     duplicate: Boolean(result.duplicate),
     duplicateStatus: typeof result.status === "string" ? result.status : undefined,
     duplicatesRemoved: typeof result.duplicates_removed === "number" ? result.duplicates_removed : 0,
@@ -168,17 +171,18 @@ export async function fetchConversation(conversationId: string, secret: string):
   return (await response.json()) as ConversationResponse;
 }
 
+// How long ago something was asked for is what the server is told, not when: the
+// phone's clock may be wrong.
+const msSince = (time: number) => Math.max(0, Date.now() - time);
+
 /** True once the server no longer holds it. */
-export async function deleteScan(scan: Scan): Promise<boolean> {
-  try {
-    const response = await fetch(`/api/scan/${scan.id}`, {
-      method: "DELETE",
-      headers: { "x-prescription-secret": scan.secret },
-    });
-    return response.ok || response.status === 404;
-  } catch {
-    return false;
-  }
+export async function deleteScan(account: string, scan: Scan): Promise<boolean> {
+  const response = await fetch(`/api/scan/${scan.id}`, {
+    method: "DELETE",
+    headers: { "content-type": "application/json", "x-prescription-secret": scan.secret },
+    body: JSON.stringify({ account }),
+  });
+  return response.ok || response.status === 404;
 }
 
 /** Deletes all that `account` had at `askedAt`. True once the server holds none of it. */
@@ -186,18 +190,19 @@ export async function deleteEverything(account: string, askedAt: number): Promis
   const response = await fetch("/api/conversations", {
     method: "DELETE",
     headers: { "content-type": "application/json" },
-    // How long ago, not when: the phone's clock may be wrong.
-    body: JSON.stringify({ account, waitedMs: Math.max(0, Date.now() - askedAt) }),
+    body: JSON.stringify({ account, waitedMs: msSince(askedAt) }),
   });
   return response.ok;
 }
 
-/** Saves who it is for. True once there is nothing left to send: saved, or never going to be. */
-export async function savePerson(id: string, person: string): Promise<boolean> {
+export type ChosenPerson = { person: string; chosenAt: number };
+
+/** Saves who it is for. True once there is nothing left to send: saved, replaced by a newer choice, or never going to be. */
+export async function savePerson(account: string, id: string, { person, chosenAt }: ChosenPerson): Promise<boolean> {
   const response = await fetch(`/api/scan/${id}/person`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ person }),
+    body: JSON.stringify({ account, person, waitedMs: msSince(chosenAt) }),
   });
   return response.ok || response.status === 400 || response.status === 404;
 }

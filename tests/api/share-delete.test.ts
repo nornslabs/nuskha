@@ -10,13 +10,10 @@ import { hashSecret } from "@/lib/access";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
 import {
-  clearPendingServerDelete,
   clearSavedPrescriptions,
   countDetailsToConfirm,
   getSavedPrescription,
-  listPendingServerDeletes,
   listSavedPrescriptions,
-  queuePendingServerDelete,
   removeSavedPrescription,
   savePrescriptionOnDevice,
   setSavedPerson,
@@ -62,7 +59,7 @@ afterEach(async () => {
 });
 
 describe("Phase 7 device prescription store", () => {
-  test("saves prescriptions newest first without photos, counts confirm details, and handles offline delete queue", () => {
+  test("saves prescriptions newest first without photos, and counts confirm details", () => {
     const store = memoryStorage();
     const older = {
       id: "rx-older",
@@ -94,13 +91,8 @@ describe("Phase 7 device prescription store", () => {
     expect(updated?.person).toBe("Aunt Meera");
     expect(getSavedPrescription("rx-newer", store)?.person).toBe("Aunt Meera");
 
-    queuePendingServerDelete("rx-older", "sec-1", store);
     removeSavedPrescription("rx-older", store);
     expect(listSavedPrescriptions(store).map((i) => i.id)).toEqual(["rx-newer"]);
-    expect(listPendingServerDeletes(store)).toHaveLength(1);
-
-    clearPendingServerDelete("rx-older", store);
-    expect(listPendingServerDeletes(store)).toEqual([]);
 
     clearSavedPrescriptions(store);
     expect(listSavedPrescriptions(store)).toEqual([]);

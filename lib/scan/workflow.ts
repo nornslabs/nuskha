@@ -185,6 +185,7 @@ export async function createScan(input: {
       const pages = await services.database.listScanPages(existing.id);
       return {
         id: existing.id,
+        createdAt: existing.createdAt,
         scan_id: existing.id,
         conversationId: existing.conversationId ?? null,
         status: existing.status,
