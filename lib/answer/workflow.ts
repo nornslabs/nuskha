@@ -6,11 +6,11 @@ import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
-import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
+import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type PaperLine, type SavedPrescription } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
-import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines, type AskSource } from "./grounding";
+import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
 import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
@@ -42,7 +42,7 @@ export type AskResult = {
   turnId?: string;
   kind: AnswerKind;
   text: string;
-  sources: AskSource[];
+  sources: PaperLine[];
   language: Language;
   audio: string | null;
   /** Only from the agent: each part with where it came from. */
