@@ -97,7 +97,7 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
       if (next.duplicate) {
         show({ duplicateNotice: TEXT.scan.duplicateToast });
         if (next.conversationId && next.duplicateStatus === "ready" && typeof window !== "undefined") {
-          window.location.assign(`/conversations/${encodeURIComponent(next.conversationId)}`);
+          window.location.assign(`/conversations/${encodeURIComponent(next.conversationId)}?duplicate=1`);
           setUploading(false);
           return;
         }

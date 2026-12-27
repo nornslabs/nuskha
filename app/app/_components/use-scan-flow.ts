@@ -159,6 +159,14 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
   const [scan, setScan] = useState<api.Scan | null>(() => initialScanFrom(initialConversation));
   const [restart, setRestart] = useState(0);
   const { view, show } = useScanView(initialViewFrom(initialConversation));
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("duplicate") !== "1") return;
+    url.searchParams.delete("duplicate");
+    window.history.replaceState(window.history.state, "", url.toString());
+    show({ duplicateNotice: TEXT.scan.duplicateToast });
+  }, [show]);
   const chosenLanguage = useSavedLanguage();
   const language: Language = chosenLanguage ?? "en-IN";
   const { savedItems, setSavedItems } = useSavedItems();

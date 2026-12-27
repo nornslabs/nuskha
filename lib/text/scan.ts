@@ -13,7 +13,7 @@ export const scan = {
   pageUnknownSkipped: (pageNumber: number) => `Page ${pageNumber} does not look like a prescription, skipped.`,
   pageMixedSkipped: "This page has more than one document, please photograph the prescription alone.",
   pageUncertainBanner: "We are not fully sure this page is a prescription.",
-  duplicateToast: "This prescription is already saved.",
+  duplicateToast: "This prescription already exists.",
   conflictNote: "This appears twice with a different strength, confirm with your pharmacist.",
   retakePage: "Retake this page",
   addPage: "Add page",
