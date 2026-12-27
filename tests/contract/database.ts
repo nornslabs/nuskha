@@ -1,8 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import type { Prescription } from "@/lib/records";
+import type { ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService } from "@/lib/services/types";
 import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
+
+const aWorkflowState: ScanWorkflowState = {
+  firstPageOnly: false,
+  gateJobId: "gate",
+  readJobId: "read",
+  gateRequestKey: "gate-key",
+  readRequestKey: "read-key",
+  confirmedReadAnyway: false,
+  partial: false,
+  lastProgressAt: "2026-12-25T10:30:00.000Z",
+};
 
 /**
  * What any database service, fake or real, has to do. `owner` is merged into
@@ -71,6 +83,45 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
         createdAt: first.createdAt,
         secretHash: first.secretHash,
       });
+    });
+
+    test("names who a prescription is for, and changes nothing else", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null, medicines: [aMedicine("Metformin")] });
+      await database().savePrescription(prescription);
+      const before = (await database().findPrescription(prescription.id))!;
+
+      expect(await database().setPerson(prescription.id, userId, "Dad")).toBe(true);
+
+      expect(await database().findPrescription(prescription.id)).toEqual({ ...before, person: "Dad" });
+    });
+
+    test("names nothing for another user or an unknown id", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId });
+      await database().savePrescription(prescription);
+
+      expect(await database().setPerson(prescription.id, randomUUID(), "Dad")).toBe(false);
+      expect(await database().setPerson(randomUUID(), userId, "Dad")).toBe(false);
+      expect(await database().setPerson("not-an-id", userId, "Dad")).toBe(false);
+
+      expect((await database().findPrescription(prescription.id))?.person).toBe(prescription.person);
+    });
+
+    test("a save begun before the name was chosen does not undo it", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const read = owned({ userId, person: null });
+      await database().savePrescription(read);
+      await database().createScanWorkflow({ prescriptionId: read.id, state: aWorkflowState });
+      const leaseToken = randomUUID();
+      await database().claimScanStep(read.id, leaseToken, 60);
+      await database().setPerson(read.id, userId, "Dad");
+
+      await database().savePrescription({ ...read, summary: "Saved late." });
+      expect(await database().findPrescription(read.id)).toMatchObject({ person: "Dad", summary: "Saved late." });
+
+      expect(await database().finishScanStep(read.id, leaseToken, aWorkflowState, { ...read, summary: "Read late." })).toBe(true);
+      expect(await database().findPrescription(read.id)).toMatchObject({ person: "Dad", summary: "Read late." });
     });
 
     test("a failed save leaves the earlier one untouched", async () => {

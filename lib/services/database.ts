@@ -114,6 +114,18 @@ export const supabaseDatabase: DatabaseService = {
     check("delete prescription", await createAdminClient().from("prescriptions").delete().eq("id", id));
   },
 
+  async setPerson(id, userId, person) {
+    if (!UUID.test(id) || !UUID.test(userId)) return false;
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .update({ person })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    check("set person", result);
+    return (result.data?.length ?? 0) > 0;
+  },
+
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
     check(
       "create scan workflow",

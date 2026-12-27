@@ -124,11 +124,9 @@ export async function prepareFamilyAudio(
   const prescription = await authorizedPrescription(id, secret, userId);
   if (!prescription) return null;
 
-  const { database, storage } = getServices();
+  const { storage } = getServices();
+  // Only for the words of this audio: the saved name has its own route (R12.45).
   const nextPerson = person === undefined ? prescription.person : person?.trim() || null;
-  if (person !== undefined && nextPerson !== prescription.person) {
-    await database.savePrescription({ ...prescription, person: nextPerson });
-  }
 
   const paths = sharePaths(prescription, nextPerson);
   const audioPath = paths.audio;

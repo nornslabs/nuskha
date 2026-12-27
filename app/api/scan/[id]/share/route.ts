@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
+import { personLabelSchema } from "@/lib/records";
 import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
@@ -12,6 +13,17 @@ import {
 import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+/** In a header, because servers log addresses and a name must not be in a log (P4). */
+const PERSON_HEADER = "x-prescription-person";
+
+/** Undefined for the saved name, null for nobody. Throws on what is not a name. JSON, so that nobody is not an empty header. */
+function wantedPerson(headers: Headers): string | null | undefined {
+  const sent = headers.get(PERSON_HEADER);
+  if (sent === null) return undefined;
+  const person: unknown = JSON.parse(decodeURIComponent(sent));
+  return person === "" ? null : personLabelSchema.parse(person);
+}
 
 const shareBodySchema = z.strictObject({
   person: z.string().trim().max(40).nullable().optional(),
@@ -41,12 +53,17 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const { id } = await context.params;
   const secret = request.headers.get("x-prescription-secret");
   const url = new URL(request.url);
-  const personParam = url.searchParams.has("person") ? url.searchParams.get("person") : undefined;
+  let person: string | null | undefined;
+  try {
+    person = wantedPerson(request.headers);
+  } catch {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
 
   try {
     const prepared = await runWithSarvamContext(
       { route: "/api/scan/[id]/share", scanId: id },
-      () => prepareFamilyAudio(id, secret, personParam, user.id),
+      () => prepareFamilyAudio(id, secret, person, user.id),
     );
     if (!prepared) return Response.json({ error: "not_found" }, { status: 404 });
 

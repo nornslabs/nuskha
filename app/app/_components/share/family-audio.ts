@@ -36,8 +36,9 @@ function decode({ label, audioBase64, contentType }: NonNullable<SeparateRespons
 
 /** Has the server build the audio, and brings it to the phone. `person` "" is nobody yet. */
 export async function buildAudio(scan: Scan, person: string): Promise<FamilyAudio> {
-  const params = new URLSearchParams({ person, download: "1" });
-  const response = await share(scan, `?${params.toString()}`);
+  // In a header, not the address: servers log addresses, and a name must not be in a log (P4).
+  const headers = { "x-prescription-person": encodeURIComponent(JSON.stringify(person)) };
+  const response = await share(scan, "?download=1", { headers });
   if (response.headers.get("content-type")?.startsWith("audio/")) {
     return { person, clips: [{ label: "Prescription", blob: await response.blob() }], combined: true };
   }
