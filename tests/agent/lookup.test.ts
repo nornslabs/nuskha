@@ -414,8 +414,8 @@ describe.each([
 
 test.each(languageSchema.options)("the sentences around it are in %s", (language) => {
   const copy = lookupCopy(language);
-  const own = [copy.uses("N", "L"), copy.sideEffects("N", "L"), copy.disclaimer, copy.noInfoAbout("N"), copy.unavailable];
+  const own = [copy.uses("N", "L"), copy.sideEffects("N", "L"), copy.disclaimer, copy.disclaimerByHand, copy.noInfoAbout("N"), copy.unavailable];
 
-  expect(new Set(own).size).toBe(5);
+  expect(new Set(own).size).toBe(6);
   if (language !== "en-IN") for (const text of own) expect(text).not.toMatch(/[A-Za-z]{2}/);
 });

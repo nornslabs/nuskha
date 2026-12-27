@@ -6,6 +6,7 @@ import { errorCode } from "@/lib/errors";
 import { readMedicineLabel } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
 import type { MedicineInfoRecord } from "@/lib/services/types";
+import { infoByHand, isByHand } from "./by-hand";
 import { agreedStatements, readLabels, type Agreed, type Label } from "./label";
 import { plainTerm, type Topic } from "./terms";
 
@@ -15,7 +16,8 @@ const MAX_USES = 3;
 const MAX_SIDE_EFFECTS = 6;
 
 export type MedicineInfo = Pick<MedicineInfoRecord, "uses" | "sideEffects">;
-export type Lookup = { status: "found"; info: MedicineInfo } | { status: "not_found" | "unavailable" };
+export type InfoSource = "label" | "by_hand";
+export type Lookup = { status: "found"; info: MedicineInfo; source: InfoSource } | { status: "not_found" | "unavailable" };
 
 const NOT_FOUND = { status: "not_found" } as const;
 
@@ -63,7 +65,9 @@ const logFailure = (what: string, error: unknown) => console.error(`medicine-inf
 async function readCache(name: string): Promise<MedicineInfoRecord | null> {
   try {
     const record = await getServices().database.findMedicineInfo(name);
-    return record && Date.now() - Date.parse(record.fetchedAt) < REFRESH_AFTER_MS ? record : null;
+    if (!record) return null;
+    // No label would be found for one written by hand, and that would replace it.
+    return isByHand(record) || Date.now() - Date.parse(record.fetchedAt) < REFRESH_AFTER_MS ? record : null;
   } catch (error) {
     logFailure("reading the cache", error);
     return null;
@@ -89,7 +93,21 @@ async function fromSource(name: string, ingredients: readonly string[]): Promise
   if (!isLeftOut("uses") && !isLeftOut("sideEffects")) {
     await writeCache({ name, labelId: labels[0].id, ...info, fetchedAt });
   }
-  return info.uses.length || info.sideEffects.length ? { status: "found", info } : NOT_FOUND;
+  return info.uses.length || info.sideEffects.length ? { status: "found", info, source: "label" } : NOT_FOUND;
+}
+
+function fromRecord(record: MedicineInfoRecord): Lookup {
+  if (record.labelId !== null) {
+    return { status: "found", info: { uses: record.uses, sideEffects: record.sideEffects }, source: "label" };
+  }
+  if (!isByHand(record)) return NOT_FOUND;
+  const { uses, sideEffects } = infoByHand(record);
+  if (!uses.length && !sideEffects.length) {
+    console.warn("medicine-info: a row written by hand holds no listed phrase");
+    return NOT_FOUND;
+  }
+  const info = { uses: uses.slice(0, MAX_USES), sideEffects: sideEffects.slice(0, MAX_SIDE_EFFECTS) };
+  return { status: "found", info, source: "by_hand" };
 }
 
 /** Never rejects. "unavailable" is an outage or a limit, and is not kept. */
@@ -100,8 +118,9 @@ export async function lookUpMedicine(ingredients: readonly string[]): Promise<Lo
   try {
     const record = await readCache(name);
     if (record) {
-      log("kept");
-      return record.labelId === null ? NOT_FOUND : { status: "found", info: { uses: record.uses, sideEffects: record.sideEffects } };
+      const kept = fromRecord(record);
+      log(`kept, ${kept.status}`);
+      return kept;
     }
     const found = await fromSource(name, ingredients);
     log(found.status);
