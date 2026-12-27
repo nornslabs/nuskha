@@ -187,6 +187,12 @@ const BEYOND_THE_LOOKUP: readonly RegExp[] = composed([
 
 /** Stands for the name of any medicine on the prescription. */
 export const THE_MEDICINE = "§";
+/** "Compare with my last prescription", which has its own answer beside this one. */
+const WITH_AN_OLDER_ONE = composed([
+  /\b(?:with|from|to|than) (?:(?:my|her|his|our|their|the|that|this|mom's|dad's|papa's|mother's|father's) )*(?:(?:last|previous|old|older|earlier|first|past) )+(?:prescriptions?|papers?|time|visit)\b/giu,
+  /(?:पिछल|पुरान|पहल)[^\s]* (?:(?:बार|वाल[ीेा]) (?:की |के )?)*(?:पर्च|नुस्ख|प्रिस्क्रिप्शन)[^\s]* के साथ/gu,
+  /(?:முந்தைய|பழைய|கடந்த) [^\s]*(?:சீட்|ஸ்கிரிப்)[^\s]*(?:ுடன்|உடன்)/gu,
+]);
 const WITH_THE_MEDICINE = new RegExp(`\\b(?:with|from|of) ${THE_MEDICINE}|${THE_MEDICINE} के साथ|${THE_MEDICINE} ?(?:ுடன்|உடன்)`, "giu");
 
 /**
@@ -194,7 +200,7 @@ const WITH_THE_MEDICINE = new RegExp(`\\b(?:with|from|of) ${THE_MEDICINE}|${THE_
  * question with each medicine's name replaced by THE_MEDICINE.
  */
 export function isBeyondTheLookup(question: string): boolean {
-  const text = composedText(question);
+  const text = WITH_AN_OLDER_ONE.reduce((left, words) => left.replace(words, " "), composedText(question));
   // "Side effects with Metformin" is about one medicine; "Metformin with aspirin" is not.
   const isAboutOne = text.split(THE_MEDICINE).length <= 2;
   const rest = isAboutOne ? text.replace(WITH_THE_MEDICINE, " ") : text;
