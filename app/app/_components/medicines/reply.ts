@@ -12,7 +12,7 @@ function wav(base64: string): Blob {
 
 export async function answerFor(shown: Shown, question: string, answerLanguage?: Shown["language"]): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { turnId, kind, text, language, sources, audio, parts } = await askQuestion(shown.scan, question, shown, answerLanguage);
+  const { turnId, kind, text, language, sources, audio, parts, offeredAction } = await askQuestion(shown.scan, question, shown, answerLanguage);
   return {
     turnId,
     text,
@@ -20,6 +20,7 @@ export async function answerFor(shown: Shown, question: string, answerLanguage?:
     sources,
     kind,
     parts,
+    offeredAction,
     grounded: isGrounded({ kind, parts }),
     load: audio ? () => Promise.resolve(wav(audio)) : null,
   };
