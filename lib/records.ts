@@ -103,6 +103,20 @@ export const savedPrescriptionSchema = prescriptionSchema.extend({
   messages: z.array(messageSchema),
 });
 
+/** What an answer was. All but "answer" end in, or are, a sentence of the app's own. */
+export type AnswerKind = "answer" | "refusal" | "clarify" | "urgent" | "consult" | "no_info" | "off_topic";
+
+/** One line of the paper, as written, and the medicine it is about. */
+export type PaperLine = { medicine: string; originalLine: string };
+
+/** One piece of an answer. A null source is the app's own fixed sentence, which has no label. */
+export type AnswerPart = {
+  source: "prescription" | "general" | "memory" | null;
+  text: string;
+  /** The lines of the paper it rests on. */
+  sources: PaperLine[];
+};
+
 export const shareLinkSchema = z.object({
   token: z.string(),
   prescriptionId: z.string(),

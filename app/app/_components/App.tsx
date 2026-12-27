@@ -44,6 +44,7 @@ export function App({
   initialLanguage = null,
   initialAnswerMode = "voice",
   initialConversation = null,
+  agentEnabled = false,
 }: {
   start: ScreenId;
   /** The id of the signed-in user. */
@@ -51,6 +52,8 @@ export function App({
   initialLanguage?: string | null;
   initialAnswerMode?: AnswerMode;
   initialConversation?: ConversationResponse | null;
+  /** Whether the agent answers questions, which takes longer than V1. */
+  agentEnabled?: boolean;
 }) {
   useEffect(() => {
     hydrateLanguage(initialLanguage);
@@ -77,7 +80,7 @@ export function App({
   useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
 
   return (
-    <AppContext value={{ entry, flow, isSignedIn: account !== null, initialConversation }}>
+    <AppContext value={{ entry, flow, isSignedIn: account !== null, initialConversation, agentEnabled }}>
       {flow.duplicateNotice && (
         <div
           role="status"

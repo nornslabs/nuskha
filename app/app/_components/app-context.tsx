@@ -10,6 +10,8 @@ export type AppContextValue = {
   flow: ScanFlow;
   isSignedIn?: boolean;
   initialConversation?: ConversationResponse | null;
+  /** Whether the agent answers questions (NUSKHA_AGENT). */
+  agentEnabled?: boolean;
 };
 
 export const AppContext = createContext<AppContextValue | null>(null);

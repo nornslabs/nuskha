@@ -1,0 +1,99 @@
+// The safety check (A8). The model chooses what to do and which medicines it is about.
+// None of its words are passed on: the app writes them from the record.
+import { askCopy } from "@/lib/answer/copy";
+import { hasUnsupportedNumber, questionMedicineIndexes, withoutMedicineNames } from "@/lib/answer/grounding";
+import { foodTiming } from "@/lib/food-words";
+import { canonicalInstruction } from "@/lib/normalise";
+import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
+import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
+import {
+  asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksToChange,
+} from "./questions";
+import type { AgentReply, ReplyPart } from "./tools";
+
+export type CheckedAnswer = { kind: AnswerKind; text: string; sources: PaperLine[]; parts: AnswerPart[] };
+type Asked = { question: string; medicines: Medicine[]; language: Language };
+
+/** More medicines than this are too many to read out before saying "ask your pharmacist". */
+const MAX_REPEATED = 3;
+const STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|ml|gm?)(?![a-z])/giu;
+
+const fixed = (kind: AnswerKind, text: string): CheckedAnswer => ({ kind, text, sources: [], parts: [] });
+
+/** What the paper says, then the app's own sentence. What is shown, saved and spoken is this one text. */
+function joined(kind: AnswerKind, fromPaper: AnswerPart[], ending: string | null): CheckedAnswer {
+  if (!fromPaper.length) return fixed(kind, ending ?? "");
+  const parts = ending ? [...fromPaper, { source: null, text: ending, sources: [] }] : fromPaper;
+  return { kind, text: parts.map(({ text }) => text).join(" "), sources: fromPaper.flatMap(({ sources }) => sources), parts };
+}
+
+/**
+ * The medicines a part is about. None, so that the part is removed, if one does not
+ * exist, if all are other than those asked about, or if its text has a number that
+ * is not on their lines (R12.20).
+ */
+function supportedBy({ medicineIndexes, text }: ReplyPart, { question, medicines, language }: Asked): number[] {
+  const cited = [...new Set(medicineIndexes)];
+  if (!cited.length || cited.some((index) => !medicines[index])) return [];
+  const named = questionMedicineIndexes(medicines, question);
+  if (named.length && !cited.some((index) => named.includes(index))) return [];
+
+  // How many medicines it is about, and "2 times" for half a tablet twice, are not on a line as such.
+  const count = cited.length > 1 ? cited.length : "";
+  const known = `${count} ${sayMedicines(cited.map((index) => medicines[index]), language)}`;
+  const written = canonicalInstruction(text.normalize("NFC"));
+  const isInvented = [...new Set([language, "en-IN" as const])]
+    .some((spoken) => hasUnsupportedNumber(written, medicines, cited, named, spoken, known));
+  return isInvented ? [] : cited;
+}
+
+/** Whether "may I take it in the morning?" is a yes on the paper itself, for each medicine. */
+function paperPermits({ question, medicines }: Asked, cited: number[]): boolean {
+  const times = timesNamed(question);
+  const food = foodTiming(question);
+  if (!cited.length || (!times.some(Boolean) && !food) || asksAboutSomethingElse(question)) return false;
+  return cited.every((index) => {
+    const schedule = scheduleOf(medicines[index]);
+    return times.every((time, at) => !time || Boolean(schedule.amounts?.[at])) && (!food || food === schedule.food);
+  });
+}
+
+/** What the paper says about the medicines, and first how many there are when it is all of them. */
+function answered({ medicines, language }: Asked, cited: number[]): AnswerPart[] {
+  const isAll = medicines.length > 1 && cited.length === medicines.length;
+  const count = isAll ? `${askCopy(language).count(medicines.length)} ` : "";
+  return paperParts(medicines, cited, language).map((part) => ({ ...part, text: `${count}${part.text}` }));
+}
+
+/** What the patient is told, from a reply whose words are never used. */
+export function checkReply({ action, parts }: AgentReply, asked: Asked): CheckedAnswer {
+  const { question, medicines, language } = asked;
+  const copy = askCopy(language);
+  if (action === "urgent") return fixed("urgent", copy.urgent);
+
+  const fromPaper = parts.filter(({ source }) => source === "prescription");
+  const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
+  // No other source is trusted yet: no lookup or memory exists for a part to rest on.
+  const isUnsourced = parts.length > fromPaper.length;
+  const repeated = (indexes: number[]) => indexes.length > MAX_REPEATED ? [] : paperParts(medicines, indexes, language);
+
+  if (asksToChange(question)) return joined("consult", repeated(cited), copy.consult);
+  if (asksForInformation(question)) {
+    return joined("no_info", asksForSchedule(question) ? repeated(cited) : [], copy.noInfo);
+  }
+  const isPermission = asksPermission(question);
+  const consult = () => {
+    const named = questionMedicineIndexes(medicines, question);
+    const only = medicines.length === 1 ? [0] : [];
+    const askedAbout = isPermission ? (named.length ? named : only) : [];
+    return joined("consult", repeated(cited.length ? cited : askedAbout), copy.consult);
+  };
+  const isForAnAmount = isPermission && asksAboutAmount(withoutMedicineNames(medicines, question).replace(STRENGTH, " "));
+  if (action === "consult" || isForAnAmount) return consult();
+  if (action === "clarify") return fixed("clarify", copy.clarify);
+  if (action === "off_topic") return fixed("off_topic", copy.offTopic);
+  if (isUnsourced && !fromPaper.length) return fixed("no_info", copy.noInfo);
+  if (isPermission && !paperPermits(asked, cited)) return consult();
+  if (!cited.length) return isUnsourced ? fixed("no_info", copy.noInfo) : fixed("refusal", copy.refusal);
+  return joined("answer", answered(asked, cited), isUnsourced ? copy.noInfo : null);
+}

@@ -13,6 +13,7 @@ import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { fetchConversation, urlConversationId, type ConversationResponse } from "../scan-api";
+import { AnswerMessage } from "./AnswerMessage";
 import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
@@ -61,6 +62,7 @@ function EarlierScanTurns({ scan }: { scan: ConversationResponse["scans"][number
       nuskhaLocal: takeLocal("nuskha", t.id, t.answerText),
       questionText: t.questionText,
       answerText: t.answerText,
+      parts: t.parts ?? [],
     }));
     return { dbItems: matched, extraLocal: saved.filter((_, i) => !used.has(i)) };
   }, [scan.id, scan.turns]);
@@ -77,7 +79,7 @@ function EarlierScanTurns({ scan }: { scan: ConversationResponse["scans"][number
             imageAlt={item.patientLocal?.imageAlt}
           />
           {item.nuskhaLocal?.badge && <StatusBadge badge={item.nuskhaLocal.badge} />}
-          <Message from="nuskha" text={item.answerText} lang={lang} />
+          <AnswerMessage from="nuskha" text={item.answerText} lang={lang} parts={item.parts} />
         </div>
       ))}
       {extraLocal.map((local, idx) => (

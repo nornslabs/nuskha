@@ -330,6 +330,8 @@ export const fakeDatabase: DatabaseService = {
       answerText: turn.answerText,
       answerAudioUrl: turn.answerAudioUrl,
       grounded: turn.grounded,
+      kind: turn.kind ?? "answer",
+      parts: turn.parts ?? [],
     };
     const existing = state.scanTurns.get(turn.scanId) ?? [];
     state.scanTurns.set(turn.scanId, [...existing, structuredClone(record)]);
@@ -349,6 +351,19 @@ export const fakeDatabase: DatabaseService = {
       collected.push(...(state.scanTurns.get(scanId) ?? []));
     }
     return structuredClone(collected.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  },
+
+  async listRecentTurns({ userId, scanId, conversationId, limit }) {
+    await respond("database");
+    const inConversation = [...state.prescriptions.values()]
+      .filter((rx) => conversationId !== null && rx.conversationId === conversationId && rx.userId === userId && isKept(rx.id))
+      .map(({ id }) => id);
+    const turns = [...new Set([scanId, ...inConversation])]
+      .flatMap((id) => state.scanTurns.get(id) ?? [])
+      .filter((turn) => turn.userId === userId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .slice(-limit);
+    return turns.map(({ scanId, questionText, answerText }) => ({ scanId, questionText, answerText }));
   },
 
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {

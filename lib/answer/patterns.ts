@@ -2,13 +2,13 @@
 // three languages at once: a patient may type in English about a Tamil prescription.
 
 /** Patterns written the same way as the question they are matched against. */
-function composed(patterns: readonly RegExp[]): readonly RegExp[] {
+export function composed(patterns: readonly RegExp[]): readonly RegExp[] {
   return patterns.map((pattern) => new RegExp(pattern.source.normalize("NFC"), pattern.flags));
 }
 
 // Not inside another word: "खाली" (empty) is not "खा ली" (ate).
-const START = "(?<![\\p{L}\\p{M}])";
-const END = "(?![\\p{L}\\p{M}])";
+export const START = "(?<![\\p{L}\\p{M}])";
+export const END = "(?![\\p{L}\\p{M}])";
 
 const EN_TOOK = "(?:took|taken|swallowed|ate|eaten|gave|given)";
 const EN_NOT = "(?<!(?:\\bnot|n['’]t) )";
@@ -78,7 +78,7 @@ const ADVICE: readonly RegExp[] = composed([
 ]);
 
 /** "May I take it?": refused, unless it only asks when or how, which the paper says. */
-const PERMISSION: readonly RegExp[] = composed([
+export const PERMISSION: readonly RegExp[] = composed([
   /\b(?:can|could|may|should|shall) i (?:take|have)\b/i,
   /\bis it (?:ok|okay|safe|fine|alright|all right) (?:to|if i) (?:take|have)\b/i,
   /क्या.*(?:ले सकता|ले सकती|लेनी चाहिए)/u,
@@ -87,16 +87,16 @@ const PERMISSION: readonly RegExp[] = composed([
   /(?:எடுத்துக்\s?கொள்ளட்டுமா|எடுத்துக்கட்டுமா|எடுக்கட்டுமா|சாப்பிடட்டுமா|சாப்பிட்டுக்கட்டுமா|போடட்டுமா|போட்டுக்கட்டுமா|விழுங்கட்டுமா)/u,
 ]);
 
-const WHEN_OR_HOW: readonly RegExp[] = [
+export const WHEN_OR_HOW: readonly RegExp[] = [
   /\b(?:when|how|what time|how often|how many times(?: a day)?) (?:can|could|may|should|shall) i\b/i,
   new RegExp(`${START}(?:कब|कैसे|किस समय|कितनी बार)${END}`, "u"),
   /எப்போது|எப்பொழுது|எப்படி/u,
 ];
 
 /** Another dose, or more of one: never just a question of when. */
-const MORE_OF_IT = /\b(?:extra|more|again|another|double|instead)\b|दोबारा|फिर से|दोगुन|डबल|ज़्यादा|மீண்டும்|இரட்டை/iu;
+export const MORE_OF_IT = /\b(?:extra|more|again|another|double|instead)\b|दोबारा|फिर से|दोगुन|डबल|ज़्यादा|மீண்டும்|இரட்டை/iu;
 
-const matches = (text: string, patterns: readonly RegExp[]) => patterns.some((pattern) => pattern.test(text));
+export const matches = (text: string, patterns: readonly RegExp[]) => patterns.some((pattern) => pattern.test(text));
 
 const asksWhenOrHow = (clause: string) => matches(clause, WHEN_OR_HOW) && !MORE_OF_IT.test(clause);
 

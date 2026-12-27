@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { App } from "@/app/app/_components/App";
+import { isAgentEnabled } from "@/lib/agent/answer";
 import { getSessionUser } from "@/lib/auth/session";
 import { getServices } from "@/lib/services";
 
@@ -16,6 +17,7 @@ async function AuthenticatedScan() {
       account={user.id}
       initialLanguage={prefs?.language ?? null}
       initialAnswerMode={prefs?.answerMode ?? "voice"}
+      agentEnabled={isAgentEnabled()}
     />
   );
 }

@@ -19,6 +19,13 @@ export const chat = {
   failed: "I could not answer just now. Please try again.",
   working: "Working…",
   typing: "Typing…",
+  /** Shown under each part of an answer: where it came from. */
+  sources: {
+    prescription: "From your prescription",
+    general: "General information",
+    memory: "From your history",
+  },
+  checking: "Checking your prescription…",
   preparingVoice: "Preparing voice answer…",
   addUnsupported: "Please use the prescription scan to add a document.",
 } as const;

@@ -34,6 +34,58 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
     });
   });
 
+  describe("questions and answers", () => {
+    const userId = owner.userId ?? randomUUID();
+    const turn = (scanId: string, questionText: string) => ({
+      scanId, userId, questionText, answerText: `About ${questionText}`, answerAudioUrl: null, grounded: true,
+    });
+
+    test("keeps what kind of answer it was, and each part with where it came from", async () => {
+      const scan = owned({ userId });
+      await database().savePrescription(scan);
+      const kind = "consult" as const;
+      const parts = [
+        { source: "prescription" as const, text: "Take it after food.", sources: [{ medicine: "Metformin", originalLine: "Metformin PC" }] },
+        { source: null, text: "Please consult your pharmacist.", sources: [] },
+      ];
+
+      await database().saveScanTurn({ ...turn(scan.id, "Can I stop?"), kind, parts });
+
+      expect(await database().listScanTurns(scan.id)).toMatchObject([{ kind, parts }]);
+    });
+
+    test("opens a turn saved without them", async () => {
+      const scan = owned({ userId });
+      await database().savePrescription(scan);
+
+      await database().saveScanTurn(turn(scan.id, "How many days?"));
+
+      expect(await database().listScanTurns(scan.id)).toMatchObject([
+        { questionText: "How many days?", kind: "answer", parts: [] },
+      ]);
+    });
+
+    test("gives the newest turns of a conversation, oldest first, and only this user's", async () => {
+      const conversation = await database().createConversation(undefined, userId);
+      const earlier = owned({ userId, conversationId: conversation.id });
+      const scan = owned({ userId, conversationId: conversation.id });
+      const elsewhere = owned({ userId });
+      for (const rx of [earlier, scan, elsewhere]) await database().savePrescription(rx);
+      for (const [rx, question] of [[earlier, "one"], [scan, "two"], [elsewhere, "not here"], [scan, "three"]] as const) {
+        await database().saveScanTurn(turn(rx.id, question));
+        // Times are kept to the millisecond by the fake.
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      }
+      const recent = (id: string, limit: number, conversationId: string | null = conversation.id) =>
+        database().listRecentTurns({ userId: id, scanId: scan.id, conversationId, limit });
+
+      expect((await recent(userId, 2)).map(({ questionText }) => questionText)).toEqual(["two", "three"]);
+      expect((await recent(userId, 6)).map(({ scanId }) => scanId)).toEqual([earlier.id, scan.id, scan.id]);
+      expect((await recent(userId, 6, null)).map(({ questionText }) => questionText)).toEqual(["two", "three"]);
+      expect(await recent(randomUUID(), 6)).toEqual([]);
+    });
+  });
+
   describe("everything one user has", () => {
     const EARLIER = "2020-01-01T00:00:00.000Z";
     const BETWEEN = new Date("2020-06-01T00:00:00.000Z");

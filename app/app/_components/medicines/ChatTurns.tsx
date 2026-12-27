@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { AudioRow } from "@/components/design/AudioRow";
-import { Message } from "@/components/design/Message";
 import { TEXT } from "@/lib/text";
+import { useApp } from "../app-context";
 import { useAnswerMode } from "../../_store/answer-mode";
 import type { Turn } from "../../_store/conversation";
+import { isRefusal } from "@/lib/answer/grounded";
+import { AnswerMessage } from "./AnswerMessage";
 import type { Conversation } from "./use-conversation";
 
 const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
@@ -11,11 +13,13 @@ const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
 /** One question, or one answer with Play and the line of the paper it rests on. */
 function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
   const { load } = turn;
-  const [first, ...others] = turn.sources.map((source) => source.originalLine);
-  const isRefusal =
+  const parts = turn.parts ?? [];
+  // A part has its own lines under it.
+  const [first, ...others] = parts.length ? [] : turn.sources.map((source) => source.originalLine);
+  const notOnPaper =
     !turn.badge &&
     turn.from === "nuskha" &&
-    (turn.grounded === false ||
+    (isRefusal(turn) ||
       (turn.sources.length === 0 && turn.text.toLowerCase().includes("does not say")));
 
   return (
@@ -32,7 +36,7 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           {turn.badge.text}
         </span>
       )}
-      {isRefusal && (
+      {notOnPaper && (
         <span
           role="status"
           className="text-label inline-flex w-fit items-center rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
@@ -40,12 +44,13 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           {TEXT.scan.notOnPrescription}
         </span>
       )}
-      <Message
+      <AnswerMessage
         from={turn.from}
         text={turn.text}
         lang={turn.language}
         imageUrl={turn.imageUrl}
         imageAlt={turn.imageAlt}
+        parts={parts}
       />
       {load ? (
         <AudioRow
@@ -66,6 +71,8 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
 
 /** Typing or voice-response indicator while the LLM is generating an answer. */
 function PendingTurn({ mode }: { mode: "voice" | "text" }) {
+  const { agentEnabled } = useApp();
+  const waiting = mode === "voice" ? TEXT.chat.preparingVoice : TEXT.chat.typing;
   return (
     <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-label text-ink-secondary">
       {mode === "voice" ? (
@@ -82,7 +89,7 @@ function PendingTurn({ mode }: { mode: "voice" | "text" }) {
           <span className="size-1.5 animate-bounce rounded-full bg-ink-secondary [animation-delay:300ms]" />
         </span>
       )}
-      <span>{mode === "voice" ? TEXT.chat.preparingVoice : TEXT.chat.typing}</span>
+      <span>{agentEnabled ? TEXT.chat.checking : waiting}</span>
     </div>
   );
 }
