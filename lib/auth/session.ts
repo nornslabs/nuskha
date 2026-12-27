@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { state } from "@/lib/fakes/state";
+import { NO_STORE } from "@/lib/no-store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type SessionUser = {
@@ -72,6 +73,11 @@ export async function getSessionUser(request?: Request): Promise<SessionUser | n
   } catch {
     return null;
   }
+}
+
+/** For what waited on a device until someone else had signed in. It stays there for its own account. */
+export function differentAccountResponse(): Response {
+  return Response.json({ error: "different_account" }, { status: 409, ...NO_STORE });
 }
 
 export function unauthorizedResponse(): Response {

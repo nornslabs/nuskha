@@ -121,13 +121,41 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       });
     });
 
+    const CHOSEN = new Date("2026-12-26T10:00:00.000Z");
+    const minutesAfter = (minutes: number) => new Date(CHOSEN.getTime() + minutes * 60_000);
+
+    test("a name chosen earlier but told later does not replace a newer one", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null });
+      await database().savePrescription(prescription);
+
+      expect(await database().setPerson(prescription.id, userId, "Dad", CHOSEN)).toBe("saved");
+      expect(await database().setPerson(prescription.id, userId, "Mom", minutesAfter(-10))).toBe("superseded");
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Dad");
+
+      expect(await database().setPerson(prescription.id, userId, "Me", minutesAfter(10))).toBe("saved");
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Me");
+    });
+
+    test("of two names chosen at about the same time, the one told last stays", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null });
+      await database().savePrescription(prescription);
+
+      // A slow connection makes the first look a little later than it was.
+      await database().setPerson(prescription.id, userId, "Dad", CHOSEN);
+      expect(await database().setPerson(prescription.id, userId, "Mom", new Date(CHOSEN.getTime() - 5_000))).toBe("saved");
+
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Mom");
+    });
+
     test("names who a prescription is for, and changes nothing else", async () => {
       const userId = owner.userId ?? randomUUID();
       const prescription = owned({ userId, person: null, medicines: [aMedicine("Metformin")] });
       await database().savePrescription(prescription);
       const before = (await database().findPrescription(prescription.id))!;
 
-      expect(await database().setPerson(prescription.id, userId, "Dad")).toBe(true);
+      expect(await database().setPerson(prescription.id, userId, "Dad", CHOSEN)).toBe("saved");
 
       expect(await database().findPrescription(prescription.id)).toEqual({ ...before, person: "Dad" });
     });
@@ -137,9 +165,9 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       const prescription = owned({ userId });
       await database().savePrescription(prescription);
 
-      expect(await database().setPerson(prescription.id, randomUUID(), "Dad")).toBe(false);
-      expect(await database().setPerson(randomUUID(), userId, "Dad")).toBe(false);
-      expect(await database().setPerson("not-an-id", userId, "Dad")).toBe(false);
+      expect(await database().setPerson(prescription.id, randomUUID(), "Dad", CHOSEN)).toBe("missing");
+      expect(await database().setPerson(randomUUID(), userId, "Dad", CHOSEN)).toBe("missing");
+      expect(await database().setPerson("not-an-id", userId, "Dad", CHOSEN)).toBe("missing");
 
       expect((await database().findPrescription(prescription.id))?.person).toBe(prescription.person);
     });
@@ -151,7 +179,7 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       await database().createScanWorkflow({ prescriptionId: read.id, state: aWorkflowState });
       const leaseToken = randomUUID();
       await database().claimScanStep(read.id, leaseToken, 60);
-      await database().setPerson(read.id, userId, "Dad");
+      await database().setPerson(read.id, userId, "Dad", CHOSEN);
 
       await database().savePrescription({ ...read, summary: "Saved late." });
       expect(await database().findPrescription(read.id)).toMatchObject({ person: "Dad", summary: "Saved late." });

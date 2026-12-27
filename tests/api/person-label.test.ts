@@ -14,7 +14,7 @@ const label = (id: string, body: unknown, userId = OWNER) =>
     new Request(`http://localhost/api/scan/${id}/person`, {
       method: "PUT",
       headers: { "content-type": "application/json", "x-real-ip": "203.0.113.60", "x-test-user-id": userId },
-      body: typeof body === "string" ? body : JSON.stringify(body),
+      body: typeof body === "string" ? body : JSON.stringify({ account: userId, waitedMs: 0, ...(body as object) }),
     }),
     { params: Promise.resolve({ id }) },
   );
@@ -74,6 +74,9 @@ describe("who a prescription is for (R12.45)", () => {
     ["41 characters", { person: "a".repeat(41) }],
     ["a line break", { person: "Mom\nDad" }],
     ["a control character", { person: "Mom\u0000" }],
+    ["no account", { person: "Mom", account: undefined }],
+    ["no waiting time", { person: "Mom", waitedMs: undefined }],
+    ["a waiting time below zero", { person: "Mom", waitedMs: -1 }],
     ["another field", { person: "Mom", status: "failed" }],
     ["malformed JSON", "{"],
   ])("refuses %s", async (_, body) => {
@@ -96,6 +99,26 @@ describe("who a prescription is for (R12.45)", () => {
     expect(theirs.status).toBe(404);
     expect(missing.status).toBe(404);
     expect(await theirs.text()).toBe(await missing.text());
+    expect(await stored(before.id)).toEqual(before);
+  });
+
+  test("a name that waited on one phone does not replace a newer one from another", async () => {
+    const { id } = await saved();
+    await label(id, { person: "Dad", waitedMs: 60_000 });
+
+    const late = await label(id, { person: "Mom", waitedMs: 3_600_000 });
+
+    // Done, as there is nothing left to send.
+    expect(late.status).toBe(200);
+    expect((await stored(id))?.person).toBe("Dad");
+  });
+
+  test("a name chosen by one account is refused while another is signed in", async () => {
+    const before = await saved("Dad");
+
+    expect((await label(before.id, { person: "Mom", account: STRANGER })).status).toBe(409);
+    expect((await label(before.id, { person: "Mom", account: OWNER }, STRANGER)).status).toBe(409);
+
     expect(await stored(before.id)).toEqual(before);
   });
 

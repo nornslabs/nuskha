@@ -103,8 +103,11 @@ export type DatabaseService = Service & {
   savePrescription(prescription: Prescription): Promise<void>;
   findPrescription(id: string): Promise<SavedPrescription | null>;
   deletePrescription(id: string): Promise<void>;
-  /** Names who it is for and changes nothing else. False unless `userId` owns it. */
-  setPerson(id: string, userId: string, person: string): Promise<boolean>;
+  /**
+   * Names who it is for and changes nothing else. Superseded when another name
+   * was chosen after `chosenAt`; missing unless `userId` owns it.
+   */
+  setPerson(id: string, userId: string, person: string, chosenAt: Date): Promise<"saved" | "superseded" | "missing">;
   createScanWorkflow(workflow: ScanWorkflowRecord): Promise<void>;
   findScanWorkflow(id: string): Promise<ScanWorkflowRecord | null>;
   claimSpeechCache(input: {

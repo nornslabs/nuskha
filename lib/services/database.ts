@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
-import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
+import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { isPhotoGone } from "@/lib/retention/limits";
 import { supabaseRetention } from "./database-retention";
@@ -83,16 +83,21 @@ export const supabaseDatabase: DatabaseService = {
     check("delete prescription", await createAdminClient().from("prescriptions").delete().eq("id", id));
   },
 
-  async setPerson(id, userId, person) {
-    if (!UUID.test(id) || !UUID.test(userId)) return false;
-    const result = await createAdminClient()
-      .from("prescriptions")
-      .update({ person })
+  async setPerson(id, userId, person, chosenAt) {
+    if (!UUID.test(id) || !UUID.test(userId)) return "missing";
+    const prescriptions = () => createAdminClient().from("prescriptions");
+    const latest = new Date(chosenAt.getTime() + PERSON_ORDER_SLACK_MS).toISOString();
+    const updated = await prescriptions()
+      .update({ person, person_chosen_at: chosenAt.toISOString() })
       .eq("id", id)
       .eq("user_id", userId)
+      .or(`person_chosen_at.is.null,person_chosen_at.lte."${latest}"`)
       .select("id");
-    check("set person", result);
-    return (result.data?.length ?? 0) > 0;
+    check("set person", updated);
+    if (updated.data?.length) return "saved";
+    const owned = await prescriptions().select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+    check("find named prescription", owned);
+    return owned.data ? "superseded" : "missing";
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {

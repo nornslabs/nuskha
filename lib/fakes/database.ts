@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ReminderRecord } from "@/lib/calls/types";
-import type { Medicine, Prescription } from "@/lib/records";
+import { PERSON_ORDER_SLACK_MS, type Medicine, type Prescription } from "@/lib/records";
 import { isPhotoGone } from "@/lib/retention/limits";
 import type { ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
@@ -58,6 +58,7 @@ export const fakeDatabase: DatabaseService = {
   async deletePrescription(id) {
     await respond("database");
     state.prescriptions.delete(id);
+    state.personChosenAt.delete(id);
     state.messages.delete(id);
     state.scanWorkflows.delete(id);
     state.scanPages.delete(id);
@@ -78,12 +79,14 @@ export const fakeDatabase: DatabaseService = {
     }
   },
 
-  async setPerson(id, userId, person) {
+  async setPerson(id, userId, person, chosenAt) {
     await respond("database");
     const prescription = state.prescriptions.get(id);
-    if (!prescription || prescription.userId !== userId) return false;
+    if (!prescription || prescription.userId !== userId) return "missing";
+    if ((state.personChosenAt.get(id) ?? 0) > chosenAt.getTime() + PERSON_ORDER_SLACK_MS) return "superseded";
     state.prescriptions.set(id, { ...prescription, person });
-    return true;
+    state.personChosenAt.set(id, chosenAt.getTime());
+    return "saved";
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
