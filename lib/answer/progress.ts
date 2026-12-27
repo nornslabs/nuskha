@@ -1,11 +1,19 @@
 // What /api/ask tells the phone while it works on an answer: one JSON object a line.
 // Only sent when there is something to tell; otherwise the answer is a plain one.
 
-/** "looking_up" only while a lookup is running. */
-export type AskProgress = "looking_up" | "checking";
+import { z } from "zod";
+import { errorCode } from "@/lib/errors";
 
-/** Progress, or last of all what a plain response would have been. */
-export type AskEvent = { progress: AskProgress } | { status: number; body: unknown };
+const progressSchema = z.enum(["looking_up", "checking"]);
+const resultSchema = z.object({ status: z.number().int(), body: z.json() });
+const eventSchema = z.union([resultSchema, z.object({ progress: progressSchema })]);
+
+/** "looking_up" only while a lookup is running. */
+export type AskProgress = z.infer<typeof progressSchema>;
+/** What a plain response would have been. */
+type AskResult = { status: number; body: unknown };
+/** Progress, or last of all the result. */
+export type AskEvent = { progress: AskProgress } | AskResult;
 
 export const ASK_STREAM_TYPE = "application/x-ndjson";
 
@@ -45,7 +53,7 @@ export async function respondWithProgress(
     send({ status: response.status, body: await response.json() });
   };
   // Without a last line the phone knows that something went wrong.
-  void finish().catch(() => {}).finally(() => {
+  void finish().catch((error: unknown) => console.error(`ask: stream failed (${errorCode(error)})`)).finally(() => {
     if (isOpen) controller?.close();
     isOpen = false;
   });
@@ -54,11 +62,21 @@ export async function respondWithProgress(
   });
 }
 
-/** Reads such a stream: tells of each step, and gives the last event, or null if there was none. */
+/** One line of the stream, or null when it is not what the server sends. */
+function eventIn(line: string): AskEvent | null {
+  try {
+    const event = eventSchema.safeParse(JSON.parse(line));
+    return event.success ? event.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads such a stream: tells of each step, and gives the result, or null if it ends or makes no sense before that. */
 export async function readProgress(
   body: ReadableStream<Uint8Array>,
   onProgress: (progress: AskProgress) => void,
-): Promise<{ status: number; body: unknown } | null> {
+): Promise<AskResult | null> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let waiting = "";
@@ -67,7 +85,11 @@ export async function readProgress(
     const lines = (waiting + decoder.decode(value, { stream: !done })).split("\n");
     waiting = lines.pop() ?? "";
     for (const line of lines.filter((written) => written.trim())) {
-      const event = JSON.parse(line) as AskEvent;
+      const event = eventIn(line);
+      if (!event) {
+        await reader.cancel();
+        return null;
+      }
       if ("status" in event) return event;
       onProgress(event.progress);
     }

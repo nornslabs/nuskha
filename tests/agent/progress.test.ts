@@ -2,7 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { POST as askRoute } from "@/app/api/ask/route";
 import { askQuestion } from "@/app/app/_components/ask-api";
-import { ASK_STREAM_TYPE, type AskProgress } from "@/lib/answer/progress";
+import { ASK_STREAM_TYPE, respondWithProgress, type AskProgress } from "@/lib/answer/progress";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { METFORMIN, SECRET, seed, USER } from "./asking";
 import { fromPaper, generalAbout, lookingUp, METFORMIN_LABEL, picking, replying, watchLogs } from "./scripted";
@@ -126,6 +126,19 @@ test("someone who leaves while it looks does not stop the answer from being save
   await vi.waitFor(async () => expect(await fakeServices.database.listScanTurns(id)).toHaveLength(1));
 });
 
+test("a stream that fails after it began is logged, by its code only", async () => {
+  const logs = watchLogs();
+  const response = await respondWithProgress(async (onProgress) => {
+    onProgress("looking_up");
+    throw Object.assign(new Error("Metformin for Asha"), { code: "boom" });
+  });
+
+  await response.text();
+
+  expect(logs()).toContain("ask: stream failed (boom)");
+  expect(logs()).not.toMatch(/Metformin|Asha/);
+});
+
 const fromPhone = (id: string, onProgress?: (progress: AskProgress) => void) =>
   askQuestion({ id, secret: SECRET } as never, PURPOSE, { language: "en-IN", medicines: [METFORMIN] }, undefined, onProgress);
 
@@ -162,6 +175,9 @@ test("the phone puts together what arrives in pieces", async () => {
 
 test.each([
   ["an error after it began", [`${JSON.stringify({ status: 503, body: { error: "unavailable" } })}\n`], "unavailable"],
+  ["a line that is not an event", [`${JSON.stringify({ progress: "looking_up" })}\n`, `${JSON.stringify({ status: "200", body: {} })}\n`], "ask_unavailable"],
+  ["a step it does not know", [`${JSON.stringify({ progress: "<b>hacked</b>" })}\n`], "ask_unavailable"],
+  ["a line that is not JSON", ["<html>\n"], "ask_unavailable"],
   ["an end before the answer", [`${JSON.stringify({ progress: "looking_up" })}\n`], "ask_unavailable"],
 ])("%s is an error to the phone", async (_case, chunks, message) => {
   vi.stubGlobal("fetch", async () => streamed(...chunks));
