@@ -188,7 +188,7 @@ describe("what is sent, and to whom", () => {
     looksUp(0, picking(["type 2 diabetes mellitus", "obesity"], ["diarrhea"]));
     await ask(await seed(), "What does Metformin do?");
 
-    expect(toolResult(2)).toEqual({ status: "found", uses: ["type 2 diabetes"], sideEffects: ["diarrhea"] });
+    expect(toolResult(2)).toEqual([{ medicineIndex: 0, status: "found", uses: ["type 2 diabetes"], sideEffects: ["diarrhea"] }]);
   });
 
   test("logs hold no medicine, phrase or question", async () => {
@@ -268,7 +268,7 @@ describe("when the source cannot say", () => {
 
     expect(body).toMatchObject({ kind: "unavailable", text: unavailable, parts: [] });
     expect(unavailable).not.toBe(NO_INFO);
-    expect(toolResult(1)).toEqual({ status: "unavailable" });
+    expect(toolResult(1)).toEqual([{ medicineIndex: 0, status: "unavailable" }]);
     expect(await fakeServices.database.findMedicineInfo("metformin")).toBeNull();
 
     fakes.medicineLabelsFail(null);

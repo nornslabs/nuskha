@@ -74,7 +74,7 @@ test("a question that needs no lookup gets one plain answer", async () => {
   expect(await response.json()).toMatchObject({ kind: "answer" });
 });
 
-test("a lookup the agent gave up on is no longer called looking it up while V1 answers", async () => {
+test("a lookup the agent gave up on is no longer called looking it up, and is said to be unavailable", async () => {
   vi.useFakeTimers();
   try {
     const id = await seed();
@@ -91,7 +91,7 @@ test("a lookup the agent gave up on is no longer called looking it up while V1 a
     const events = (await (await response).text()).trim().split("\n").map((line) => JSON.parse(line));
 
     expect(events.slice(0, -1)).toEqual([{ progress: "looking_up" }, { progress: "checking" }]);
-    expect(events.at(-1)).toMatchObject({ status: 200, body: { kind: "refusal" } });
+    expect(events.at(-1)).toMatchObject({ status: 200, body: { kind: "unavailable" } });
   } finally {
     vi.useRealTimers();
   }
