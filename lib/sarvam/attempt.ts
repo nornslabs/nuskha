@@ -81,12 +81,14 @@ function logFailure(startedAt: number, { message, requestId }: SarvamError) {
 
 /**
  * Runs one Sarvam request, retrying server errors and timeouts. With a `limit`,
- * every try takes a slot first.
+ * every try takes a slot first. No retry starts at or after `deadline`, a time in
+ * milliseconds.
  */
 export async function attempt<T extends Ids>(
   operation: string,
   send: () => Promise<T>,
   limit?: RateLimit,
+  deadline = Infinity,
 ): Promise<T> {
   for (let retries = 0; ; retries += 1) {
     if (limit) await takeSlot(operation, limit);
@@ -103,6 +105,7 @@ export async function attempt<T extends Ids>(
       const failure = new SarvamError(operation, error);
       logFailure(startedAt, failure);
       if (retries >= RETRY_DELAYS_MS.length || !isBrief(error)) throw failure;
+      if (Date.now() + RETRY_DELAYS_MS[retries] >= deadline) throw failure;
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[retries]));
     }
   }

@@ -5,6 +5,7 @@ import {
   isHydrated,
   loadSessionTurns,
   sendStripCheck,
+  turnsFromRecords,
 } from "@/app/app/_store/conversation";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
@@ -108,4 +109,14 @@ describe("conversation hydration and refresh persistence", () => {
     forgetConversations(key);
     expect(globalThis.window.sessionStorage.getItem(`nuskha.session-turns.v1:${key}`)).toBeNull();
   });
+});
+
+test("a reopened answer keeps its labelled parts, and one V1 saved opens without any", () => {
+  const parts = [{ source: "prescription" as const, text: "Take it after food.", sources: [{ medicine: "Metformin", originalLine: "Metformin PC" }] }];
+  const record = { scanId: "scan", createdAt: "2026-12-27T10:00:00.000Z", questionText: "When?", answerText: "Take it after food.", answerAudioUrl: null, grounded: true };
+
+  const [, labelled, , old] = turnsFromRecords([{ ...record, id: "new", kind: "answer", parts }, { ...record, id: "old" }], "en-IN");
+
+  expect(labelled.parts).toEqual(parts);
+  expect(old).toMatchObject({ text: "Take it after food.", parts: [] });
 });

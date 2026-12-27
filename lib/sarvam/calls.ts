@@ -20,6 +20,7 @@ const MODELS = {
   read: "sarvam-vision-v1",
   explain: "sarvam-105b",
   answer: "sarvam-105b-conversations",
+  agent: "sarvam-105b",
   speak: "bulbul:v4-flash",
   listen: "saaras:v4",
   translate: "mayura:v1",
@@ -78,6 +79,25 @@ export function explain(request: ExplainRequest) {
 
 export function answer(request: Omit<ChatRequest, "model">) {
   return attempt("answer", () => sarvam().chat({ ...request, model: MODELS.answer }, options));
+}
+
+/** Measured in #201: with less reasoning it picks the wrong tool, and with fewer tokens it runs out of them. */
+const AGENT_SETTINGS = {
+  model: MODELS.agent,
+  reasoning_effort: "low",
+  tool_choice: "auto",
+  max_tokens: 4_096,
+  temperature: 0,
+} as const;
+
+/** One turn of the agent. Retries included, it ends by `deadline`, a time in milliseconds. */
+export function agentStep(request: Pick<ChatRequest, "messages" | "tools">, deadline: number) {
+  return attempt(
+    "agent",
+    () => sarvam().chat({ ...request, ...AGENT_SETTINGS }, { timeoutInSeconds: (deadline - Date.now()) / 1_000 }),
+    undefined,
+    deadline,
+  );
 }
 
 export function speak(request: Omit<SpeakRequest, "model">) {

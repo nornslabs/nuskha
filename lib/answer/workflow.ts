@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
+import { answerWithAgent, isAgentEnabled } from "@/lib/agent/answer";
+import type { ContextInput } from "@/lib/agent/context";
 import { errorCode } from "@/lib/errors";
-import { canonicalNumbersAndWords, supportedNumbers } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
-import { certainMedicine, valuesOf } from "@/lib/readable";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
-import { languageSchema, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
+import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
+import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines, type AskSource } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
 import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
@@ -37,15 +38,17 @@ const SYSTEM_PROMPT = [
   "Return only JSON with action (answer, refuse, clarify or urgent), answer, and medicineIndexes. Do not include source lines; the application attaches those.",
 ].join(" ");
 
-export type AskSource = { medicine: string; originalLine: string };
 export type AskResult = {
   turnId?: string;
-  kind: "answer" | "refusal" | "clarify" | "urgent";
+  kind: AnswerKind;
   text: string;
   sources: AskSource[];
   language: Language;
   audio: string | null;
+  /** Only from the agent: each part with where it came from. */
+  parts?: AnswerPart[];
 };
+type WrittenResult = Omit<AskResult, "audio">;
 
 export class AskWorkflowError extends Error {
   constructor(readonly code: "not_ready" | "invalid_audio" | "audio_too_large") {
@@ -83,68 +86,11 @@ function matchesAny(text: string, patterns: RegExp[] | undefined): boolean {
   return patterns?.some((pattern) => pattern.test(text)) ?? false;
 }
 
-function modelSource(saved: Medicine, index: number) {
-  const medicine = certainMedicine(saved);
-  return {
-    index,
-    name: medicine.name,
-    genericName: medicine.genericName,
-    strength: medicine.strength,
-    form: medicine.form,
-    dose: medicine.dose,
-    frequency: medicine.frequency,
-    foodTiming: medicine.foodTiming,
-    days: medicine.days,
-    otherInstructions: medicine.otherInstructions,
-    originalLine: medicine.originalLine,
-  };
+function fixedResult(kind: AskResult["kind"], text: string, language: Language): WrittenResult {
+  return { kind, text, sources: [], language };
 }
 
-function questionMedicineIndexes(medicines: Medicine[], question: string): number[] {
-  const normalized = question.toLocaleLowerCase();
-  return medicines.flatMap((medicine, index) => {
-    const names = [medicine.name.value, medicine.genericName.value]
-      .filter((name): name is string => Boolean(name?.trim()));
-    return names.some((name) => normalized.includes(name.toLocaleLowerCase())) ? [index] : [];
-  });
-}
-
-/** The lines of the paper behind an answer, or null if it rests on none that exists. */
-function sourceLines(medicines: Medicine[], indexes: number[]): AskSource[] | null {
-  if (!indexes.length || indexes.some((index) => !medicines[index])) return null;
-  return indexes.flatMap((index) => {
-    const name = medicines[index].name.value;
-    const { value: originalLine, state } = medicines[index].originalLine;
-    if (state === "missing") return [];
-    return name && originalLine ? [{ medicine: name, originalLine }] : [];
-  });
-}
-
-/**
- * A number the cited medicines do not carry is invented. The count of medicines is
- * allowed only in an overview, so it cannot pass as one medicine's dose or days.
- */
-function hasUnsupportedNumber(
-  answerText: string,
-  medicines: Medicine[],
-  indexes: number[],
-  named: number[],
-  language: Language,
-): boolean {
-  const cited = indexes.map((index) => valuesOf(certainMedicine(medicines[index])));
-  const isOverview = !named.length && indexes.length === medicines.length;
-  const supported = new Set([
-    ...supportedNumbers(cited.join(" "), language),
-    ...(isOverview ? [String(medicines.length)] : []),
-  ]);
-  return canonicalNumbersAndWords(answerText, language).some((number) => !supported.has(number));
-}
-
-function fixedResult(kind: AskResult["kind"], text: string, language: Language): AskResult {
-  return { kind, text, sources: [], language, audio: null };
-}
-
-async function includeSpeech(result: Omit<AskResult, "audio">): Promise<AskResult> {
+async function includeSpeech(result: WrittenResult): Promise<AskResult> {
   try {
     const output = await speak({
       text: speechText(result.text),
@@ -160,15 +106,18 @@ async function includeSpeech(result: Omit<AskResult, "audio">): Promise<AskResul
   }
 }
 
+/** The prescription asked about. No id when only the phone still has it. */
+type Asked = Pick<SavedPrescription, "language" | "medicines" | "person" | "conversationId"> & { id: string | null };
+
 async function authorizedPrescription(
   id: string,
   secret: string | null,
   fallback?: { language: Language; medicines: Medicine[] },
   userId?: string | null,
-): Promise<Pick<SavedPrescription, "language" | "medicines"> | null> {
+): Promise<Asked | null> {
   const prescription = await getServices().database.findPrescription(id);
   if (!prescription) {
-    return fallback && secret ? fallback : null;
+    return fallback && secret ? { ...fallback, id: null, person: null } : null;
   }
   if (!isAuthorizedPrescription(prescription, secret, userId)) return null;
   if (prescription.status !== "ready") throw new AskWorkflowError("not_ready");
@@ -232,7 +181,7 @@ function groundedAnswer(
   question: string,
   medicines: Medicine[],
   language: Language,
-): Omit<AskResult, "audio"> | null {
+): WrittenResult | null {
   const text = parsed.answer.trim();
   const indexes = [...new Set(parsed.medicineIndexes)].sort((a, b) => a - b);
   const named = questionMedicineIndexes(medicines, question);
@@ -270,6 +219,43 @@ async function detectQuestionLanguage(text: string): Promise<Language | null> {
   }
 }
 
+/** The V1 path: the paper only, with every question it does not cover refused. */
+async function answerFromPaper(question: string, language: Language, medicines: Medicine[]): Promise<WrittenResult> {
+  const copy = askCopy(language);
+  if (medicines.length > 1 && matchesAny(question, AMBIGUOUS_PATTERNS[language])) {
+    return fixedResult("clarify", copy.clarify, language);
+  }
+  if (!medicines.length || matchesAny(question, NON_PRESCRIPTION_PATTERNS[language]) || asksForAdvice(question)) {
+    return fixedResult("refusal", copy.refusal, language);
+  }
+  const parsed = await askModel(question, language, medicines);
+  if (parsed && parsed.action !== "answer") {
+    const kind = parsed.action === "refuse" ? "refusal" : parsed.action;
+    return fixedResult(kind, copy[kind], language);
+  }
+  const grounded = parsed && groundedAnswer(parsed, question, medicines, language);
+  return grounded
+    ? { ...grounded, text: await ensureLanguage(grounded.text, language) }
+    : fixedResult("refusal", copy.refusal, language);
+}
+
+/** Whether it rests on the paper. The agent's own fixed sentences do not, unless a part before them does. */
+function isGrounded({ kind, parts = [] }: WrittenResult): boolean {
+  if (kind === "consult" || kind === "no_info" || kind === "off_topic") return parts.length > 0;
+  return kind !== "refusal";
+}
+
+/** With NUSKHA_AGENT on, the agent's answer, or V1's when it has none. Both are labelled. */
+async function writtenAnswer(input: ContextInput): Promise<WrittenResult> {
+  const { question, language, medicines } = input;
+  if (!isAgentEnabled()) return answerFromPaper(question, language, medicines);
+  const checked = medicines.length ? await answerWithAgent(input) : null;
+  if (checked) return { ...checked, language };
+  const result = await answerFromPaper(question, language, medicines);
+  const { kind, text, sources } = result;
+  return { ...result, parts: kind === "answer" ? [{ source: "prescription", text, sources }] : [] };
+}
+
 /** Answers from the authenticated prescription and persists the turn when the scan exists in DB. */
 export async function answerQuestion(
   id: string,
@@ -285,30 +271,17 @@ export async function answerQuestion(
   if (!text) throw new AskWorkflowError("invalid_audio");
   const language = answerLanguage ?? (await detectQuestionLanguage(text)) ?? prescription.language;
 
-  let result: AskResult;
-  if (isUrgent(text)) {
-    result = await includeSpeech(fixedResult("urgent", askCopy(language).urgent, language));
-  } else if (prescription.medicines.length > 1 && matchesAny(text, AMBIGUOUS_PATTERNS[language])) {
-    result = await includeSpeech(fixedResult("clarify", askCopy(language).clarify, language));
-  } else if (
-    !prescription.medicines.length ||
-    matchesAny(text, NON_PRESCRIPTION_PATTERNS[language]) ||
-    asksForAdvice(text)
-  ) {
-    result = await includeSpeech(fixedResult("refusal", askCopy(language).refusal, language));
-  } else {
-    const parsed = await askModel(text, language, prescription.medicines);
-    if (parsed && parsed.action !== "answer") {
-      const kind = parsed.action === "refuse" ? "refusal" : parsed.action;
-      result = await includeSpeech(fixedResult(kind, askCopy(language)[kind], language));
-    } else {
-      const grounded = parsed && groundedAnswer(parsed, text, prescription.medicines, language);
-      const translated = grounded
-        ? { ...grounded, text: await ensureLanguage(grounded.text, language) }
-        : fixedResult("refusal", askCopy(language).refusal, language);
-      result = await includeSpeech(translated);
-    }
-  }
+  const written = isUrgent(text)
+    ? fixedResult("urgent", askCopy(language).urgent, language)
+    : await writtenAnswer({
+        question: text,
+        language,
+        medicines: prescription.medicines,
+        person: prescription.person,
+        scan: prescription.id === null ? null : { id: prescription.id, conversationId: prescription.conversationId ?? null },
+        userId: userId ?? null,
+      });
+  const result = await includeSpeech(written);
 
   const database = getServices().database;
   const persisted = await database.findPrescription(id);
@@ -321,7 +294,9 @@ export async function answerQuestion(
       questionText: text,
       answerText: result.text,
       answerAudioUrl: result.audio ? `data:audio/wav;base64,${result.audio}` : null,
-      grounded: result.kind !== "refusal",
+      grounded: isGrounded(result),
+      kind: result.kind,
+      parts: result.parts ?? [],
     });
     return { ...result, turnId: savedTurn.id };
   } catch (error) {

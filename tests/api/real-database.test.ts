@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { GET } from "@/app/api/scan/[id]/files/[name]/route";
 import { POST as scan } from "@/app/api/scan/route";
+import { realServices } from "@/lib/services/real";
 import { aMedicine, aPrescription } from "../contract/records";
 
 // The real database adapter, with the network replaced: what comes back over it
@@ -91,4 +92,23 @@ test("refuses a row that is not the expected shape, without logging what is in i
 
   expect(response.status).toBe(503);
   expect(vi.mocked(console.error).mock.calls.flat().join(" ")).not.toContain("Metformin");
+});
+
+test("keeps a turn, without its labels, on a database that has no column for them yet", async () => {
+  const sent: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const row = await new Request(input, init).json();
+    sent.push(row);
+    return "parts" in row
+      ? Response.json({ code: "PGRST204" }, { status: 400 })
+      : Response.json({ id: "turn", ...row }, { status: 201 });
+  });
+
+  const saved = await realServices.database.saveScanTurn({
+    scanId: id, userId: randomUUID(), questionText: "How many days?", answerText: "30 days.", answerAudioUrl: null,
+    grounded: true, kind: "answer", parts: [],
+  });
+
+  expect(saved).toMatchObject({ id: "turn", answerText: "30 days." });
+  expect(sent.map((row) => "kind" in row)).toEqual([true, false]);
 });

@@ -9,7 +9,8 @@ const SCRIPTS: Record<Language, string> = {
   "pa-IN": "Gurmukhi", "ml-IN": "Malayalam", "od-IN": "Oriya",
 };
 
-const inScript = (text: string, language: Language) =>
+/** Whether any of a text is in the letters of `language`. */
+export const inScript = (text: string, language: Language) =>
   new RegExp(`\\p{Script=${SCRIPTS[language]}}`, "u").test(text);
 
 const languageOf = (text: string) => (Object.keys(SCRIPTS) as Language[]).find((other) => inScript(text, other));

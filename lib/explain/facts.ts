@@ -23,6 +23,13 @@ const WORDS: Record<Language, [string, string, string, string]> = {
 const says = (text: string, words: string) =>
   new RegExp(`(?<![\\p{L}\\p{M}])(?:${words.normalize("NFC")})`, "iu").test(text);
 
+/** Whether morning, noon and night are each named in a text. */
+export function timesOfDayIn(text: string, language: Language): [boolean, boolean, boolean] {
+  const [morning, noon, night] = WORDS[language];
+  const composed = text.normalize("NFC");
+  return [says(composed, morning), says(composed, noon), says(composed, night)];
+}
+
 /**
  * Whether a medicine's sentence, its name taken out, says when to take it, food and
  * days as read from the paper, and nothing about them that the paper does not.

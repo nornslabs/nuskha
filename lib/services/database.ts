@@ -6,9 +6,9 @@ import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type P
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { isPhotoGone } from "@/lib/retention/limits";
 import { supabaseRetention } from "./database-retention";
-import { camelKeys, check, isMissingSchemaError, omit, parse, toRow, UUID } from "./database-rows";
+import { camelKeys, check, IDS_PER_REQUEST, isMissingSchemaError, omit, parse, toRow, UUID, type Row } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
-import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
+import type { ConversationRecord, DatabaseService, NewScanTurn, RecentTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
 
@@ -309,11 +309,11 @@ export const supabaseDatabase: DatabaseService = {
   },
 
   async saveScanTurn(turn: NewScanTurn) {
-    const result = await createAdminClient()
-      .from("scan_turns")
-      .insert(toRow(turn))
-      .select("*")
-      .single();
+    const save = (row: Row) => createAdminClient().from("scan_turns").insert(row).select("*").single();
+    const row = toRow(turn);
+    let result = await save(row);
+    // 20270101100000_turn_parts.sql has not been applied yet: the turn is kept without its labels.
+    if (result.error?.code === "PGRST204") result = await save(omit(row, "kind", "parts"));
     check("save scan turn", result);
     return camelKeys(result.data) as ScanTurnRecord;
   },
@@ -339,6 +339,33 @@ export const supabaseDatabase: DatabaseService = {
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
     check("list scan turns for scans", result);
     return (result.data ?? []).map((row) => camelKeys(row) as ScanTurnRecord);
+  },
+
+  async listRecentTurns({ userId, scanId, conversationId, limit }) {
+    if (!UUID.test(userId) || !UUID.test(scanId)) return [];
+    const database = createAdminClient();
+    let scanIds = [scanId];
+    if (conversationId && UUID.test(conversationId)) {
+      const scans = await database
+        .from("prescriptions")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("conversation_id", conversationId)
+        .is("delete_requested_at", null)
+        .order("created_at", { ascending: false })
+        .limit(IDS_PER_REQUEST);
+      check("list conversation scan ids", scans);
+      scanIds = [...new Set([scanId, ...(scans.data ?? []).map(({ id }) => String(id))])];
+    }
+    const result = await database
+      .from("scan_turns")
+      .select("scan_id, question_text, answer_text")
+      .eq("user_id", userId)
+      .in("scan_id", scanIds)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    check("list recent turns", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as RecentTurn).reverse();
   },
 
   async hasFamilyCallAttemptBetween(prescriptionId, startIso, endIso) {
