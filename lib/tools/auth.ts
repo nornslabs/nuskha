@@ -23,15 +23,24 @@ export async function resolveToolContext(
   request: Request,
   body: Record<string, unknown>,
 ): Promise<ToolContext | null> {
-  const toolSecret = request.headers.get("x-tool-secret");
+  const authHeader = request.headers.get("authorization");
+  const bearerToken = authHeader?.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : null;
+  const toolSecret = request.headers.get("x-tool-secret") ?? bearerToken;
   if (toolSecret) {
     if (!secretMatches(toolSecret, process.env.TOOL_SECRET)) {
-      console.warn(`tools: 401 invalid x-tool-secret (envSet=${Boolean(process.env.TOOL_SECRET)})`);
+      console.warn(`tools: 401 invalid tool secret (envSet=${Boolean(process.env.TOOL_SECRET)} via=${bearerToken ? "bearer" : "x-tool-secret"})`);
       return null;
     }
-    const attemptId = typeof body.call_attempt_id === "string" ? body.call_attempt_id.trim() : "";
+    const attemptId =
+      typeof body.call_attempt_id === "string" || typeof body.call_attempt_id === "number"
+        ? String(body.call_attempt_id).trim()
+        : "";
     if (!attemptId) {
-      console.warn(`tools: 401 missing call_attempt_id (bodyKeys=${Object.keys(body).join(",") || "none"})`);
+      console.warn(
+        `tools: 401 missing call_attempt_id (type=${typeof body.call_attempt_id} bodyKeys=${Object.keys(body).join(",") || "none"})`,
+      );
       return null;
     }
     const owner = await findCallAttemptOwner(attemptId);
@@ -47,7 +56,7 @@ export async function resolveToolContext(
   const user = await getSessionUser(request);
   if (!user) {
     const headerNames = [...request.headers.keys()].filter((k) => !["cookie", "authorization"].includes(k)).join(",");
-    console.warn(`tools: 401 no x-tool-secret (headers=${headerNames} bodyKeys=${Object.keys(body).join(",") || "none"})`);
+    console.warn(`tools: 401 no tool secret (hasAuth=${Boolean(authHeader)} headers=${headerNames} bodyKeys=${Object.keys(body).join(",") || "none"})`);
     return null;
   }
   const scanId = typeof body.scan_id === "string" && body.scan_id.trim() ? body.scan_id.trim() : null;
