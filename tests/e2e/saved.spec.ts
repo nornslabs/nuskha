@@ -154,10 +154,7 @@ for (const [entry, button] of [
     await expect(noneSaved(page)).toBeVisible();
     await expect(confirm(page)).toBeHidden();
     expect(await activeScan()).toBeNull();
-    // Every saved one, and the one being read.
-    await expect.poll(() => [...deletedOnServer].sort()).toEqual(
-      ["/api/scan/rx device-secret", ...ON_PHONE.map(({ id }) => erased(id))].sort(),
-    );
+    // What the server is asked is in delete-everything.spec.ts.
 
     await page.goBack();
     await expect(page.getByRole("button", { name: button })).toBeVisible();

@@ -40,13 +40,14 @@ const FLOW_EVENTS = { onStart: goToReading };
  */
 export function App({
   start,
-  isSignedIn = false,
+  account = null,
   initialLanguage = null,
   initialAnswerMode = "voice",
   initialConversation = null,
 }: {
   start: ScreenId;
-  isSignedIn?: boolean;
+  /** The id of the signed-in user. */
+  account?: string | null;
   initialLanguage?: string | null;
   initialAnswerMode?: AnswerMode;
   initialConversation?: ConversationResponse | null;
@@ -57,7 +58,7 @@ export function App({
   }, [initialLanguage, initialAnswerMode]);
 
   const entry = useEntry(start);
-  const flow = useScanFlow({ ...FLOW_EVENTS, initialConversation });
+  const flow = useScanFlow({ ...FLOW_EVENTS, account, initialConversation });
   const language = useSavedLanguage();
   const wide = useMinWidth("tablet");
   const large = useMinWidth("large");
@@ -76,7 +77,7 @@ export function App({
   useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
 
   return (
-    <AppContext value={{ entry, flow, isSignedIn, initialConversation }}>
+    <AppContext value={{ entry, flow, isSignedIn: account !== null, initialConversation }}>
       {flow.duplicateNotice && (
         <div
           role="status"

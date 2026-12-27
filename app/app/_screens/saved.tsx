@@ -11,6 +11,7 @@ import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
 import { DeleteConfirm } from "../_components/DeleteConfirm";
+import { flushDeleteEverything } from "../_components/scan-flow/delete-everything";
 import { groupSaved } from "../_components/saved/group";
 import { CompareSaved } from "../_components/saved/CompareSaved";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
@@ -50,6 +51,17 @@ function Group({ group, onOpen, onDelete }: GroupProps) {
   );
 }
 
+/** An empty list alone would say that everything is gone. */
+function DeleteUnfinished() {
+  return (
+    <section role="status" className="flex flex-col gap-2 rounded-3xl border border-hairline bg-card p-4">
+      <p className="text-medicine">{words.deleteUnfinished.title}</p>
+      <p className="text-body text-ink-secondary">{words.deleteUnfinished.detail}</p>
+      <Button variant="tint" onClick={() => void flushDeleteEverything()}>{TEXT.errors.tryAgain}</Button>
+    </section>
+  );
+}
+
 function Actions() {
   const { flow } = useApp();
 
@@ -79,7 +91,7 @@ function Actions() {
 }
 
 export default function Saved() {
-  const { entry } = useApp();
+  const { entry, flow } = useApp();
   // Screens are drawn only on the phone, so this is the patient's own clock.
   const [now] = useState(() => new Date());
   const { list, open, remove } = useSavedList(now);
@@ -97,6 +109,7 @@ export default function Saved() {
       <BackHeader />
       <main className="flex flex-1 flex-col gap-4 px-5 pt-2">
         <h1 className="animate-rise text-screen text-balance">{words.title}</h1>
+        {flow.deleteUnfinished && !entry.data.test && <DeleteUnfinished />}
         {list.length === 0 && (
           <div className="flex flex-1 flex-col justify-center gap-2 text-center">
             <p className="text-section text-balance">{words.none}</p>

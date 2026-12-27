@@ -8,6 +8,7 @@ import { stoppedOffline } from "../_nav/navigation";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
 import { useDropRefusedCopy } from "../_photo/use-drop-refused-copy";
 import * as api from "./scan-api";
+import { flushDeleteEverything, useDeleteUnfinished } from "./scan-flow/delete-everything";
 import { flushPendingDeletes } from "./scan-flow/pending-deletes";
 import { chosenPerson, flushLabels } from "./scan-flow/person-labels";
 import { useExplain, useExplainAgain, type Explain } from "./scan-flow/use-explain";
@@ -22,6 +23,8 @@ export type { ScanStatus } from "./scan-flow/view";
 export type ScanFlowEvents = {
   /** A prescription is on its way: a file was accepted, or a saved one was found. */
   onStart: () => void;
+  /** Who is signed in, or null. */
+  account: string | null;
   initialConversation?: api.ConversationResponse | null;
 };
 
@@ -89,6 +92,7 @@ function useRestore({ onStart, setScan, setSavedItems }: Restore) {
     });
     if (restored) onStart();
     const catchUp = () => {
+      void flushDeleteEverything();
       void flushPendingDeletes();
       void flushLabels();
     };
@@ -159,7 +163,7 @@ function useStartOver(generationRef: RefObject<number>, show: Show, clear: () =>
 }
 
 /** One prescription, from the chosen file to its explanation. */
-export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
+export function useScanFlow({ onStart, account, initialConversation }: ScanFlowEvents) {
   const [scan, setScan] = useState<api.Scan | null>(() => initialScanFrom(initialConversation));
   const [restart, setRestart] = useState(0);
   const { view, show } = useScanView(initialViewFrom(initialConversation));
@@ -173,7 +177,7 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
   }, [show]);
   const chosenLanguage = useSavedLanguage();
   const language: Language = chosenLanguage ?? "en-IN";
-  const { savedItems, setSavedItems } = useSavedItems();
+  const { savedItems, setSavedItems } = useSavedItems(account);
   const onSaved = useCallback(
     (copies: DeviceSavedPrescription[]) => setSavedItems((items) => withCopies(items, copies)),
     [setSavedItems],
@@ -214,18 +218,19 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
     setScan(null);
     dropPhoto();
   });
-  const saved = useSavedCopies({ scan, setScan, setSavedItems, show, generationRef, explain, dropPhoto, startOver });
+  const saved = useSavedCopies({ account, scan, setScan, setSavedItems, show, generationRef, explain, dropPhoto, startOver });
   /** Known before the list has loaded too, from this visit's choice or the opened conversation. */
   const personOf = (id: string): string | null =>
     savedItems.find((item) => item.id === id)?.person ??
     chosenPerson(id) ??
     initialConversation?.scans.find((entry) => entry.id === id)?.person ??
     null;
+  const deleteUnfinished = useDeleteUnfinished(account);
   const restartPolling = () => setRestart((value) => value + 1);
   const clearDuplicateNotice = useCallback(() => show({ duplicateNotice: null }), [show]);
 
   return {
-    ...view, scan, language, uploading, photo, photos, savedItems,
+    ...view, scan, language, uploading, photo, photos, savedItems, deleteUnfinished,
     setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, upload, startOver, personOf, ...saved,
     ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling, keepPhotoAgain }),
   };

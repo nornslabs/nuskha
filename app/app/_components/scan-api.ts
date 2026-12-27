@@ -181,6 +181,17 @@ export async function deleteScan(scan: Scan): Promise<boolean> {
   }
 }
 
+/** Deletes all that `account` had at `askedAt`. True once the server holds none of it. */
+export async function deleteEverything(account: string, askedAt: number): Promise<boolean> {
+  const response = await fetch("/api/conversations", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    // How long ago, not when: the phone's clock may be wrong.
+    body: JSON.stringify({ account, waitedMs: Math.max(0, Date.now() - askedAt) }),
+  });
+  return response.ok;
+}
+
 /** Saves who it is for. True once there is nothing left to send: saved, or never going to be. */
 export async function savePerson(id: string, person: string): Promise<boolean> {
   const response = await fetch(`/api/scan/${id}/person`, {
