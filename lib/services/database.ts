@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { isPhotoGone } from "@/lib/retention/limits";
+import { supabaseMedicineInfo } from "./database-medicine-info";
 import { supabaseRetention } from "./database-retention";
 import { camelKeys, check, IDS_PER_REQUEST, isMissingSchemaError, omit, parse, toRow, UUID, type Row } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
@@ -49,6 +50,7 @@ const medicineRows = (prescriptionId: string, medicines: Prescription["medicines
 
 export const supabaseDatabase: DatabaseService = {
   ...supabaseRetention,
+  ...supabaseMedicineInfo,
 
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
@@ -703,44 +705,6 @@ export const supabaseDatabase: DatabaseService = {
     check("find user scan by image hash", rxResult);
     const row = rxResult.data?.[0];
     return row ? toSavedPrescription(row) : null;
-  },
-
-  async findMedicineInfo(key) {
-    const result = await createAdminClient()
-      .from("medicine_info")
-      .select("key, name, uses, side_effects, food, patient_info")
-      .eq("key", key)
-      .maybeSingle();
-    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return null;
-    check("find medicine info", result);
-    if (!result.data) return null;
-    return {
-      key: String(result.data.key),
-      name: String(result.data.name),
-      uses: Array.isArray(result.data.uses) ? result.data.uses.map(String) : [],
-      sideEffects: Array.isArray(result.data.side_effects) ? result.data.side_effects.map(String) : [],
-      food: Array.isArray(result.data.food) ? result.data.food.map(String) : [],
-      patientInfo: Array.isArray(result.data.patient_info) ? result.data.patient_info.map(String) : [],
-    };
-  },
-
-  async saveMedicineInfo(record) {
-    const result = await createAdminClient()
-      .from("medicine_info")
-      .upsert(
-        {
-          key: record.key,
-          name: record.name,
-          uses: record.uses,
-          side_effects: record.sideEffects,
-          food: record.food,
-          patient_info: record.patientInfo,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "key" },
-      );
-    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
-    check("save medicine info", result);
   },
 
   async listMemoryFacts(userId, person) {

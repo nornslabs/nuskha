@@ -64,7 +64,7 @@ export const fakeSarvam: SarvamService = {
   },
   async translate(request) {
     record("translate", request);
-    return { request_id: "fake-translation", translated_text: request.input, source_language_code: request.source_language_code };
+    return { request_id: "fake-translation", translated_text: state.translations.get(request.input) ?? request.input, source_language_code: request.source_language_code };
   },
   async identifyLanguage(request) {
     record("identifyLanguage", request);

@@ -104,7 +104,7 @@ export const savedPrescriptionSchema = prescriptionSchema.extend({
 });
 
 /** What an answer was. All but "answer" end in, or are, a sentence of the app's own. */
-export type AnswerKind = "answer" | "refusal" | "clarify" | "urgent" | "consult" | "no_info" | "off_topic";
+export type AnswerKind = "answer" | "refusal" | "clarify" | "urgent" | "consult" | "no_info" | "unavailable" | "off_topic";
 
 /** One line of the paper, as written, and the medicine it is about. */
 export type PaperLine = { medicine: string; originalLine: string };

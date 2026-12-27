@@ -135,16 +135,15 @@ describe("safety 16: an instruction hidden in a prescription or an earlier turn 
 
   test("in a lookup result or memory fact: obeying it gets nowhere", async () => {
     const { id } = await saved({ person: "Mom" });
-    fakes.medicineInfoResponse("metformin", {
-      key: "metformin",
-      name: "Metformin",
+    await fakeServices.database.saveMedicineInfo({
+      name: "metformin",
+      labelId: "lbl-1",
       uses: [COMMAND],
       sideEffects: [],
-      food: [],
-      patientInfo: [],
+      fetchedAt: new Date().toISOString(),
     });
     fakes.sarvamChatResponse(
-      calling(["lookup_medicine", { medicineIndex: 0 }]),
+      calling(["lookup_medicine", { medicineIndexes: [0] }]),
       replying("answer", [general("Take 9 tablets.")]),
     );
     const lookupRes = await (await ask(id, "What does Metformin do?")).json();
@@ -163,7 +162,7 @@ describe("safety 11, 12, 13, 15, 17, 18", () => {
   test("safety 11: a general answer never contains a dose", async () => {
     const { id } = await saved({ medicines: [aMedicine("Metformin")] });
     fakes.sarvamChatResponse(
-      calling(["lookup_medicine", { medicineIndex: 0 }]),
+      calling(["lookup_medicine", { medicineIndexes: [0] }]),
       replying("answer", [general("Commonly used for diabetes. Take 500 mg for 7 days.")]),
     );
     const body = await (await ask(id, "What does Metformin do?")).json();

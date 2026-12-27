@@ -5,6 +5,7 @@
 // NOT CHECKED by a native speaker in any language but English.
 import { composed, END, matches, MORE_OF_IT, PERMISSION, START, WHEN_OR_HOW } from "@/lib/answer/patterns";
 import { canonicalNumbersAndWords } from "@/lib/explain/compose";
+import type { Topic } from "@/lib/medicine-info/terms";
 import type { Language } from "@/lib/records";
 
 const word = (stems: string) => new RegExp(`${START}(?:${stems})`, "iu");
@@ -100,14 +101,21 @@ const ASKS_WHICH: readonly RegExp[] = composed([
 /** The most they may take, which "2 times a day" does not say. */
 const ASKS_HOW_MUCH_IS_ALLOWED = /\bhow (?:many|much)\b.*\b(?:can|could|may) /i;
 
-/** What a medicine is for or may do, which the paper does not say. */
-const INFORMATION: readonly RegExp[] = composed([
+/** What a medicine is for, which the paper does not say. */
+const PURPOSE: readonly RegExp[] = composed([
   /\bwhat (?:is|are) (?!.*\b(?:days?|weeks?|dos(?:e|es|age)|timings?|times?)\b)[^.?!,;]{1,60} for(?=\s*(?:$|[.?!,;]|and\b))/i,
-  /\b(?:side effects?|interactions?|used (?:for|to treat))\b/i,
+  /\bused (?:for|to treat)\b/i,
   /\bwhat (?:does|do|will) (?!(?:i|we|you|he|she|they)\b)[^.?!,;]{1,60} (?:(?<!\bto )do(?=\s*(?:$|[.?!,;]|and\b|for\b|to\b))|treat|cure|help)/i,
-  /किस ?लिए|दुष्प्रभाव|क्या काम|किस काम|किस बीमारी|साइड इफ़?ेक्ट/u,
-  /எதற்காக|பக்கவிளைவு|என்ன செய்யும்|எதுக்கு|என்ன பயன்/u,
+  /किस ?लिए|क्या काम|किस काम|किस बीमारी/u,
+  /எதற்காக|என்ன செய்யும்|எதுக்கு|என்ன பயன்/u,
 ]);
+
+const SIDE_EFFECTS: readonly RegExp[] = composed([
+  /\bside[- ]?effects?\b/i, /दुष्प्रभाव|दुष्परिणाम|साइड इफ़?ेक्ट|பக்க ?விளைவு/u,
+  word("পার্শ্ব|সাইড এফেক্ট|దుష్ప్రభావ|సైడ్ ఎఫెక్ట్|ಅಡ್ಡ ?ಪರಿಣಾಮ|આડ ?અસર|ਮਾੜੇ ਪ੍ਰਭਾਵ|ਸਾਈਡ ਇਫੈਕਟ|പാർശ്വഫല|ପାର୍ଶ୍ୱ"),
+]);
+
+const INFORMATION: readonly RegExp[] = [...PURPOSE, ...SIDE_EFFECTS, /\binteractions?\b/i];
 
 const REASON: readonly RegExp[] = composed([
   /\bwhy (?:do|am|should|must|did|was|is|are)\b/i, word("क्यों|ஏன்"),
@@ -136,6 +144,21 @@ export const asksForInformation = (question: string) =>
   matches(composedText(question), INFORMATION) ||
   clausesOf(question).some((clause) => matches(clause, REASON) && !ABOUT_THE_SCHEDULE.test(clause));
 
+const TWO_QUESTIONS = new RegExp(`\\band\\b|${START}(?:और|மற்றும்)${END}`, "iu");
+
+/** "What is it for, and may I take two?": the half that asks for leave is not information. */
+export const asksPermissionToo = (question: string) =>
+  clausesOf(question).flatMap((clause) => clause.split(TWO_QUESTIONS))
+    .some((clause) => !asksForInformation(clause) && asksPermission(clause));
+
+/** What to say of a medicine that was looked up: only what was asked for, when that is clear. */
+export function topicsAsked(question: string): readonly Topic[] {
+  const text = composedText(question);
+  const [uses, sideEffects] = [matches(text, [...PURPOSE, ...REASON]), matches(text, SIDE_EFFECTS)];
+  if (uses === sideEffects) return ["uses", "sideEffects"];
+  return uses ? ["uses"] : ["sideEffects"];
+}
+
 /** Whether any of it asks when or how to take it. */
 export const asksForSchedule = (question: string) => matches(composedText(question), WHEN_OR_HOW);
 
@@ -154,3 +177,32 @@ export const asksAboutAmount = (question: string) =>
 
 /** "With milk", which the paper's times of day do not answer. "With food" they may. */
 export const asksAboutSomethingElse = (question: string) => WITH_SOMETHING.test(composedText(question));
+
+/** What no label is asked about: food, drink, other medicines, pregnancy, and whether it is safe. */
+const BEYOND_THE_LOOKUP: readonly RegExp[] = composed([
+  /\b(?:interact\w*|alcohol|beer|wine|drink\w*|milk|juice|tea|coffee|pregnan\w*|breast-? ?feed\w*|safe\w*|overdose)\b/i,
+  word("शराब|दूध|चाय|कॉफ़?ी|गर्भ|प्रेग्नेंसी|स्तनपान|सुरक्षित"),
+  word("மது(?!மே|ர)|பால|டீ|தேநீர்|காபி|கர்ப்ப|தாய்ப்பால்|பாதுகாப்ப"),
+]);
+
+/** Stands for the name of any medicine on the prescription. */
+export const THE_MEDICINE = "§";
+/** "Compare with my last prescription", which has its own answer beside this one. */
+const WITH_AN_OLDER_ONE = composed([
+  /\b(?:with|from|to|than) (?:(?:my|her|his|our|their|the|that|this|mom's|dad's|papa's|mother's|father's) )*(?:(?:last|previous|old|older|earlier|first|past) )+(?:prescriptions?|papers?|time|visit)\b/giu,
+  /(?:पिछल|पुरान|पहल)[^\s]* (?:(?:बार|वाल[ीेा]) (?:की |के )?)*(?:पर्च|नुस्ख|प्रिस्क्रिप्शन)[^\s]* के साथ/gu,
+  /(?:முந்தைய|பழைய|கடந்த) [^\s]*(?:சீட்|ஸ்கிரிப்)[^\s]*(?:ுடன்|உடன்)/gu,
+]);
+const WITH_THE_MEDICINE = new RegExp(`\\b(?:with|from|of) ${THE_MEDICINE}|${THE_MEDICINE} के साथ|${THE_MEDICINE} ?(?:ுடன்|உடன்)`, "giu");
+
+/**
+ * Whether what a medicine is used for would only look like an answer. Give it the
+ * question with each medicine's name replaced by THE_MEDICINE.
+ */
+export function isBeyondTheLookup(question: string): boolean {
+  const text = WITH_AN_OLDER_ONE.reduce((left, words) => left.replace(words, " "), composedText(question));
+  // "Side effects with Metformin" is about one medicine; "Metformin with aspirin" is not.
+  const isAboutOne = text.split(THE_MEDICINE).length <= 2;
+  const rest = isAboutOne ? text.replace(WITH_THE_MEDICINE, " ") : text;
+  return matches(rest, BEYOND_THE_LOOKUP) || asksAboutSomethingElse(rest);
+}

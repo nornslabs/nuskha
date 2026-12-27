@@ -4,6 +4,7 @@
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
 import type { MemorySuggestion } from "@/lib/agent/memory";
+import type { AskProgress } from "@/lib/answer/progress";
 import type { AnswerKind, AnswerPart, Language, OfferedAction, PaperLine } from "@/lib/records";
 import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
@@ -44,6 +45,8 @@ export type Turn = Reply & { id: number; from: "patient" | "nuskha" };
 type Conversation = {
   turns: readonly Turn[];
   pending: boolean;
+  /** What the server says it is doing about the pending question, once it says. */
+  progress: AskProgress | null;
   error: string | null;
   /** A new answer that no screen has spoken or passed over yet. */
   unheard: number | null;
@@ -149,7 +152,7 @@ function renumberTurns(turns: readonly Turn[]): Turn[] {
   return turns.map((turn, index) => ({ ...turn, id: index + 1 }));
 }
 
-const blank = (turns: readonly Turn[]): Conversation => ({ turns, pending: false, error: null, unheard: null });
+const blank = (turns: readonly Turn[]): Conversation => ({ turns, pending: false, progress: null, error: null, unheard: null });
 
 function update(key: string, change: (old: Conversation) => Partial<Conversation>, seed: readonly Turn[] = []) {
   const old = conversations.get(key) ?? blank(seed);
@@ -175,7 +178,7 @@ type Question = {
   seed: readonly Turn[];
   text: string;
   language: Language;
-  answer: () => Promise<Reply>;
+  answer: (onProgress: (progress: AskProgress) => void) => Promise<Reply>;
 };
 
 /** Adds the question at once and the answer when it arrives. */
@@ -187,26 +190,29 @@ export async function sendQuestion({ key, seed, text, language, answer }: Questi
     (old) => ({
       turns: withTurn(old.turns, { from: "patient", text: question, language, sources: [], load: null }),
       pending: true,
+      progress: null,
       error: null,
     }),
     seed,
   );
   try {
-    const reply = await answer();
+    const reply = await answer((progress) => {
+      if (conversations.has(key)) update(key, () => ({ progress }));
+    });
     // Deleted while it was on its way.
     if (!conversations.has(key)) return;
     update(key, (old) => {
       const turns = withTurn(old.turns, { ...reply, from: "nuskha" });
       // With no conversation on screen, a late answer stays silent.
       const unheard = reply.load && listeners.size > 0 ? turns.length : null;
-      return { turns, pending: false, unheard, error: reply.load ? null : TEXT.chat.noSpeech };
+      return { turns, pending: false, progress: null, unheard, error: reply.load ? null : TEXT.chat.noSpeech };
     });
   } catch (error) {
     if (!conversations.has(key)) return;
     // The connection went while it was on its way: back in the box, to send again (R8.17).
     if (!navigator.onLine) keepDraft(key, question);
     const missing = error instanceof Error && error.message === "not_found";
-    update(key, () => ({ pending: false, error: missing ? TEXT.chat.addFirst : TEXT.chat.failed }));
+    update(key, () => ({ pending: false, progress: null, error: missing ? TEXT.chat.addFirst : TEXT.chat.failed }));
   }
 }
 

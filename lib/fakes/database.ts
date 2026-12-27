@@ -38,6 +38,16 @@ export const fakeDatabase: DatabaseService = {
     return allowed ? { allowed } : { allowed, retryAfterMs: Math.min(...held) - now };
   },
 
+  async findMedicineInfo(name) {
+    await respond("database");
+    return structuredClone(state.medicineInfo.get(name) ?? null);
+  },
+
+  async saveMedicineInfo(record) {
+    await respond("database");
+    state.medicineInfo.set(record.name, structuredClone(record));
+  },
+
   async savePrescription(record) {
     await respond("database");
     // As in the real one, messages are saved only through addMessage.
@@ -593,16 +603,6 @@ export const fakeDatabase: DatabaseService = {
       }
     }
     return null;
-  },
-
-  async findMedicineInfo(key) {
-    await respond("database");
-    return structuredClone(state.medicineInfo.get(key) ?? null);
-  },
-
-  async saveMedicineInfo(record) {
-    await respond("database");
-    state.medicineInfo.set(record.key, structuredClone(record));
   },
 
   async listMemoryFacts(userId, person) {
