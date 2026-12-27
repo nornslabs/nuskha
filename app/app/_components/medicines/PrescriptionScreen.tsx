@@ -90,7 +90,7 @@ export function useShown(): Shown | null {
 
   const { scan, explanation } = flow;
   if (!scan || !explanation) return null;
-  return fromReal(scan, explanation, flow.savedItems.find(({ id }) => id === scan.id)?.person);
+  return fromReal(scan, explanation, flow.personOf(scan.id));
 }
 
 /** Where to be with nothing to show: still being read, for example after a reload, or nothing at all. */
