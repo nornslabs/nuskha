@@ -22,7 +22,7 @@ const MODELS = {
   answer: "sarvam-105b-conversations",
   speak: "bulbul:v4-flash",
   listen: "saaras:v4",
-  translate: "sarvam-translate:v1",
+  translate: "mayura:v1",
 } as const;
 
 /** R1.11, counted across every server instance. */
@@ -91,7 +91,7 @@ export function transliterate(request: TransliterateRequest) {
 export function translate(request: TranslateRequest) {
   return attempt(
     "translate",
-    () => sarvam().translate({ model: MODELS.translate, ...request }, options),
+    () => sarvam().translate({ ...request, model: MODELS.translate }, options),
   );
 }
 

@@ -250,7 +250,7 @@ async function ensureLanguage(text: string, language: Language): Promise<string>
       input: text,
       source_language_code: "en-IN",
       target_language_code: language,
-      model: "sarvam-translate:v1",
+      model: "mayura:v1",
     });
     return reply.translated_text.trim() || text;
   } catch {
