@@ -1,6 +1,7 @@
 import "server-only";
 import { comparePrescriptions, type PrescriptionComparison } from "@/lib/scan/compare";
 import type { SavedPrescription } from "@/lib/records";
+import type { ScanPageSummary } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
@@ -15,6 +16,7 @@ export type LoadedConversationScan = {
   safetyLine: string | null;
   medicines: SavedPrescription["medicines"];
   notSurePrescription: boolean;
+  pages: ScanPageSummary[];
   turns: ScanTurnRecord[];
 };
 
@@ -36,7 +38,11 @@ export async function loadConversationForUser(
 
   const scans = await database.listConversationScans(conversationId);
   const ownedScans = scans.filter((rx) => !rx.userId || rx.userId === userId);
-  const allTurns = await database.listScanTurnsForScans(ownedScans.map((rx) => rx.id));
+  const scanIds = ownedScans.map((rx) => rx.id);
+  const [allTurns, pagesByScan] = await Promise.all([
+    database.listScanTurnsForScans(scanIds),
+    database.listScanPageSummariesForScans(scanIds),
+  ]);
   const turnsByScan = new Map<string, ScanTurnRecord[]>();
   for (const turn of allTurns) {
     const list = turnsByScan.get(turn.scanId) ?? [];
@@ -55,6 +61,7 @@ export async function loadConversationForUser(
     safetyLine: rx.safetyLine,
     medicines: rx.medicines,
     notSurePrescription: rx.notSurePrescription,
+    pages: pagesByScan[rx.id] ?? [],
     turns: turnsByScan.get(rx.id) ?? [],
   }));
 

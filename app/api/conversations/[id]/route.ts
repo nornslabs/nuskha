@@ -32,7 +32,11 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const allTurns = await database.listScanTurnsForScans(scans.map((rx) => rx.id));
+  const scanIds = scans.map((rx) => rx.id);
+  const [allTurns, pagesByScan] = await Promise.all([
+    database.listScanTurnsForScans(scanIds),
+    database.listScanPageSummariesForScans(scanIds),
+  ]);
   const turnsByScan = new Map<string, typeof allTurns>();
   for (const turn of allTurns) {
     const list = turnsByScan.get(turn.scanId) ?? [];
@@ -51,6 +55,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     safetyLine: rx.safetyLine,
     medicines: rx.medicines,
     notSurePrescription: rx.notSurePrescription,
+    pages: pagesByScan[rx.id] ?? [],
     turns: turnsByScan.get(rx.id) ?? [],
   }));
 

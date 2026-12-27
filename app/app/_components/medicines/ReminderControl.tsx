@@ -61,8 +61,6 @@ export function ReminderControl({ scan }: { scan: Scan | null }) {
   useEffect(() => {
     if (!scanId) return;
     let active = true;
-    const cached = reminderCache.get(scanId);
-    if (cached) setReminders(cached);
     void prefetchReminders(scan).then((list) => {
       if (active) setReminders(list);
     });

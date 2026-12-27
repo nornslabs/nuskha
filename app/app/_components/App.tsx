@@ -2,6 +2,7 @@
 
 import { useEffect, createElement, type ComponentType } from "react";
 import { Haze } from "@/components/design/Haze";
+import { TEXT } from "@/lib/text";
 import { goToReading, useEntry } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useKeepErrorClips } from "../_audio/error-clips";
@@ -76,6 +77,22 @@ export function App({
 
   return (
     <AppContext value={{ entry, flow, isSignedIn, initialConversation }}>
+      {flow.duplicateNotice && (
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-line bg-card px-4 py-2 text-label shadow-lg"
+        >
+          <span>{flow.duplicateNotice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={flow.clearDuplicateNotice}
+            className="text-ink-secondary hover:text-ink"
+          >
+            {TEXT.scan.dismissSymbol}
+          </button>
+        </div>
+      )}
       <div className="flex flex-1">
         {/* A first visit has only the language to choose, so nowhere else to go. */}
         {wide && language !== undefined && !firstVisit && <SideMenu />}

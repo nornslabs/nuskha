@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReminderRecord } from "@/lib/calls/types";
 import type { Medicine, Prescription } from "@/lib/records";
-import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
+import type { ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
 import { respond, state } from "./state";
 
@@ -59,6 +59,7 @@ export const fakeDatabase: DatabaseService = {
     state.prescriptions.delete(id);
     state.messages.delete(id);
     state.scanWorkflows.delete(id);
+    state.scanPages.delete(id);
     state.scanLeases.delete(id);
     for (const [token, link] of state.shareLinks) {
       if (link.prescriptionId === id) state.shareLinks.delete(token);
@@ -441,5 +442,70 @@ export const fakeDatabase: DatabaseService = {
     };
     state.prefs.set(userId, structuredClone(record));
     return structuredClone(record);
+  },
+
+  async createScanPages(pages) {
+    await respond("database");
+    if (pages.length === 0) return;
+    const scanId = pages[0].scanId;
+    const existing = state.scanPages.get(scanId) ?? [];
+    state.scanPages.set(scanId, structuredClone([...existing, ...pages]));
+  },
+
+  async listScanPages(scanId) {
+    await respond("database");
+    const pages = state.scanPages.get(scanId) ?? [];
+    return structuredClone([...pages].sort((a, b) => a.pageIndex - b.pageIndex));
+  },
+
+  async listScanPageSummariesForScans(scanIds) {
+    await respond("database");
+    const out: Record<string, ScanPageSummary[]> = {};
+    for (const scanId of scanIds) {
+      const pages = [...(state.scanPages.get(scanId) ?? [])].sort((a, b) => a.pageIndex - b.pageIndex);
+      out[scanId] = pages.map((p) => ({
+        page_index: p.pageIndex,
+        status: p.status,
+        doc_type: p.docType,
+        error: p.error,
+      }));
+    }
+    return out;
+  },
+
+  async listUserConversationCounts(userId) {
+    await respond("database");
+    const counts: Record<string, number> = {};
+    for (const rx of state.prescriptions.values()) {
+      if (rx.userId === userId && rx.status === "ready" && rx.conversationId) {
+        counts[rx.conversationId] = (counts[rx.conversationId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  },
+
+  async updateScanPage(scanId, pageIndex, patch) {
+    await respond("database");
+    const pages = state.scanPages.get(scanId) ?? [];
+    const idx = pages.findIndex((p) => p.pageIndex === pageIndex);
+    if (idx === -1) return;
+    pages[idx] = structuredClone({ ...pages[idx], ...patch });
+    state.scanPages.set(scanId, pages);
+  },
+
+  async findUserScanByImageHash(userId, hashes) {
+    await respond("database");
+    if (!userId || hashes.length === 0) return null;
+    const hashSet = new Set(hashes);
+    const userScans = [...state.prescriptions.values()]
+      .filter((rx) => rx.userId === userId && rx.status !== "failed" && rx.status !== "rejected")
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    for (const rx of userScans) {
+      const pages = state.scanPages.get(rx.id) ?? [];
+      if (pages.some((page) => hashSet.has(page.imageHash))) {
+        return structuredClone({ ...rx, messages: [...(state.messages.get(rx.id) ?? [])] });
+      }
+    }
+    return null;
   },
 };

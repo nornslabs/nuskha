@@ -14,7 +14,37 @@ export const scanWorkflowStateSchema = z.strictObject({
   lastProgressAt: z.iso.datetime({ offset: true }),
   /** Read with the medicines. Scans made before this was kept have none. */
   paper: paperSchema.optional(),
+  multiPage: z.boolean().optional(),
+  pageGateJobs: z.record(z.string(), z.string()).optional(),
+  pageReadJobs: z.record(z.string(), z.string()).optional(),
+  currentReadPageIndex: z.number().int().nonnegative().nullable().optional(),
 });
+
+export type ScanPageStatus = "queued" | "classified" | "extracted" | "skipped" | "failed";
+
+export type ScanPageRecord = {
+  id: string;
+  scanId: string;
+  pageIndex: number;
+  imageUrl: string;
+  imageHash: string;
+  docType: string | null;
+  classifyConfidence: number | null;
+  classificationStatus: string | null;
+  status: ScanPageStatus;
+  extracted: unknown | null;
+  annotations: unknown | null;
+  error: string | null;
+  createdAt: string;
+};
+
+export type ScanPageSummary = {
+  page_index: number;
+  status: ScanPageStatus;
+  doc_type: string | null;
+  error: string | null;
+  not_sure?: boolean;
+};
 
 export type ScanWorkflowState = z.infer<typeof scanWorkflowStateSchema>;
 
@@ -25,6 +55,7 @@ export type ScanWorkflowRecord = {
 
 export type ScanResult = {
   id: string;
+  scan_id?: string;
   conversationId?: string | null;
   secret?: string;
   status: Prescription['status'];
@@ -34,6 +65,9 @@ export type ScanResult = {
   summary: string | null;
   medicines: Prescription['medicines'];
   timedOut: boolean;
+  duplicate?: boolean;
+  duplicates_removed?: number;
+  pages?: ScanPageSummary[];
   turns?: ScanTurnRecord[];
   explanation?: {
     language: Prescription['language'];

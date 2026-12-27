@@ -112,7 +112,7 @@ export default function NotPrescription() {
                 role="status"
                 className="text-label inline-flex rounded-full border border-warning bg-tint px-3 py-1 font-semibold text-warning"
               >
-                Stopped before reading — not a prescription
+                {TEXT.scan.stoppedNotPrescription}
               </p>
             </div>
           )

@@ -2,7 +2,7 @@ import type { SarvamAIClient } from "sarvamai";
 
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import type { Message, Prescription, SavedPrescription, ShareLink } from "@/lib/records";
-import type { ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
+import type { ScanPageRecord, ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 
 export type Service = {
   /** Resolves if the service answers with our credentials, rejects if not. */
@@ -148,6 +148,12 @@ export type DatabaseService = Service & {
   listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
   upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
+  createScanPages(pages: ScanPageRecord[]): Promise<void>;
+  listScanPages(scanId: string): Promise<ScanPageRecord[]>;
+  listScanPageSummariesForScans(scanIds: string[]): Promise<Record<string, ScanPageSummary[]>>;
+  listUserConversationCounts(userId: string): Promise<Record<string, number>>;
+  updateScanPage(scanId: string, pageIndex: number, patch: Partial<ScanPageRecord>): Promise<void>;
+  findUserScanByImageHash(userId: string, hashes: string[]): Promise<SavedPrescription | null>;
   hasFamilyCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;
   countFamilyCallAttemptsBetween(prescriptionId: string, startIso: string, endIso: string): Promise<number>;
   hasPatientCallAttemptBetween(prescriptionId: string, startIso: string, endIso: string): Promise<boolean>;

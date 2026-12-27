@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import classifyConfig from "@/config/classify-categories.json";
 import extractionSchema from "@/config/extract-schema.json";
 import type { SarvamAIClient } from "sarvamai";
@@ -9,19 +9,30 @@ import { getServices } from "@/lib/services";
 import { jobResults, jobStatus, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
 import { TEXT } from "@/lib/text";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
-import { gateDecision } from "./gate";
+import { classifyPageResult, gateDecision } from "./gate";
 import { prepareDocument, ScanInputError } from "./document";
 import { medicinesFromExtraction } from "./medicine";
+import { mergePageMedicines, mergePagePapers, type PageMedicines } from "./merge";
 import { paperFromExtraction } from "./paper";
-import type { ScanResult, ScanWorkflowState } from "./types";
+import type { PreparedDocument, ScanPageRecord, ScanPageSummary, ScanResult, ScanWorkflowState } from "./types";
 
 const LEASE_SECONDS = 90;
+const MAX_PAGES = 5;
+const MAX_PARALLEL_CLASSIFY = 3;
 const PHOTO_RETENTION_MS = 24 * 60 * 60 * 1_000;
 const TERMINAL_PROVIDER_STATES = new Set(["completed", "partially_completed", "failed", "rejected", "cancelled"]);
 type ClassifyConfig = NonNullable<Parameters<SarvamAIClient["docAi"]["classify"]>[0]["request"]["config"]>;
 
 export class ScanRequestError extends Error {
-  constructor(readonly code: "file_required" | "bad_language" | "bad_person" | "invalid_confirmation" | "retry_not_available") {
+  constructor(
+    readonly code:
+      | "file_required"
+      | "too_many_pages"
+      | "bad_language"
+      | "bad_person"
+      | "invalid_confirmation"
+      | "retry_not_available",
+  ) {
     super(code);
     this.name = "ScanRequestError";
   }
@@ -37,9 +48,29 @@ function emptyMedicine(): Medicine[] {
   return [];
 }
 
-function resultFor(prescription: SavedPrescription, state: ScanWorkflowState, timedOut = false): ScanResult {
+function sha256Hex(data: Uint8Array): string {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+function toPageSummaries(pages: ScanPageRecord[]): ScanPageSummary[] {
+  return pages.map((page) => ({
+    page_index: page.pageIndex,
+    status: page.status,
+    doc_type: page.docType,
+    error: page.error,
+    ...(page.error === TEXT.scan.pageUncertainBanner ? { not_sure: true } : {}),
+  }));
+}
+
+function resultFor(
+  prescription: SavedPrescription,
+  state: ScanWorkflowState,
+  timedOut = false,
+  pages?: ScanPageRecord[],
+): ScanResult {
   return {
     id: prescription.id,
+    scan_id: prescription.id,
     conversationId: prescription.conversationId ?? null,
     status: prescription.status,
     notSurePrescription: prescription.notSurePrescription,
@@ -48,6 +79,7 @@ function resultFor(prescription: SavedPrescription, state: ScanWorkflowState, ti
     summary: prescription.summary,
     medicines: prescription.medicines,
     timedOut,
+    ...(pages && pages.length > 0 ? { pages: toPageSummaries(pages) } : {}),
   };
 }
 
@@ -59,8 +91,12 @@ function timedOut(prescription: SavedPrescription, state: ScanWorkflowState): bo
   return !isTerminal(prescription.status) && Date.now() - Date.parse(state.lastProgressAt) >= 60_000;
 }
 
-function statusResult(prescription: SavedPrescription, state: ScanWorkflowState): ScanResult {
-  return resultFor(prescription, state, timedOut(prescription, state));
+function statusResult(
+  prescription: SavedPrescription,
+  state: ScanWorkflowState,
+  pages?: ScanPageRecord[],
+): ScanResult {
+  return resultFor(prescription, state, timedOut(prescription, state), pages);
 }
 
 function fileName(contentType: string, firstPageOnly: boolean): string {
@@ -68,8 +104,37 @@ function fileName(contentType: string, firstPageOnly: boolean): string {
   return "prescription.jpg";
 }
 
+function pageStoragePath(id: string, pageIndex: number, contentType: string, singleLegacy: boolean): string {
+  const ext = contentType === "application/pdf" ? "pdf" : "jpg";
+  if (singleLegacy && pageIndex === 0) {
+    return `prescriptions/${id}/${contentType === "application/pdf" ? "source.pdf" : "photo.jpg"}`;
+  }
+  return `prescriptions/${id}/pages/${pageIndex}.${ext}`;
+}
+
+const userUploadTail = new Map<string, Promise<unknown>>();
+
+async function withUserUploadLock<T>(userId: string | null, fn: () => Promise<T>): Promise<T> {
+  if (!userId) return fn();
+  const prev = userUploadTail.get(userId) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.catch(() => {}).then(() => gate);
+  userUploadTail.set(userId, tail);
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (userUploadTail.get(userId) === tail) userUploadTail.delete(userId);
+  }
+}
+
 export async function createScan(input: {
-  file: File;
+  file?: File;
+  files?: File[];
   language?: string | null;
   person?: string | null;
   conversationId?: string | null;
@@ -81,13 +146,64 @@ export async function createScan(input: {
   const person = input.person || null;
   if (person && !PEOPLE.has(person as ScanPerson)) throw new ScanRequestError("bad_person");
 
-  const prepared = await prepareDocument(input.file);
+  const rawFiles = input.files && input.files.length > 0
+    ? input.files
+    : input.file ? [input.file] : [];
+  if (rawFiles.length === 0) throw new ScanRequestError("file_required");
+  if (rawFiles.length > MAX_PAGES) throw new ScanRequestError("too_many_pages");
+
+  const preparedList: Array<{ prepared: PreparedDocument; hash: string }> = [];
+  const seenHashes = new Set<string>();
+  let duplicatesRemoved = 0;
+
+  for (const rawFile of rawFiles) {
+    const prepared = await prepareDocument(rawFile);
+    const hash = sha256Hex(prepared.data);
+    if (seenHashes.has(hash)) {
+      duplicatesRemoved += 1;
+      continue;
+    }
+    seenHashes.add(hash);
+    preparedList.push({ prepared, hash });
+  }
+
+  const services = getServices();
+  const userId = input.userId?.trim() || null;
+
+  return withUserUploadLock(userId, async () => {
+  if (userId) {
+    const existing = await services.database.findUserScanByImageHash(
+      userId,
+      preparedList.map((item) => item.hash),
+    );
+    if (existing) {
+      const pages = await services.database.listScanPages(existing.id);
+      return {
+        id: existing.id,
+        scan_id: existing.id,
+        conversationId: existing.conversationId ?? null,
+        status: existing.status,
+        notSurePrescription: existing.notSurePrescription,
+        firstPageOnly: false,
+        partial: false,
+        summary: existing.summary,
+        medicines: existing.medicines,
+        timedOut: false,
+        duplicate: true,
+        duplicates_removed: duplicatesRemoved,
+        ...(pages.length > 0 ? { pages: toPageSummaries(pages) } : {}),
+      };
+    }
+  }
+
   const id = randomUUID();
   const secret = randomBytes(32).toString("base64url");
-  const photoPath = `prescriptions/${id}/${prepared.contentType === "application/pdf" ? "source.pdf" : "photo.jpg"}`;
-  const services = getServices();
+  const isSingleLegacy = !input.files && preparedList.length === 1;
+  const multiPage = !isSingleLegacy;
+  const firstPageOnly = preparedList.some((item) => item.prepared.firstPageOnly);
+  const primaryPath = pageStoragePath(id, 0, preparedList[0].prepared.contentType, isSingleLegacy);
+
   const requestedConvId = input.conversationId?.trim() || null;
-  const userId = input.userId?.trim() || null;
   let conversationId: string | undefined;
   try {
     const existingConv = requestedConvId ? await services.database.findConversation(requestedConvId) : null;
@@ -106,11 +222,13 @@ export async function createScan(input: {
       throw error;
     }
   }
+
+  const now = new Date().toISOString();
   const prescription: Prescription = {
     id,
     ...(conversationId ? { conversationId } : {}),
     ...(userId ? { userId } : {}),
-    createdAt: new Date().toISOString(),
+    createdAt: now,
     secretHash: hashSecret(secret),
     person: person as ScanPerson | null,
     language: language as Language,
@@ -120,32 +238,67 @@ export async function createScan(input: {
     explanationSummary: null,
     safetyLine: SAFETY_LINE_BY_LANGUAGE[language as Language],
     notSurePrescription: false,
-    photoPath,
+    docType: null,
+    photoPath: primaryPath,
   };
   const state: ScanWorkflowState = {
-    firstPageOnly: prepared.firstPageOnly,
+    firstPageOnly,
     gateJobId: null,
     readJobId: null,
     gateRequestKey: randomUUID(),
     readRequestKey: randomUUID(),
     confirmedReadAnyway: false,
     partial: false,
-    lastProgressAt: new Date().toISOString(),
+    lastProgressAt: now,
+    ...(multiPage ? { multiPage: true, pageGateJobs: {}, pageReadJobs: {}, currentReadPageIndex: null } : {}),
   };
 
-  await services.storage.save(photoPath, prepared.data, prepared.contentType, { ttlDays: 1 });
+  const savedPaths: string[] = [];
+  const pageRecords: ScanPageRecord[] = [];
   try {
+    for (let index = 0; index < preparedList.length; index += 1) {
+      const { prepared, hash } = preparedList[index];
+      const path = pageStoragePath(id, index, prepared.contentType, isSingleLegacy);
+      await services.storage.save(path, prepared.data, prepared.contentType, { ttlDays: 1 });
+      savedPaths.push(path);
+      pageRecords.push({
+        id: randomUUID(),
+        scanId: id,
+        pageIndex: index,
+        imageUrl: path,
+        imageHash: hash,
+        docType: null,
+        classifyConfidence: null,
+        classificationStatus: null,
+        status: "queued",
+        extracted: null,
+        annotations: null,
+        error: null,
+        createdAt: now,
+      });
+    }
     await services.database.savePrescription(prescription);
     await services.database.createScanWorkflow({ prescriptionId: id, state });
+    await services.database.createScanPages(pageRecords);
   } catch (error) {
-    await services.storage.delete(photoPath).catch((cleanupError: unknown) => {
-      console.error(`scan: upload cleanup failed (${errorCode(cleanupError)})`);
-    });
+    await Promise.all(
+      savedPaths.map((path) =>
+        services.storage.delete(path).catch((cleanupError: unknown) => {
+          console.error(`scan: upload cleanup failed (${errorCode(cleanupError)})`);
+        }),
+      ),
+    );
     await services.database.deletePrescription(id).catch(() => {});
     throw error;
   }
 
-  return { ...resultFor({ ...prescription, messages: [] }, state), secret };
+  return {
+    ...resultFor({ ...prescription, messages: [] }, state, false, pageRecords),
+    secret,
+    duplicate: false,
+    duplicates_removed: duplicatesRemoved,
+  };
+  });
 }
 
 async function loadAuthorizedScan(id: string, secret: string | null, userId?: string | null) {
@@ -157,12 +310,16 @@ async function loadAuthorizedScan(id: string, secret: string | null, userId?: st
   return workflow ? { services, prescription, state: workflow.state } : null;
 }
 
-async function getFile(services: ReturnType<typeof getServices>, prescription: SavedPrescription) {
-  if (!prescription.photoPath) throw new Error("scan_file_missing");
-  const stored = await services.storage.read(prescription.photoPath);
+async function getFileAtPath(services: ReturnType<typeof getServices>, path: string) {
+  const stored = await services.storage.read(path);
   if (!stored) throw new Error("scan_file_missing");
   const data = new Uint8Array(await new Response(stored.body).arrayBuffer());
   return { data, filename: fileName(stored.contentType, stored.contentType === "application/pdf"), contentType: stored.contentType };
+}
+
+async function getFile(services: ReturnType<typeof getServices>, prescription: SavedPrescription) {
+  if (!prescription.photoPath) throw new Error("scan_file_missing");
+  return getFileAtPath(services, prescription.photoPath);
 }
 
 async function deletePhotoIfPossible(
@@ -195,16 +352,18 @@ async function saveStep(
 async function finishFailure(
   scan: Awaited<ReturnType<typeof loadAuthorizedScan>> & {},
   leaseToken: string,
+  message: string = TEXT.scan.readFailed,
 ): Promise<ScanResult> {
   if (!scan) throw new Error("scan_not_found");
   const cleaned = await deletePhotoIfPossible(scan.services, scan.prescription);
   const failed: SavedPrescription = {
     ...cleaned,
     status: "failed",
-    summary: TEXT.scan.readFailed,
+    summary: message,
   };
   const saved = await saveStep(scan.services, scan.prescription.id, leaseToken, scan.state, failed);
-  return statusResult(saved, scan.state);
+  const pages = await scan.services.database.listScanPages(scan.prescription.id);
+  return statusResult(saved, scan.state, pages);
 }
 
 function terminalSummary(state: ScanWorkflowState, partial: boolean, medicines: Medicine[]): string | null {
@@ -236,7 +395,8 @@ async function startGateStep(
   }, state.gateRequestKey);
   const nextState = { ...state, gateJobId: job.job_id, lastProgressAt: new Date().toISOString() };
   const updated = { ...prescription, status: "checking" as const };
-  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, updated), nextState);
+  const pages = await services.database.listScanPages(prescription.id);
+  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, updated), nextState, pages);
 }
 
 async function pollGateStep(
@@ -255,14 +415,31 @@ async function pollGateStep(
 
   const results = await jobResults(state.gateJobId);
   const decision = gateDecision(results);
+  const pageClass = classifyPageResult(results, 0);
   if (!decision.accepted) {
+    await services.database.updateScanPage(prescription.id, 0, {
+      status: "skipped",
+      docType: pageClass.docType,
+      classifyConfidence: pageClass.confidence,
+      classificationStatus: pageClass.classificationStatus,
+      error: pageClass.skipReason,
+    });
     const rejected: SavedPrescription = {
       ...prescription,
       status: "rejected",
+      docType: pageClass.docType,
       summary: [state.firstPageOnly ? TEXT.scan.firstPageOnly : null, decision.message].filter(Boolean).join(" "),
     };
-    return statusResult(await saveStep(services, prescription.id, leaseToken, state, rejected), state);
+    const pages = await services.database.listScanPages(prescription.id);
+    return statusResult(await saveStep(services, prescription.id, leaseToken, state, rejected), state, pages);
   }
+
+  await services.database.updateScanPage(prescription.id, 0, {
+    status: "classified",
+    docType: "Prescription",
+    classifyConfidence: pageClass.confidence,
+    classificationStatus: pageClass.classificationStatus,
+  });
 
   const nextState = {
     ...state,
@@ -272,10 +449,12 @@ async function pollGateStep(
   const reading: SavedPrescription = {
     ...prescription,
     status: "reading",
+    docType: "Prescription",
     notSurePrescription: prescription.notSurePrescription || decision.notSure,
     summary: state.firstPageOnly ? TEXT.scan.firstPageOnly : null,
   };
-  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, reading), nextState);
+  const pages = await services.database.listScanPages(prescription.id);
+  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, reading), nextState, pages);
 }
 
 async function startReadStep(
@@ -292,7 +471,8 @@ async function startReadStep(
     auto_orient: true,
   }, state.readRequestKey);
   const nextState = { ...state, readJobId: job.job_id, lastProgressAt: new Date().toISOString() };
-  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, prescription), nextState);
+  const pages = await services.database.listScanPages(prescription.id);
+  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, prescription), nextState, pages);
 }
 
 async function pollReadStep(
@@ -314,6 +494,11 @@ async function pollReadStep(
   const medicines = medicinesFromExtraction(extraction);
   const partial = state.partial || status.status === "partially_completed";
   const cleaned = await deletePhotoIfPossible(services, prescription);
+  await services.database.updateScanPage(prescription.id, 0, {
+    status: "extracted",
+    extracted: (extraction as { result?: unknown })?.result ?? extraction,
+    annotations: (extraction as { annotations?: unknown })?.annotations ?? null,
+  });
   const ready: SavedPrescription = {
     ...cleaned,
     status: "ready",
@@ -321,7 +506,246 @@ async function pollReadStep(
     summary: terminalSummary(state, partial, medicines),
   };
   const nextState = { ...state, partial, paper: paperFromExtraction(extraction) };
-  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, ready), nextState);
+  const pages = await services.database.listScanPages(prescription.id);
+  return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, ready), nextState, pages);
+}
+
+// --- Multi-page classify & serial extract ---
+
+async function startMultiGateBatch(
+  services: ReturnType<typeof getServices>,
+  prescription: SavedPrescription,
+  state: ScanWorkflowState,
+  pages: ScanPageRecord[],
+): Promise<ScanWorkflowState> {
+  const pageGateJobs = { ...(state.pageGateJobs ?? {}) };
+  const pending = pages.filter((p) => p.status === "queued" && !pageGateJobs[String(p.pageIndex)]);
+  const batch = pending.slice(0, MAX_PARALLEL_CLASSIFY);
+  if (batch.length === 0) return state;
+
+  await Promise.all(
+    batch.map(async (page) => {
+      const file = await getFileAtPath(services, page.imageUrl);
+      const job = await startGate({
+        file: [{ ...file, filename: file.filename }],
+        request: {
+          config: classifyConfig as unknown as ClassifyConfig,
+          max_pages: 1,
+          language: prescription.language,
+        },
+      }, `${state.gateRequestKey}-p${page.pageIndex}`);
+      pageGateJobs[String(page.pageIndex)] = job.job_id;
+    }),
+  );
+
+  return { ...state, pageGateJobs, lastProgressAt: new Date().toISOString() };
+}
+
+async function startMultiGateStep(
+  scan: NonNullable<Awaited<ReturnType<typeof loadAuthorizedScan>>>,
+  leaseToken: string,
+): Promise<ScanResult> {
+  const { services, prescription, state } = scan;
+  const pages = await services.database.listScanPages(prescription.id);
+  const nextState = await startMultiGateBatch(services, prescription, state, pages);
+  const updated = { ...prescription, status: "checking" as const };
+  const saved = await saveStep(services, prescription.id, leaseToken, nextState, updated);
+  return statusResult(saved, nextState, pages);
+}
+
+async function pollMultiGateStep(
+  scan: NonNullable<Awaited<ReturnType<typeof loadAuthorizedScan>>>,
+  leaseToken: string,
+): Promise<ScanResult> {
+  const { services, prescription, state } = scan;
+  let pages = await services.database.listScanPages(prescription.id);
+  const pageGateJobs = { ...(state.pageGateJobs ?? {}) };
+  const inFlight = pages.filter((p) => p.status === "queued" && pageGateJobs[String(p.pageIndex)]);
+
+  let notSure = prescription.notSurePrescription;
+  let partial = state.partial;
+  let firstRejectMessage: string | null = null;
+  let firstRejectDocType: string | null = null;
+
+  await Promise.all(
+    inFlight.map(async (page) => {
+      const jobId = pageGateJobs[String(page.pageIndex)];
+      const status = await jobStatus(jobId);
+      if (!TERMINAL_PROVIDER_STATES.has(status.status)) return;
+
+      if (status.status !== "completed" && status.status !== "partially_completed") {
+        await services.database.updateScanPage(prescription.id, page.pageIndex, {
+          status: "failed",
+          error: "classify_failed",
+        });
+        return;
+      }
+
+      if (status.status === "partially_completed") partial = true;
+      const results = await jobResults(jobId);
+      const decision = classifyPageResult(results, page.pageIndex);
+
+      if (decision.accepted) {
+        if (decision.notSure) notSure = true;
+        await services.database.updateScanPage(prescription.id, page.pageIndex, {
+          status: "classified",
+          docType: "Prescription",
+          classifyConfidence: decision.confidence,
+          classificationStatus: decision.classificationStatus,
+          error: decision.notSure ? TEXT.scan.pageUncertainBanner : null,
+        });
+      } else {
+        if (!firstRejectMessage) {
+          firstRejectMessage = decision.rejectMessage;
+          firstRejectDocType = decision.docType;
+        }
+        await services.database.updateScanPage(prescription.id, page.pageIndex, {
+          status: "skipped",
+          docType: decision.docType,
+          classifyConfidence: decision.confidence,
+          classificationStatus: decision.classificationStatus,
+          error: decision.skipReason,
+        });
+      }
+    }),
+  );
+
+  pages = await services.database.listScanPages(prescription.id);
+  const remainingQueued = pages.filter((p) => p.status === "queued");
+  if (remainingQueued.length > 0) {
+    const nextState = await startMultiGateBatch(
+      services,
+      prescription,
+      { ...state, partial, lastProgressAt: new Date().toISOString() },
+      pages,
+    );
+    const updated: SavedPrescription = { ...prescription, notSurePrescription: notSure };
+    const saved = await saveStep(services, prescription.id, leaseToken, nextState, updated);
+    return statusResult(saved, nextState, pages);
+  }
+
+  const classifiedPages = pages.filter((p) => p.status === "classified");
+  if (classifiedPages.length === 0) {
+    const fallbackReject =
+      firstRejectMessage ??
+      pages.find((p) => p.docType && p.docType !== "Prescription")?.error ??
+      TEXT.scan.notPrescription;
+    const rejected: SavedPrescription = {
+      ...prescription,
+      status: "rejected",
+      docType: firstRejectDocType ?? "Other",
+      summary: [state.firstPageOnly ? TEXT.scan.firstPageOnly : null, fallbackReject].filter(Boolean).join(" "),
+    };
+    const nextState = { ...state, partial, lastProgressAt: new Date().toISOString() };
+    const saved = await saveStep(services, prescription.id, leaseToken, nextState, rejected);
+    return statusResult(saved, nextState, pages);
+  }
+
+  const nextState: ScanWorkflowState = {
+    ...state,
+    partial,
+    lastProgressAt: new Date().toISOString(),
+  };
+  const reading: SavedPrescription = {
+    ...prescription,
+    status: "reading",
+    docType: "Prescription",
+    notSurePrescription: notSure,
+    summary: state.firstPageOnly ? TEXT.scan.firstPageOnly : null,
+  };
+  const saved = await saveStep(services, prescription.id, leaseToken, nextState, reading);
+  return statusResult(saved, nextState, pages);
+}
+
+async function pollMultiReadStep(
+  scan: NonNullable<Awaited<ReturnType<typeof loadAuthorizedScan>>>,
+  leaseToken: string,
+): Promise<ScanResult> {
+  const { services, prescription, state } = scan;
+  let pages = await services.database.listScanPages(prescription.id);
+  const pageReadJobs = { ...(state.pageReadJobs ?? {}) };
+  let currentIdx = state.currentReadPageIndex ?? null;
+  let partial = state.partial;
+
+  if (currentIdx !== null) {
+    const jobId = pageReadJobs[String(currentIdx)];
+    if (jobId) {
+      const status = await jobStatus(jobId);
+      if (!TERMINAL_PROVIDER_STATES.has(status.status)) {
+        const saved = await saveStep(services, prescription.id, leaseToken, state, prescription);
+        return statusResult(saved, state, pages);
+      }
+      if (status.status !== "completed" && status.status !== "partially_completed") {
+        await services.database.updateScanPage(prescription.id, currentIdx, {
+          status: "failed",
+          error: "extract_failed",
+        });
+      } else {
+        if (status.status === "partially_completed") partial = true;
+        const extraction = await jobResults(jobId);
+        await services.database.updateScanPage(prescription.id, currentIdx, {
+          status: "extracted",
+          extracted: (extraction as { result?: unknown })?.result ?? extraction,
+          annotations: (extraction as { annotations?: unknown })?.annotations ?? null,
+        });
+      }
+    }
+    currentIdx = null;
+    pages = await services.database.listScanPages(prescription.id);
+  }
+
+  // Cost guard: only ever extract pages with status === "classified" (never skipped/failed).
+  const nextPage = pages.find((p) => p.status === "classified");
+  if (nextPage) {
+    const file = await getFileAtPath(services, nextPage.imageUrl);
+    const job = await startRead({
+      file: [file],
+      schema: JSON.stringify(extractionSchema),
+      language: prescription.language,
+      mode: "basic",
+      auto_orient: true,
+    }, `${state.readRequestKey}-p${nextPage.pageIndex}`);
+    pageReadJobs[String(nextPage.pageIndex)] = job.job_id;
+    const nextState: ScanWorkflowState = {
+      ...state,
+      partial,
+      pageReadJobs,
+      currentReadPageIndex: nextPage.pageIndex,
+      lastProgressAt: new Date().toISOString(),
+    };
+    const saved = await saveStep(services, prescription.id, leaseToken, nextState, prescription);
+    return statusResult(saved, nextState, pages);
+  }
+
+  const extractedPages = pages.filter((p) => p.status === "extracted");
+  const pageMedicines: PageMedicines[] = extractedPages.map((p) => ({
+    pageIndex: p.pageIndex,
+    medicines: medicinesFromExtraction({ result: p.extracted, annotations: p.annotations }),
+  }));
+  const mergedMedicines = mergePageMedicines(pageMedicines);
+  const mergedPaper = mergePagePapers(
+    extractedPages.map((p) => paperFromExtraction({ result: p.extracted, annotations: p.annotations })),
+  );
+
+  if (mergedMedicines.length === 0) {
+    return finishFailure(scan, leaseToken, TEXT.scan.noMedicines);
+  }
+
+  const ready: SavedPrescription = {
+    ...prescription,
+    status: "ready",
+    docType: "Prescription",
+    medicines: mergedMedicines,
+    summary: terminalSummary(state, partial, mergedMedicines),
+  };
+  const nextState: ScanWorkflowState = {
+    ...state,
+    partial,
+    currentReadPageIndex: null,
+    paper: mergedPaper,
+  };
+  const saved = await saveStep(services, prescription.id, leaseToken, nextState, ready);
+  return statusResult(saved, nextState, pages);
 }
 
 export async function pollScan(id: string, secret: string | null, userId?: string | null): Promise<ScanResult | null> {
@@ -329,13 +753,17 @@ export async function pollScan(id: string, secret: string | null, userId?: strin
   if (!scan) return null;
   if (isTerminal(scan.prescription.status)) {
     const rejectionExpired = Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS;
-    const cleaned = scan.prescription.status === "rejected" && !rejectionExpired
+    const keepForEvidence = Boolean(scan.state.multiPage) && scan.prescription.status === "ready" && !rejectionExpired;
+    const cleaned = (scan.prescription.status === "rejected" && !rejectionExpired) || keepForEvidence
       ? scan.prescription
       : await deletePhotoIfPossible(scan.services, scan.prescription);
     if (cleaned.photoPath !== scan.prescription.photoPath) {
       await scan.services.database.savePrescription(cleaned);
     }
-    const turns = await scan.services.database.listScanTurns(cleaned.id);
+    const [turns, pages] = await Promise.all([
+      scan.services.database.listScanTurns(cleaned.id),
+      scan.services.database.listScanPages(cleaned.id),
+    ]);
     const explanation =
       cleaned.status === "ready" && cleaned.explanationSummary !== null
         ? {
@@ -348,7 +776,7 @@ export async function pollScan(id: string, secret: string | null, userId?: strin
           }
         : undefined;
     return {
-      ...statusResult(cleaned, scan.state),
+      ...statusResult(cleaned, scan.state, pages),
       turns,
       ...(explanation ? { explanation } : {}),
     };
@@ -356,9 +784,18 @@ export async function pollScan(id: string, secret: string | null, userId?: strin
 
   const leaseToken = randomUUID();
   const claimed = await scan.services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
-  if (!claimed) return statusResult(scan.prescription, scan.state);
+  if (!claimed) {
+    const pages = await scan.services.database.listScanPages(id);
+    return statusResult(scan.prescription, scan.state, pages);
+  }
 
   try {
+    if (scan.state.multiPage) {
+      if (scan.prescription.status === "uploaded") return await startMultiGateStep(scan, leaseToken);
+      if (scan.prescription.status === "checking") return await pollMultiGateStep(scan, leaseToken);
+      if (scan.prescription.status === "reading") return await pollMultiReadStep(scan, leaseToken);
+      return await finishFailure(scan, leaseToken);
+    }
     if (scan.prescription.status === "uploaded") return await startGateStep(scan, leaseToken);
     if (scan.prescription.status === "checking") return await pollGateStep(scan, leaseToken);
     if (scan.prescription.status === "reading") {
@@ -391,6 +828,15 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   const claimed = await scan.services.database.claimScanStep(id, leaseToken, LEASE_SECONDS);
   if (!claimed) return statusResult(scan.prescription, scan.state);
 
+  if (scan.state.multiPage) {
+    const pages = await scan.services.database.listScanPages(id);
+    await Promise.all(
+      pages
+        .filter((p) => p.status === "skipped")
+        .map((p) => scan.services.database.updateScanPage(id, p.pageIndex, { status: "classified" })),
+    );
+  }
+
   const state: ScanWorkflowState = {
     ...scan.state,
     confirmedReadAnyway: true,
@@ -403,7 +849,8 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
     summary: state.firstPageOnly ? TEXT.scan.firstPageOnly : null,
   };
   const saved = await saveStep(scan.services, id, leaseToken, state, reading);
-  return statusResult(saved, state);
+  const pages = await scan.services.database.listScanPages(id);
+  return statusResult(saved, state, pages);
 }
 
 export async function retryTimedOutScan(id: string, secret: string | null, userId?: string | null): Promise<ScanResult | null> {
@@ -431,7 +878,8 @@ export async function retryTimedOutScan(id: string, secret: string | null, userI
     ? scan.prescription
     : { ...scan.prescription, status: "uploaded" };
   const saved = await saveStep(scan.services, id, leaseToken, state, prescription);
-  return statusResult(saved, state);
+  const pages = await scan.services.database.listScanPages(id);
+  return statusResult(saved, state, pages);
 }
 
 export function inputErrorStatus(error: unknown): number {

@@ -159,6 +159,14 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
   const [scan, setScan] = useState<api.Scan | null>(() => initialScanFrom(initialConversation));
   const [restart, setRestart] = useState(0);
   const { view, show } = useScanView(initialViewFrom(initialConversation));
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("duplicate") !== "1") return;
+    url.searchParams.delete("duplicate");
+    window.history.replaceState(window.history.state, "", url.toString());
+    show({ duplicateNotice: TEXT.scan.duplicateToast });
+  }, [show]);
   const chosenLanguage = useSavedLanguage();
   const language: Language = chosenLanguage ?? "en-IN";
   const { savedItems, setSavedItems } = useSavedItems();
@@ -186,7 +194,7 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
     onSaved: setSavedItems,
     onConversationId,
   });
-  const { uploading, photo, choose, upload, keepPhotoAgain, dropPhoto } = useUpload({
+  const { uploading, photo, photos, choose, addPage, removePage, upload, keepPhotoAgain, dropPhoto } = useUpload({
     language,
     show,
     setScan,
@@ -200,10 +208,11 @@ export function useScanFlow({ onStart, initialConversation }: ScanFlowEvents) {
   });
   const saved = useSavedCopies({ scan, setScan, setSavedItems, show, generationRef, explain, dropPhoto, startOver });
   const restartPolling = () => setRestart((value) => value + 1);
+  const clearDuplicateNotice = useCallback(() => show({ duplicateNotice: null }), [show]);
 
   return {
-    ...view, scan, language, uploading, photo, savedItems,
-    setLanguage: saveLanguage, choose, upload, startOver, ...saved,
+    ...view, scan, language, uploading, photo, photos, savedItems,
+    setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, upload, startOver, ...saved,
     ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling, keepPhotoAgain }),
   };
 }

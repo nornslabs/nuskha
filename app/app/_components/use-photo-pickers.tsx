@@ -30,12 +30,14 @@ export type PhotoPickers = {
 type PhotoPickerOptions = {
   /** Only set when uploading from inside an open conversation. */
   conversationId?: string | null;
+  mode?: "choose" | "add";
 };
 
 /** The camera or webcam, the file chooser and dropped files. An accepted file goes to Check the photo. */
 export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers {
   const { flow } = useApp();
   const targetConversationId = options.conversationId ?? null;
+  const mode = options.mode ?? "choose";
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const refused = useCameraRefused();
@@ -50,15 +52,31 @@ export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers 
   }
 
   function take(file: File, source: PhotoSource) {
+    if (mode === "add") {
+      flow.addPage(file, source, targetConversationId);
+      return;
+    }
     if (flow.choose(file, source, targetConversationId)) showPhoto();
+  }
+
+  function takeMany(selected: File[], source: PhotoSource) {
+    const [first, ...rest] = selected.slice(0, 5);
+    if (!first) return;
+    if (mode === "add") {
+      for (const file of selected.slice(0, 5)) flow.addPage(file, source, targetConversationId);
+      return;
+    }
+    if (!flow.choose(first, source, targetConversationId)) return;
+    for (const file of rest) flow.addPage(file, source, targetConversationId);
+    showPhoto();
   }
 
   function picked(source: PhotoSource) {
     return (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.currentTarget.files?.[0];
+      const selected = Array.from(event.currentTarget.files ?? []);
       // Emptied, so choosing the same file again is still noticed.
       event.currentTarget.value = "";
-      if (file) take(file, source);
+      if (selected.length > 0) takeMany(selected, source);
     };
   }
 
@@ -72,7 +90,7 @@ export function usePhotoPickers(options: PhotoPickerOptions = {}): PhotoPickers 
     inputs: (
       <>
         <input ref={camera} type="file" accept={PHOTO_TYPES} capture="environment" onChange={picked("camera")} hidden />
-        <input ref={files} type="file" accept={FILE_TYPES} onChange={picked("files")} hidden />
+        <input ref={files} type="file" accept={FILE_TYPES} multiple onChange={picked("files")} hidden />
         <WebcamSheet
           open={webcam.open}
           onClose={webcam.close}

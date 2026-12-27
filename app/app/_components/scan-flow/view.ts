@@ -19,6 +19,8 @@ export type ScanView = {
   uploadFailed: boolean;
   /** A saved one is shown from the phone, without asking the server. */
   offlineOpened: boolean;
+  pages: api.ScanPageSummary[];
+  duplicateNotice: string | null;
 };
 
 export const BLANK_VIEW: ScanView = {
@@ -31,6 +33,8 @@ export const BLANK_VIEW: ScanView = {
   savedIn: null,
   uploadFailed: false,
   offlineOpened: false,
+  pages: [],
+  duplicateNotice: null,
 };
 
 export type Show = (change: Partial<ScanView>) => void;

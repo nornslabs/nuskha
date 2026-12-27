@@ -17,6 +17,7 @@ import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
 import { MedicineSheet } from "./MedicineSheet";
+import { PageThumbnails, SkippedPageLines } from "./PageThumbnails";
 import { PanelPhoto } from "./PanelPhoto";
 import { PaperSnippet } from "./PaperSnippet";
 import type { Shown } from "./shown";
@@ -154,7 +155,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const sheet = useSheet("medicine");
   const clips = usePrescriptionClips(shown.scan, shown);
   const heard = player.status === "playing" ? player.key : null;
-  const { initialConversation } = useApp();
+  const { flow, initialConversation } = useApp();
   const [convData, setConvData] = useState<ConversationResponse | null>(() => initialConversation ?? null);
   const [speakingComparison, setSpeakingComparison] = useState(false);
   const [sheetMedicines, setSheetMedicines] = useState<readonly Medicine[] | null>(null);
@@ -171,12 +172,17 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const activeConvId = shown.scan?.conversationId ?? urlConversationId();
   const scanId = shown.scan?.id ?? null;
   const scanSecret = shown.scan?.secret ?? "";
-  const fetchedConvRef = useRef<string | null>(initialConversation?.id ?? null);
+  const fetchedConvRef = useRef<string | null>(
+    initialConversation?.id && initialConversation.scans[0]?.id
+      ? `${initialConversation.id}:${initialConversation.scans[0].id}`
+      : null,
+  );
 
   useEffect(() => {
     if (!scanId || !activeConvId) return;
-    if (fetchedConvRef.current === activeConvId) return;
-    fetchedConvRef.current = activeConvId;
+    const key = `${activeConvId}:${scanId}`;
+    if (fetchedConvRef.current === key) return;
+    fetchedConvRef.current = key;
     let active = true;
     void fetchConversation(activeConvId, scanSecret)
       .then((data) => {
@@ -192,8 +198,11 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
 
   const busy = own.status === "loading" || own.status === "playing";
   const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;
+  const currentScanEntry = currentConv?.scans.find((s) => s.id === shown.scan?.id);
+  const activePages = flow.pages.length > 0 ? flow.pages : (currentScanEntry?.pages ?? []);
   // Only compare and list scans that belong to this same conversation.
   const earlierScans = currentConv ? currentConv.scans.filter((s) => s.id !== shown.scan?.id) : [];
+  const totalScans = currentConv ? currentConv.scans.length : 1;
   const comparison = earlierScans.length > 0 ? (currentConv?.comparison ?? null) : null;
 
   useEffect(() => {
@@ -231,6 +240,14 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         )}
         <Heading count={shown.medicines.length} person={shown.person} />
         <p className="text-label text-ink-secondary">{TEXT.language.englishNames[shown.language]}</p>
+        {shown.scan && activePages.length > 0 && (
+          <PageThumbnails
+            scanId={shown.scan.id}
+            pages={activePages}
+            medicines={shown.medicines}
+            onRetake={onRetake}
+          />
+        )}
         <Banners shown={shown} />
         {comparison && (
           <section
@@ -279,24 +296,39 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
             <p lang={lang} data-playing={heard === "summary" || undefined} className="rounded-2xl data-playing:bg-tint">
               {shown.summary}
             </p>
+            {totalScans > 1 && (
+              <p className="text-label font-semibold text-ink-secondary">
+                {TEXT.medicines.prescriptionMedicines(totalScans)}
+              </p>
+            )}
             <MedicineList
               medicines={shown.medicines}
               lang={lang}
               playingKey={heard}
+              showPageLabels={activePages.length > 1}
               onOpen={(medicine) => {
                 setSheetMedicines(null);
                 sheet.show({ medicine });
               }}
             />
+            <SkippedPageLines pages={activePages} onRetake={onRetake} />
           </>
         )}
         <ChatTurns chat={chat} followOnOpen />
-        {earlierScans.map((older) => (
+        {earlierScans.map((older, idx) => (
           <section key={older.id} className="mt-2 flex flex-col gap-2 border-t border-hairline pt-4">
             <p className="text-label font-semibold text-ink-secondary">
-              {TEXT.medicines.earlierPrescription}
+              {TEXT.medicines.prescriptionMedicines(earlierScans.length - idx)}
             </p>
             <PanelPhoto id={older.id} />
+            {older.pages && older.pages.length > 0 && (
+              <PageThumbnails
+                scanId={older.id}
+                pages={older.pages}
+                medicines={older.medicines}
+                onRetake={onRetake}
+              />
+            )}
             {older.explanationSummary && <p className="text-body">{older.explanationSummary}</p>}
             <MedicineList
               medicines={older.medicines}

@@ -13,6 +13,7 @@ export const auth = {
   resendLink: "Resend link",
   conversationsTitle: "Conversations",
   conversationLabel: "Conversation",
+  multiplePrescriptions: (count: number) => `Multiple prescriptions (${count})`,
   newScan: "New scan",
   noConversations: "No conversations yet. Start a new scan to explain a prescription.",
   signIn: "Sign in",

@@ -12,11 +12,17 @@ export const fakeSarvam: SarvamService = {
   ping: () => respond("sarvam"),
   async classify(request) {
     record("classify", request);
-    return { job_id: "fake-gate-job", status: "accepted", status_url: "", results_url: "" };
+    const count = state.sarvamCalls.filter((c) => c.operation === "classify").length;
+    const keyed = `fake-gate-job#${count}`;
+    const jobId = state.sarvamJobResults.has(keyed) ? keyed : "fake-gate-job";
+    return { job_id: jobId, status: "accepted", status_url: "", results_url: "" };
   },
   async extract(request) {
     record("extract", request);
-    return { job_id: "fake-read-job", status: "accepted", run_id: "fake-run" };
+    const count = state.sarvamCalls.filter((c) => c.operation === "extract").length;
+    const keyed = `fake-read-job#${count}`;
+    const jobId = state.sarvamJobResults.has(keyed) ? keyed : "fake-read-job";
+    return { job_id: jobId, status: "accepted", run_id: "fake-run" };
   },
   async jobStatus(jobId) {
     record("jobStatus", { jobId });

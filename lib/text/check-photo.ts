@@ -3,6 +3,7 @@ export const checkPhoto = {
   question: "Can you read every word?",
   checks: ["The whole page is in view", "The words are sharp", "There is enough light"],
   use: "Use this photo",
+  useMultiple: (count: number) => `Use these ${count} photos`,
   again: "Take again",
   photo: "Your prescription photo",
   pdf: "PDF file",

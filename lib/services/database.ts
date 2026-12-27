@@ -2,8 +2,8 @@ import "server-only";
 import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
-import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
-import { scanWorkflowStateSchema, type ScanWorkflowRecord } from "@/lib/scan/types";
+import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
+import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
@@ -63,6 +63,14 @@ function toSavedPrescription(data: unknown): SavedPrescription {
   });
 }
 
+const medicineRows = (prescriptionId: string, medicines: Prescription["medicines"]) =>
+  medicines.map((medicine, position) => ({
+    ...toRow(medicine),
+    conflict: Boolean(medicine.conflict),
+    prescription_id: prescriptionId,
+    position,
+  }));
+
 export const supabaseDatabase: DatabaseService = {
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
@@ -84,11 +92,7 @@ export const supabaseDatabase: DatabaseService = {
       await createAdminClient().rpc("save_prescription", {
         // A record read earlier may be passed back; messages are saved only by addMessage.
         p_prescription: omit(toRow(prescription), "medicines", "messages"),
-        p_medicines: medicines.map((medicine, position) => ({
-          ...toRow(medicine),
-          prescription_id: prescription.id,
-          position,
-        })),
+        p_medicines: medicineRows(prescription.id, medicines),
       }),
     );
   },
@@ -174,11 +178,7 @@ export const supabaseDatabase: DatabaseService = {
   },
 
   async finishScanStep(id, leaseToken, state, prescription) {
-    const medicines = prescription.medicines.map((medicine, position) => ({
-      ...toRow(medicine),
-      prescription_id: prescription.id,
-      position,
-    }));
+    const medicines = medicineRows(prescription.id, prescription.medicines);
     const result = await createAdminClient().rpc("finish_scan_step", {
       p_prescription_id: id,
       p_lease_token: leaseToken,
@@ -520,10 +520,18 @@ export const supabaseDatabase: DatabaseService = {
     if (id && UUID.test(id)) row.id = id;
     if (userId) row.user_id = userId;
     if (sessionId) row.session_id = sessionId;
-    const query = row.id
-      ? createAdminClient().from("conversations").upsert(row, { onConflict: "id", ignoreDuplicates: true })
-      : createAdminClient().from("conversations").insert(row);
-    const result = await query.select("*").single();
+    const run = async (payload: Record<string, unknown>) => {
+      const query = payload.id
+        ? createAdminClient().from("conversations").upsert(payload, { onConflict: "id", ignoreDuplicates: true })
+        : createAdminClient().from("conversations").insert(payload);
+      return query.select("*").single();
+    };
+    let result = await run(row);
+    if (result.error?.code === "23503" && sessionId) {
+      const withoutSession = { ...row };
+      delete withoutSession.session_id;
+      result = await run(withoutSession);
+    }
     check("create conversation", result);
     return camelKeys(result.data) as ConversationRecord;
   },
@@ -608,5 +616,116 @@ export const supabaseDatabase: DatabaseService = {
       .single();
     check("upsert prefs", result);
     return camelKeys(result.data) as UserPrefsRecord;
+  },
+
+  async createScanPages(pages) {
+    if (pages.length === 0) return;
+    const rows = pages.map((page) => toRow(page));
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .insert(rows);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("create scan pages", result);
+  },
+
+  async listScanPages(scanId) {
+    if (!UUID.test(scanId)) return [];
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .select("*")
+      .eq("scan_id", scanId)
+      .order("page_index", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return [];
+    check("list scan pages", result);
+    return (result.data ?? []).map((row) => camelKeys(row) as ScanPageRecord);
+  },
+
+  async listScanPageSummariesForScans(scanIds) {
+    const validIds = scanIds.filter((id) => UUID.test(id));
+    if (validIds.length === 0) return {};
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .select("scan_id, page_index, status, doc_type, error")
+      .in("scan_id", validIds)
+      .order("page_index", { ascending: true });
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
+    check("list scan page summaries", result);
+    const out: Record<string, ScanPageSummary[]> = {};
+    for (const row of (result.data ?? []) as Array<{
+      scan_id: string;
+      page_index: number;
+      status: ScanPageSummary["status"];
+      doc_type: string | null;
+      error: string | null;
+    }>) {
+      const list = out[row.scan_id] ?? [];
+      list.push({
+        page_index: row.page_index,
+        status: row.status,
+        doc_type: row.doc_type,
+        error: row.error,
+      });
+      out[row.scan_id] = list;
+    }
+    return out;
+  },
+
+  async listUserConversationCounts(userId) {
+    if (!UUID.test(userId)) return {};
+    const result = await createAdminClient()
+      .from("prescriptions")
+      .select("conversation_id")
+      .eq("user_id", userId)
+      .eq("status", "ready")
+      .not("conversation_id", "is", null);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
+    check("list user conversation counts", result);
+    const counts: Record<string, number> = {};
+    for (const row of (result.data ?? []) as Array<{ conversation_id: string | null }>) {
+      if (!row.conversation_id) continue;
+      counts[row.conversation_id] = (counts[row.conversation_id] ?? 0) + 1;
+    }
+    return counts;
+  },
+
+  async updateScanPage(scanId, pageIndex, patch) {
+    if (!UUID.test(scanId)) return;
+    const row = toRow(patch);
+    const result = await createAdminClient()
+      .from("scan_pages")
+      .update(row)
+      .eq("scan_id", scanId)
+      .eq("page_index", pageIndex);
+    if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return;
+    check("update scan page", result);
+  },
+
+  async findUserScanByImageHash(userId, hashes) {
+    if (!UUID.test(userId) || hashes.length === 0) return null;
+    const pagesResult = await createAdminClient()
+      .from("scan_pages")
+      .select("scan_id")
+      .in("image_hash", hashes);
+    if (pagesResult.error && isMissingSchemaError({ code: pagesResult.error.code || pagesResult.status })) {
+      return null;
+    }
+    check("find scan pages by hash", pagesResult);
+    const scanIds = [...new Set((pagesResult.data ?? []).map((row) => String((row as { scan_id: string }).scan_id)))];
+    if (scanIds.length === 0) return null;
+
+    const rxResult = await createAdminClient()
+      .from("prescriptions")
+      .select("*, medicines(*), messages(*)")
+      .in("id", scanIds)
+      .eq("user_id", userId)
+      .neq("status", "failed")
+      .neq("status", "rejected")
+      .order("created_at", { ascending: false })
+      .order("position", { referencedTable: "medicines" })
+      .order("id", { referencedTable: "messages" })
+      .limit(1);
+    check("find user scan by image hash", rxResult);
+    const row = rxResult.data?.[0];
+    return row ? toSavedPrescription(row) : null;
   },
 };

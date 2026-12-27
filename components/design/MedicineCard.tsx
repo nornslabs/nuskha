@@ -13,13 +13,15 @@ export type MedicineCardProps = {
   playing?: boolean;
   /** Makes the whole card open the medicine. */
   onOpen?: () => void;
+  /** Optional page badge (e.g. "Page 1") for multi-page prescriptions. */
+  pageLabel?: string;
   /** Said about this medicine, across the foot of the card. */
   children?: ReactNode;
 };
 
 const tone = ({ warning }: CardLine, calm: string) => (warning ? "text-warning font-semibold" : calm);
 
-export function MedicineCard({ medicine, index = 0, playing = false, onOpen, children }: MedicineCardProps) {
+export function MedicineCard({ medicine, index = 0, playing = false, onOpen, pageLabel, children }: MedicineCardProps) {
   const { name, strength, food, days, frequency } = medicineLines(medicine);
   const boxes = shownBoxes(medicine);
   const unit = doseUnit(medicine);
@@ -58,6 +60,11 @@ export function MedicineCard({ medicine, index = 0, playing = false, onOpen, chi
         {food && <p className={classNames("text-label", tone(food, "text-ink-secondary"))}>{food.text}</p>}
         <p className={classNames("text-label", tone(days, "font-semibold"))}>{days.text}</p>
         {frequency && <p className={classNames("text-body", tone(frequency, "font-semibold"))}>{frequency.text}</p>}
+        {pageLabel && (
+          <span className="mt-1 inline-flex w-fit items-center rounded-full border border-hairline bg-page px-2 py-0.5 text-label text-ink-secondary">
+            {pageLabel}
+          </span>
+        )}
       </div>
       {boxes && (
         <div className="flex items-start gap-1">

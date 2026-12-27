@@ -57,6 +57,7 @@ export const medicines = {
   comparisonHeading: "Compared with earlier prescription",
   hearComparison: "Hear comparison",
   earlierPrescription: "Earlier prescription",
+  prescriptionMedicines: (n: number) => `Medicines on Prescription #${n}`,
   call: {
     button: "Set reminder",
     callNow: "Call now",

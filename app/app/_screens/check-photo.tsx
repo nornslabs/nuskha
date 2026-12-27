@@ -39,7 +39,17 @@ function CameraOff({ pickers }: { pickers: PhotoPickers }) {
 }
 
 /** What to look for in the photo, and the two ways on. */
-function Questions({ pickers, onUse }: { pickers: PhotoPickers; onUse: () => void }) {
+function Questions({
+  pickers,
+  addPickers,
+  pageCount,
+  onUse,
+}: {
+  pickers: PhotoPickers;
+  addPickers: PhotoPickers;
+  pageCount: number;
+  onUse: () => void;
+}) {
   const { flow } = useApp();
   const words = TEXT.checkPhoto;
 
@@ -62,11 +72,19 @@ function Questions({ pickers, onUse }: { pickers: PhotoPickers; onUse: () => voi
         ))}
       </ul>
       {flow.error && <ErrorAlert message={flow.error} />}
-      <Button onClick={onUse}>{words.use}</Button>
+      <Button onClick={onUse}>
+        {pageCount > 1 ? words.useMultiple(pageCount) : words.use}
+      </Button>
+      {pageCount > 0 && pageCount < 5 && (
+        <Button variant="white" className="border border-line" onClick={addPickers.upload}>
+          {TEXT.scan.addPageCount(pageCount)}
+        </Button>
+      )}
       <Button variant="text" onClick={flow.photo?.source === "files" ? pickers.upload : pickers.takePhoto}>
         {words.again}
       </Button>
       {pickers.inputs}
+      {addPickers.inputs}
     </div>
   );
 }
@@ -74,9 +92,10 @@ function Questions({ pickers, onUse }: { pickers: PhotoPickers; onUse: () => voi
 export default function CheckPhoto() {
   const { entry, flow } = useApp();
   const pickers = usePhotoPickers();
+  const addPickers = usePhotoPickers({ mode: "add" });
   const words = TEXT.checkPhoto;
   const sample = entry.data.test === true;
-  const { photo } = flow;
+  const { photo, photos } = flow;
 
   if (entry.data.variant === "camera-refused") return <CameraOff pickers={pickers} />;
 
@@ -85,7 +104,12 @@ export default function CheckPhoto() {
 
   function use() {
     if (sample) return navigate("reading", { prescription: SAMPLE.reading });
-    if (photo) void flow.upload(photo.file, photo.conversationId ?? null);
+    if (photos.length > 0) {
+      void flow.upload(
+        photos.length === 1 ? photos[0].file : photos.map((p) => p.file),
+        photos[0]?.conversationId ?? null,
+      );
+    }
   }
 
   return (
@@ -98,9 +122,29 @@ export default function CheckPhoto() {
           <div data-photo className="overflow-hidden rounded-2xl border border-hairline bg-card shadow-lg tablet:mx-auto tablet:max-w-82.5">
             <PhotoPreview file={photo?.file ?? null} sample={sample} />
           </div>
+          {photos.length > 1 && (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {photos.map((item, idx) => (
+                <div
+                  key={`${item.file.name}-${idx}`}
+                  className="flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-2.5 py-1 text-label"
+                >
+                  <span>{TEXT.scan.pageLabel(idx + 1)}</span>
+                  <button
+                    type="button"
+                    aria-label={TEXT.scan.removePage(idx + 1)}
+                    onClick={() => flow.removePage(idx)}
+                    className="text-ink-secondary hover:text-ink"
+                  >
+                    {TEXT.scan.dismissSymbol}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
-      <Questions pickers={pickers} onUse={use} />
+      <Questions pickers={pickers} addPickers={addPickers} pageCount={photos.length} onUse={use} />
     </main>
   );
 }

@@ -43,6 +43,8 @@ export const medicineSchema = z.object({
     .optional(),
   spokenSentence: z.string().nullable(),
   clipPath: z.string().nullable(),
+  conflict: z.boolean().nullable().optional(),
+  pageIndex: z.number().int().nonnegative().nullable().optional(),
 });
 
 export const messageSchema = z.object({
@@ -79,6 +81,7 @@ export const prescriptionSchema = z.object({
   explanationSummary: z.string().nullable(),
   safetyLine: z.string().nullable(),
   notSurePrescription: z.boolean(),
+  docType: z.string().nullable().optional(),
   /** Where the photo is in file storage, until it is deleted. */
   photoPath: z.string().nullable(),
   conversationId: z.string().nullable().optional(),

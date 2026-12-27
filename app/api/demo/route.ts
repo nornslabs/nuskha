@@ -8,5 +8,5 @@ export async function GET(request?: Request): Promise<Response> {
   await connection();
   const user = await getSessionUser(request);
   if (!user) return unauthorizedResponse();
-  return Response.json({ demo: isDemoMode() }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ demo: isDemoMode() }, { headers: { "Cache-Control": "private, max-age=60" } });
 }
