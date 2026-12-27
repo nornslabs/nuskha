@@ -466,21 +466,25 @@ export async function findOwnerByScanId(
 
 export async function findMostRecentActiveCallOwner(): Promise<{ userId: string; scanId: string; kind: string } | null> {
   if (isFakeMode()) return null;
-  const cutoff = new Date(Date.now() - 15 * 60 * 1_000).toISOString();
-  const { data: attempt } = await supabase()
+  const { data: attempt, error: attErr } = await supabase()
     .from("call_attempts")
-    .select("prescription_id, kind")
-    .gte("created_at", cutoff)
+    .select("prescription_id, kind, created_at")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!attempt?.prescription_id) return null;
-  const { data: rx } = await supabase()
+  if (attErr || !attempt?.prescription_id) {
+    console.warn(`tools: latest call_attempt missing (err=${attErr?.message ?? "none"})`);
+    return null;
+  }
+  const { data: rx, error: rxErr } = await supabase()
     .from("prescriptions")
     .select("id, user_id")
     .eq("id", attempt.prescription_id)
     .maybeSingle();
-  if (!rx?.user_id) return null;
+  if (rxErr || !rx?.user_id) {
+    console.warn(`tools: prescription owner missing for latest call (err=${rxErr?.message ?? "none"})`);
+    return null;
+  }
   return { userId: rx.user_id, scanId: rx.id, kind: attempt.kind ?? "patient" };
 }
 
