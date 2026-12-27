@@ -5,6 +5,9 @@ import { TEXT } from "@/lib/text";
 import { keepPhoto } from "../../_photo/keep-photo";
 import { stoppedOffline } from "../../_nav/navigation";
 import * as api from "../scan-api";
+import { deletedEverythingSince } from "./delete-everything";
+import { flushDeletes, whatIsGoing } from "./going";
+import { deleteFromServer } from "./pending-deletes";
 import { BLANK_VIEW, type Show } from "./view";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -22,6 +25,8 @@ function refusal(file: File): string | null {
 }
 
 type Needs = {
+  /** Who is signed in. */
+  account: string | null;
   language: Language;
   show: Show;
   setScan: Dispatch<SetStateAction<api.Scan | null>>;
@@ -47,7 +52,7 @@ function usePhotoCopy(photo: Photo | null) {
   return { keep, keepAgain };
 }
 
-export function useUpload({ language, show, setScan, generationRef, onStart }: Needs) {
+export function useUpload({ account, language, show, setScan, generationRef, onStart }: Needs) {
   const [uploading, setUploading] = useState(false);
   // It is not sent until the patient says so.
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -85,6 +90,7 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     // A new file replaces whatever was on screen.
     generationRef.current += 1;
     const asked = generationRef.current;
+    const sentAt = Date.now();
     const joinConversationId = targetConversationId?.trim() || null;
     if (!joinConversationId) api.forgetConversationId();
     setScan(null);
@@ -92,8 +98,17 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     setUploading(true);
     onStart();
     try {
-      const next = await api.uploadScan(files, language, joinConversationId);
+      // First what is to be deleted, or the same paper would be found in what is about to go.
+      await flushDeletes(account);
       if (generationRef.current !== asked) return;
+      const next = await api.uploadScan(files, language, joinConversationId);
+      const isGoing = await whatIsGoing(account);
+      if (generationRef.current !== asked) {
+        // Everything was deleted while it was on its way, so it goes too.
+        if (deletedEverythingSince(sentAt)) void deleteFromServer(account, next);
+        return;
+      }
+      if (next.duplicate && isGoing(next)) throw new Error("earlier_scan_not_deleted");
       if (next.duplicate) {
         show({ duplicateNotice: TEXT.scan.duplicateToast });
         if (next.conversationId && next.duplicateStatus === "ready" && typeof window !== "undefined") {

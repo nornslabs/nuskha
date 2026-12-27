@@ -20,6 +20,12 @@ const createState = () => ({
   // Rate limit key to the times its slots expire.
   rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),
+  /** User to the time everything of theirs was deleted up to. */
+  deletedEverything: new Map<string, number>(),
+  /** Scans whose deleting has started. */
+  deleting: new Set<string>(),
+  // When each prescription's person was chosen, in milliseconds.
+  personChosenAt: new Map<string, number>(),
   messages: new Map<string, Message[]>(),
   shareLinks: new Map<string, ShareLink>(),
   scanWorkflows: new Map<string, ScanWorkflowRecord>(),

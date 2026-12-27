@@ -164,7 +164,9 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 ## Privacy
 
 - **Prescription photos never enter git:** `samples/` and `.cache/` are gitignored.
-- **24-hour photo deletion:** Uploaded prescription photos are purged within 24 hours (`api/cleanup`).
+- **24-hour photos:** The cleanup (`api/cleanup`) runs every hour and deletes the file of every page at 22 hours, so it is gone within 24 even if one run fails. A photo is never shown once it is 24 hours old.
+- **Prescriptions stay:** The medicines, audio clips and chat are kept until the patient deletes them. Scans that were refused, failed, never finished or have no owner are deleted whole by the first cleanup after 24 hours.
+- **Reminder calls end:** They stop after the days on the paper, or 24 hours after the scan if the paper gives none.
 - **48-hour share links:** `/s/[token]` serves audio only (never the photo or text) and expires after 48 hours.
 - **Row-Level Security:** User accounts use Supabase Auth (email/magic-link OTP). Conversations, prescriptions, `scan_turns`, `reminders`, `call_attempts`, and `prefs` are scoped to `auth.uid() = user_id` with RLS enabled.
 - **P4-compliant logging:** Server logs record IDs, timings, status codes, and error codes only — never phone numbers, transcripts, or medicine names.

@@ -35,7 +35,7 @@ Each has a default, so nobody is blocked. The reasons are in `00-product-rules.m
 |---|---|---|
 | Q1 | Should language names also show in their own script (Tamil + தமிழ்)? The design shows English only. | Yes, add the script under the English name |
 | Q2 | Should the Voice/Text switch also sit on the chat screen? The design has it in Settings, the original doc wants it within thumb reach. | Keep it in Settings, add it to the chat only if testers miss it |
-| Q3 | How long do saved prescriptions stay on the phone? | Until the user deletes them. The photo goes after 24 hours |
+| Q3 | How long do saved prescriptions stay, on the phone and the server? | Until the user deletes them. The photo goes after 24 hours |
 | Q4 | On a call, does "not yet" alert the family straight away? The original doc says both yes and no. | Yes in current workflow (`no`, `no_not_yet`, `no_stopped`, `stopped`, or side effect escalates once) |
 | Q5 | Is building before Dec 25 allowed by the hackathon? | Assume no until confirmed on Discord |
 

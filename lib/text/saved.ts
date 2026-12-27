@@ -8,7 +8,7 @@ export const saved = {
   toConfirm: (count: number) => `${count} to confirm`,
   none: "No saved prescriptions yet",
   noneHint: "Prescriptions you add are kept here.",
-  deviceOnly: "Prescriptions are saved on this device only. Clearing phone or browser storage removes them.",
+  kept: "Prescriptions stay in your account until you delete them. Clearing phone or browser storage does not remove them.",
   settings: "Settings",
   privacy: "Privacy",
   // Deleting, which is always asked about first (R3.9).
@@ -19,8 +19,13 @@ export const saved = {
   keepOne: "Keep it",
   deleteAllTitle: "Delete all your prescriptions?",
   deleteAllHint:
-    "Every saved prescription, and the one you have open, is removed from this phone. This cannot be undone.",
+    "Every prescription you have, with its chat, is deleted from this phone and from our server. Links you shared stop working. This cannot be undone.",
   keepAll: "Keep them",
+  // The server has not deleted all of it yet.
+  deleteUnfinished: {
+    title: "Some prescriptions are still on our server",
+    detail: "They are gone from this phone. We will delete the rest when you are online, or you can try again now.",
+  },
   // An outdated copy, while it cannot be explained again (R3.17).
   otherLanguage: {
     headline: (language: string) => `This prescription is saved in ${language}`,

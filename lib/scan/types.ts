@@ -26,7 +26,8 @@ export type ScanPageRecord = {
   id: string;
   scanId: string;
   pageIndex: number;
-  imageUrl: string;
+  /** Null once the photo has been deleted. */
+  imageUrl: string | null;
   imageHash: string;
   docType: string | null;
   classifyConfidence: number | null;
@@ -44,6 +45,7 @@ export type ScanPageSummary = {
   doc_type: string | null;
   error: string | null;
   not_sure?: boolean;
+  photo_deleted?: boolean;
 };
 
 export type ScanWorkflowState = z.infer<typeof scanWorkflowStateSchema>;
@@ -57,6 +59,8 @@ export type ScanResult = {
   id: string;
   scan_id?: string;
   conversationId?: string | null;
+  /** Of an earlier scan of the same paper. */
+  createdAt?: string;
   secret?: string;
   language?: Prescription['language'];
   status: Prescription['status'];

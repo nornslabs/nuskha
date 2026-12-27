@@ -48,7 +48,7 @@ async function openReal(page: Page, { failFirst = false, type = "audio/mp4" } = 
     const request = route.request();
     if (request.headers()["x-prescription-secret"] !== secret) return route.fulfill({ status: 404, json: {} });
     const method = request.method();
-    const person = new URL(request.url()).searchParams.get("person");
+    const person = JSON.parse(decodeURIComponent(request.headers()["x-prescription-person"])) as string;
     requests.push({ method, person });
     if (failFirst && !failed) {
       failed = true;

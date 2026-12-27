@@ -648,6 +648,28 @@ export async function resolveInboundCall(
   };
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * How long reminder calls go on: the days on the paper, counted from the scan. A
+ * paper that gives none has them for one day, as no one said when to stop.
+ */
+export function reminderPeriod({ createdAt, medicines }: Pick<SavedPrescription, "createdAt" | "medicines">): {
+  days: number | null;
+  endsAt: string;
+} {
+  const written = medicines.flatMap(({ days }) => (days.value !== null && days.value > 0 ? [days.value] : []));
+  const days = written.length > 0 ? Math.max(...written) : null;
+  return { days, endsAt: new Date(Date.parse(createdAt) + (days ?? 1) * DAY_MS).toISOString() };
+}
+
+/** `savedEnd` is missing on reminders saved before every one was given an end. */
+async function remindersHaveEnded(prescriptionId: string, savedEnd: string | null, now: Date): Promise<boolean> {
+  if (savedEnd) return now.getTime() >= Date.parse(savedEnd);
+  const prescription = await getServices().database.findPrescription(prescriptionId);
+  return !prescription || now.getTime() >= Date.parse(reminderPeriod(prescription).endsAt);
+}
+
 /** Step 9B: triggers scheduled daily patient calls matching the current local HH:MM. */
 export async function ensurePrescriptionReminders(
   prescription: SavedPrescription,
@@ -660,16 +682,6 @@ export async function ensurePrescriptionReminders(
   const dailyTimes = buildDoseTimeline(prescription.medicines).dailyTimes;
   if (dailyTimes.length === 0) return [];
 
-  let maxDays: number | null = null;
-  for (const med of prescription.medicines) {
-    if (typeof med.days.value === "number" && med.days.value > 0) {
-      maxDays = maxDays === null ? med.days.value : Math.max(maxDays, med.days.value);
-    }
-  }
-  const endsAt = maxDays !== null
-    ? new Date(Date.parse(prescription.createdAt) + maxDays * 86_400_000).toISOString()
-    : null;
-
   const created: import("./types").ReminderRecord[] = [];
   for (const timeOfDay of dailyTimes) {
     if (!TIME_HHMM.test(timeOfDay)) continue;
@@ -679,8 +691,7 @@ export async function ensurePrescriptionReminders(
         scanId: prescription.id,
         timeOfDay,
         timezone: "Asia/Kolkata",
-        days: maxDays,
-        endsAt,
+        ...reminderPeriod(prescription),
         enabled: true,
       }),
     );
@@ -722,10 +733,6 @@ export async function runReminderCron(now = new Date()): Promise<{
   let skipped = 0;
 
   for (const reminder of reminders) {
-    if (reminder.endsAt && now.toISOString() > reminder.endsAt) {
-      skipped += 1;
-      continue;
-    }
     const { minutesOfDay } = localClockInZone(now, reminder.timezone || "Asia/Kolkata");
     if (!isWithinFiveMinutes(minutesOfDay, reminder.timeOfDay)) {
       skipped += 1;
@@ -743,6 +750,10 @@ export async function runReminderCron(now = new Date()): Promise<{
       continue;
     }
     try {
+      if (await remindersHaveEnded(reminder.scanId, reminder.endsAt, now)) {
+        skipped += 1;
+        continue;
+      }
       const res = await placePatientCall(reminder.scanId, null, { now, userId: reminder.userId });
       if (res && !("disabled" in res)) placed += 1;
       else skipped += 1;
@@ -767,6 +778,7 @@ export async function runScheduledCalls(now = new Date()): Promise<{ triggered: 
 
     const prescription = await database.findPrescription(consent.prescriptionId);
     if (!prescription || prescription.status !== "ready") continue;
+    if (now.getTime() >= Date.parse(reminderPeriod(prescription).endsAt)) continue;
 
     const res = await placeOutbound({
       prescription,

@@ -5,6 +5,7 @@ import type { SarvamAIClient } from "sarvamai";
 import { hashSecret, secretMatches } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import type { Language, Medicine, Prescription, SavedPrescription } from "@/lib/records";
+import { isPastRetention, isPhotoGone } from "@/lib/retention/limits";
 import { getServices } from "@/lib/services";
 import { jobResults, jobStatus, identifyLanguage, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
 import { TEXT } from "@/lib/text";
@@ -20,7 +21,6 @@ import type { PreparedDocument, ScanPageRecord, ScanPageSummary, ScanResult, Sca
 const LEASE_SECONDS = 90;
 const MAX_PAGES = 5;
 const MAX_PARALLEL_CLASSIFY = 3;
-const PHOTO_RETENTION_MS = 24 * 60 * 60 * 1_000;
 const TERMINAL_PROVIDER_STATES = new Set(["completed", "partially_completed", "failed", "rejected", "cancelled"]);
 type ClassifyConfig = NonNullable<Parameters<SarvamAIClient["docAi"]["classify"]>[0]["request"]["config"]>;
 
@@ -60,6 +60,7 @@ function toPageSummaries(pages: ScanPageRecord[]): ScanPageSummary[] {
     doc_type: page.docType,
     error: page.error,
     ...(page.error === TEXT.scan.pageUncertainBanner ? { not_sure: true } : {}),
+    ...(isPhotoGone(page) ? { photo_deleted: true } : {}),
   }));
 }
 
@@ -143,6 +144,8 @@ export async function createScan(input: {
   userId?: string | null;
   sessionId?: string | null;
 }): Promise<ScanResult> {
+  // Before the files are stored, so that "delete everything" asked for meanwhile covers it.
+  const startedAt = new Date();
   const language = input.language || "en-IN";
   if (!LANGUAGES.has(language as Language)) throw new ScanRequestError("bad_language");
   const person = input.person || null;
@@ -182,6 +185,7 @@ export async function createScan(input: {
       const pages = await services.database.listScanPages(existing.id);
       return {
         id: existing.id,
+        createdAt: existing.createdAt,
         scan_id: existing.id,
         conversationId: existing.conversationId ?? null,
         status: existing.status,
@@ -225,7 +229,7 @@ export async function createScan(input: {
     }
   }
 
-  const now = new Date().toISOString();
+  const now = startedAt.toISOString();
   const prescription: Prescription = {
     id,
     ...(conversationId ? { conversationId } : {}),
@@ -282,6 +286,10 @@ export async function createScan(input: {
     await services.database.savePrescription(prescription);
     await services.database.createScanWorkflow({ prescriptionId: id, state });
     await services.database.createScanPages(pageRecords);
+    const deletedUpTo = userId ? await services.database.deletedEverythingUpTo(userId) : null;
+    if (deletedUpTo && deletedUpTo >= startedAt) {
+      throw Object.assign(new Error("deleted while uploading"), { code: "deleted_while_uploading" });
+    }
   } catch (error) {
     await Promise.all(
       savedPaths.map((path) =>
@@ -312,7 +320,8 @@ async function loadAuthorizedScan(id: string, secret: string | null, userId?: st
   return workflow ? { services, prescription, state: workflow.state } : null;
 }
 
-async function getFileAtPath(services: ReturnType<typeof getServices>, path: string) {
+async function getFileAtPath(services: ReturnType<typeof getServices>, path: string | null) {
+  if (!path) throw new Error("scan_file_missing");
   const stored = await services.storage.read(path);
   if (!stored) throw new Error("scan_file_missing");
   const data = new Uint8Array(await new Response(stored.body).arrayBuffer());
@@ -320,7 +329,6 @@ async function getFileAtPath(services: ReturnType<typeof getServices>, path: str
 }
 
 async function getFile(services: ReturnType<typeof getServices>, prescription: SavedPrescription) {
-  if (!prescription.photoPath) throw new Error("scan_file_missing");
   return getFileAtPath(services, prescription.photoPath);
 }
 
@@ -331,6 +339,7 @@ async function deletePhotoIfPossible(
   if (!prescription.photoPath) return prescription;
   try {
     await services.storage.delete(prescription.photoPath);
+    await services.database.forgetPhotos(prescription.id, [prescription.photoPath]);
     return { ...prescription, photoPath: null };
   } catch (error) {
     console.error(`scan: photo cleanup failed (${errorCode(error)})`);
@@ -786,14 +795,11 @@ export async function pollScan(id: string, secret: string | null, userId?: strin
   const scan = await loadAuthorizedScan(id, secret, userId);
   if (!scan) return null;
   if (isTerminal(scan.prescription.status)) {
-    const rejectionExpired = Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS;
+    const rejectionExpired = isPastRetention(scan.prescription.createdAt);
     const keepForEvidence = Boolean(scan.state.multiPage) && scan.prescription.status === "ready" && !rejectionExpired;
     const cleaned = (scan.prescription.status === "rejected" && !rejectionExpired) || keepForEvidence
       ? scan.prescription
       : await deletePhotoIfPossible(scan.services, scan.prescription);
-    if (cleaned.photoPath !== scan.prescription.photoPath) {
-      await scan.services.database.savePrescription(cleaned);
-    }
     const [turns, pages] = await Promise.all([
       scan.services.database.listScanTurns(cleaned.id),
       scan.services.database.listScanPages(cleaned.id),
@@ -855,7 +861,7 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   if (!scan) return null;
   if (
     !confirmed || scan.prescription.status !== "rejected" ||
-    Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS
+    isPhotoGone({ imageUrl: scan.prescription.photoPath, createdAt: scan.prescription.createdAt })
   ) throw new ScanRequestError("invalid_confirmation");
 
   const leaseToken = randomUUID();

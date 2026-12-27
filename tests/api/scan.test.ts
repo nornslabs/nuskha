@@ -6,6 +6,7 @@ import { GET as getFile } from "@/app/api/scan/[id]/files/[name]/route";
 import { POST as createScan } from "@/app/api/scan/route";
 import { fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
+import { runRetentionCleanup } from "@/lib/retention/workflow";
 import { TEXT } from "@/lib/text";
 
 const url = "http://localhost/api/scan";
@@ -323,4 +324,22 @@ test("links a new conversation to the login session that started it", async () =
   const { body } = await upload(await jpeg());
 
   expect(state.conversations.get(body.conversationId)).toMatchObject({ sessionId });
+});
+
+test("a refused photo that has been deleted cannot be read after all", async () => {
+  const { id, secret } = await uploadedScan();
+  await poll(id, secret);
+  fakes.sarvamJobResult("fake-gate-job", {
+    result: { type: "other", classification_status: "matched", confidence: 0.9 },
+  });
+  await poll(id, secret);
+  await runRetentionCleanup(new Date(Date.now() + 23 * 60 * 60 * 1_000));
+
+  const confirmed = await confirmScan(
+    new Request(`${url}/${id}`, { method: "POST", headers: { "x-prescription-secret": secret, "content-type": "application/json" }, body: JSON.stringify({ confirmed: true }) }),
+    { params: Promise.resolve({ id }) },
+  );
+
+  expect(confirmed.status).toBe(400);
+  expect((await (await poll(id, secret)).json()).status).toBe("rejected");
 });

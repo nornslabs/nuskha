@@ -2,48 +2,15 @@ import "server-only";
 import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
-import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
+import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
+import { isPhotoGone } from "@/lib/retention/limits";
+import { supabaseRetention } from "./database-retention";
+import { camelKeys, check, isMissingSchemaError, omit, parse, toRow, UUID } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
 const DATABASE_TIMEOUT_MS = 5_000;
-// Anything else is not an id we made, and Postgres would reject the query.
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type Row = Record<string, unknown>;
-
-// Column names are the record's keys in snake case. Only the top level is
-// renamed: the {value, state} objects inside are stored as they are.
-const renameKeys = (record: object, rename: (key: string) => string): Row =>
-  Object.fromEntries(Object.entries(record).map(([key, value]) => [rename(key), value]));
-const toRow = (record: object) =>
-  renameKeys(record, (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
-const camelKeys = (row: Row) =>
-  renameKeys(row, (key) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()));
-
-const omit = (row: Row, ...keys: string[]): Row =>
-  Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-
-const MISSING_SCHEMA_CODES = new Set<string | number>(["42P01", "42703", "PGRST204", "PGRST205", 404]);
-
-export function isMissingSchemaError(error: unknown): boolean {
-  if (!error || typeof error !== "object" || !("code" in error)) return false;
-  return MISSING_SCHEMA_CODES.has((error as { code: string | number }).code);
-}
-
-/** P4: the database's message can quote the data, so only its code travels on. */
-function check(operation: string, { error, status }: { error: { code?: string } | null; status: number }) {
-  if (!error) return;
-  throw Object.assign(new Error(`database ${operation} failed`), { code: error.code || status });
-}
-
-/** What the database sends back is checked, never assumed. P4: nothing of it is quoted. */
-function parse<T extends z.ZodType>(operation: string, schema: T, data: unknown): z.infer<T> {
-  const result = schema.safeParse(data);
-  if (result.success) return result.data;
-  throw Object.assign(new Error(`database ${operation} failed`), { code: "unexpected_shape" });
-}
 
 // Milliseconds until a rate limit slot frees up; 0 means one was taken.
 const waitSchema = z.number().int().nonnegative();
@@ -72,6 +39,8 @@ const medicineRows = (prescriptionId: string, medicines: Prescription["medicines
   }));
 
 export const supabaseDatabase: DatabaseService = {
+  ...supabaseRetention,
+
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
   },
@@ -112,6 +81,24 @@ export const supabaseDatabase: DatabaseService = {
 
   async deletePrescription(id) {
     check("delete prescription", await createAdminClient().from("prescriptions").delete().eq("id", id));
+  },
+
+  async setPerson(id, userId, person, chosenAt) {
+    if (!UUID.test(id) || !UUID.test(userId)) return "missing";
+    const prescriptions = () => createAdminClient().from("prescriptions");
+    const latest = new Date(chosenAt.getTime() + PERSON_ORDER_SLACK_MS).toISOString();
+    const updated = await prescriptions()
+      .update({ person, person_chosen_at: chosenAt.toISOString() })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .or(`person_chosen_at.is.null,person_chosen_at.lte."${latest}"`)
+      // PostgREST looks for the columns of an `or` in what comes back.
+      .select("id, person_chosen_at");
+    check("set person", updated);
+    if (updated.data?.length) return "saved";
+    const owned = await prescriptions().select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+    check("find named prescription", owned);
+    return owned.data ? "superseded" : "missing";
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -222,64 +209,6 @@ export const supabaseDatabase: DatabaseService = {
       .select("audio_path");
     check("delete share links", result);
     return (result.data ?? []).map((row) => row.audio_path as string);
-  },
-
-  async purgeExpired(now = new Date()) {
-    const client = createAdminClient();
-    const prescriptionCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const shareCutoff = now.toISOString();
-    const storagePaths = new Set<string>();
-
-    const expiredPrescriptions = await client
-      .from("prescriptions")
-      .select("id, photo_path, medicines, messages(clip_path), share_links(audio_path)")
-      .lte("created_at", prescriptionCutoff);
-    check("list expired prescriptions", expiredPrescriptions);
-
-    const prescriptionIds: string[] = [];
-    for (const row of expiredPrescriptions.data ?? []) {
-      prescriptionIds.push(row.id as string);
-      if (typeof row.photo_path === "string") storagePaths.add(row.photo_path);
-      if (Array.isArray(row.medicines)) {
-        for (const med of row.medicines as Array<{ clipPath?: string | null }>) {
-          if (med?.clipPath) storagePaths.add(med.clipPath);
-        }
-      }
-      if (Array.isArray(row.messages)) {
-        for (const msg of row.messages as Array<{ clip_path?: string | null }>) {
-          if (msg?.clip_path) storagePaths.add(msg.clip_path);
-        }
-      }
-      if (Array.isArray(row.share_links)) {
-        for (const link of row.share_links as Array<{ audio_path?: string | null }>) {
-          if (link?.audio_path) storagePaths.add(link.audio_path);
-        }
-      }
-    }
-
-    if (prescriptionIds.length > 0) {
-      check("delete expired prescriptions", await client.from("prescriptions").delete().in("id", prescriptionIds));
-    }
-
-    const expiredLinks = await client
-      .from("share_links")
-      .select("token, audio_path")
-      .lte("expires_at", shareCutoff);
-    check("list expired share links", expiredLinks);
-
-    const linkTokens = (expiredLinks.data ?? []).map((row) => {
-      if (typeof row.audio_path === "string") storagePaths.add(row.audio_path);
-      return row.token as string;
-    });
-    if (linkTokens.length > 0) {
-      check("delete expired share links", await client.from("share_links").delete().in("token", linkTokens));
-    }
-
-    return {
-      deletedPrescriptions: prescriptionIds.length,
-      deletedShareLinks: linkTokens.length,
-      storagePaths: [...storagePaths],
-    };
   },
 
   async saveCallConsent(consent) {
@@ -460,8 +389,8 @@ export const supabaseDatabase: DatabaseService = {
       scan_id: input.scanId,
       time_of_day: input.timeOfDay,
       timezone: input.timezone ?? "Asia/Kolkata",
-      days: input.days ?? null,
-      ends_at: input.endsAt ?? null,
+      ...(input.days == null ? {} : { days: input.days }),
+      ...(input.endsAt == null ? {} : { ends_at: input.endsAt }),
       enabled: input.enabled,
     };
     const result = await createAdminClient()
@@ -566,6 +495,7 @@ export const supabaseDatabase: DatabaseService = {
       .from("prescriptions")
       .select("*, medicines(*), messages(*)")
       .eq("conversation_id", conversationId)
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -581,6 +511,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "medicines" })
       .order("id", { referencedTable: "messages" });
@@ -645,7 +576,7 @@ export const supabaseDatabase: DatabaseService = {
     if (validIds.length === 0) return {};
     const result = await createAdminClient()
       .from("scan_pages")
-      .select("scan_id, page_index, status, doc_type, error")
+      .select("scan_id, page_index, status, doc_type, error, image_url, created_at")
       .in("scan_id", validIds)
       .order("page_index", { ascending: true });
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
@@ -657,6 +588,8 @@ export const supabaseDatabase: DatabaseService = {
       status: ScanPageSummary["status"];
       doc_type: string | null;
       error: string | null;
+      image_url: string | null;
+      created_at: string;
     }>) {
       const list = out[row.scan_id] ?? [];
       list.push({
@@ -664,6 +597,7 @@ export const supabaseDatabase: DatabaseService = {
         status: row.status,
         doc_type: row.doc_type,
         error: row.error,
+        ...(isPhotoGone({ imageUrl: row.image_url, createdAt: row.created_at }) ? { photo_deleted: true } : {}),
       });
       out[row.scan_id] = list;
     }
@@ -677,6 +611,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("conversation_id")
       .eq("user_id", userId)
       .eq("status", "ready")
+      .is("delete_requested_at", null)
       .not("conversation_id", "is", null);
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
     check("list user conversation counts", result);
@@ -718,6 +653,7 @@ export const supabaseDatabase: DatabaseService = {
       .select("*, medicines(*), messages(*)")
       .in("id", scanIds)
       .eq("user_id", userId)
+      .is("delete_requested_at", null)
       .neq("status", "failed")
       .neq("status", "rejected")
       .order("created_at", { ascending: false })

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import type { ScanPageRecord } from "@/lib/scan/types";
 import type { Medicine, Message, Prescription, ShareLink } from "@/lib/records";
 
 export function aMedicine(name: string): Medicine {
@@ -18,6 +19,8 @@ export function aMedicine(name: string): Medicine {
     originalLine: { value: `${name} 1-0-1 PC x 30 days`, state: "ok" },
     spokenSentence: null,
     clipPath: null,
+    conflict: false,
+    pageIndex: null,
   };
 }
 
@@ -34,6 +37,7 @@ export function aPrescription(changes: Partial<Prescription> = {}): Prescription
     explanationSummary: null,
     safetyLine: "This explains what your prescription says.",
     notSurePrescription: false,
+    docType: null,
     photoPath: null,
     ...changes,
   };
@@ -57,5 +61,24 @@ export function aShareLink(prescriptionId: string): ShareLink {
     prescriptionId,
     audioPath: `prescriptions/${prescriptionId}/share.m4a`,
     expiresAt: "2026-12-27T10:30:00.000Z",
+  };
+}
+
+/** As an upload leaves a page once it has been read. */
+export function aPage(scanId: string, pageIndex: number, createdAt: string): ScanPageRecord {
+  return {
+    id: randomUUID(),
+    scanId,
+    pageIndex,
+    imageUrl: `prescriptions/${scanId}/pages/${pageIndex}.jpg`,
+    imageHash: `hash-${scanId}-${pageIndex}`,
+    docType: "Prescription",
+    classifyConfidence: 0.9,
+    classificationStatus: "matched",
+    status: "extracted",
+    extracted: null,
+    annotations: null,
+    error: null,
+    createdAt,
   };
 }

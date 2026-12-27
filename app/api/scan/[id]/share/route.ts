@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
+import { personLabelSchema } from "@/lib/records";
 import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
+import { decodePerson, PERSON_HEADER } from "@/lib/share/person-header";
 import {
   createShareLink,
   prepareFamilyAudio,
@@ -13,9 +15,16 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-const shareBodySchema = z.strictObject({
-  person: z.string().trim().max(40).nullable().optional(),
-});
+/** Who the audio is for: a name, or null, which "" also means, for nobody. */
+const audioPersonSchema = z.union([z.literal("").transform(() => null), z.null(), personLabelSchema]);
+
+/** Undefined for the saved name. Throws on what is not a name. */
+function wantedPerson(headers: Headers): string | null | undefined {
+  const sent = headers.get(PERSON_HEADER);
+  return sent === null ? undefined : audioPersonSchema.parse(decodePerson(sent));
+}
+
+const shareBodySchema = z.strictObject({ person: audioPersonSchema.optional() });
 
 function errorStatus(error: unknown): number {
   if (error instanceof ShareWorkflowError) {
@@ -41,12 +50,17 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const { id } = await context.params;
   const secret = request.headers.get("x-prescription-secret");
   const url = new URL(request.url);
-  const personParam = url.searchParams.has("person") ? url.searchParams.get("person") : undefined;
+  let person: string | null | undefined;
+  try {
+    person = wantedPerson(request.headers);
+  } catch {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
 
   try {
     const prepared = await runWithSarvamContext(
       { route: "/api/scan/[id]/share", scanId: id },
-      () => prepareFamilyAudio(id, secret, personParam, user.id),
+      () => prepareFamilyAudio(id, secret, person, user.id),
     );
     if (!prepared) return Response.json({ error: "not_found" }, { status: 404 });
 

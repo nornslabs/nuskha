@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReminderRecord } from "@/lib/calls/types";
-import type { Medicine, Prescription } from "@/lib/records";
+import { PERSON_ORDER_SLACK_MS, type Medicine, type Prescription } from "@/lib/records";
+import { isPhotoGone } from "@/lib/retention/limits";
 import type { ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
 import { respond, state } from "./state";
@@ -21,6 +22,9 @@ function requirePrescription(id: string): Prescription {
   return prescription;
 }
 
+const isKept = (id: string) => state.prescriptions.has(id) && !state.deleting.has(id);
+const isAbandoned = ({ status, userId }: Prescription) => status !== "ready" || !userId;
+
 // Records are copied on the way in and out, as a real database would.
 export const fakeDatabase: DatabaseService = {
   ping: () => respond("database"),
@@ -40,10 +44,10 @@ export const fakeDatabase: DatabaseService = {
     const prescription: Prescription & { messages?: unknown } = { ...record };
     delete prescription.messages;
     prescription.medicines.forEach(assertFieldStates);
-    const { createdAt, secretHash } = state.prescriptions.get(prescription.id) ?? prescription;
+    const { createdAt, secretHash, person } = state.prescriptions.get(prescription.id) ?? prescription;
     state.prescriptions.set(
       prescription.id,
-      structuredClone({ ...prescription, createdAt, secretHash }),
+      structuredClone({ ...prescription, createdAt, secretHash, person }),
     );
   },
 
@@ -57,6 +61,8 @@ export const fakeDatabase: DatabaseService = {
   async deletePrescription(id) {
     await respond("database");
     state.prescriptions.delete(id);
+    state.personChosenAt.delete(id);
+    state.deleting.delete(id);
     state.messages.delete(id);
     state.scanWorkflows.delete(id);
     state.scanPages.delete(id);
@@ -72,6 +78,19 @@ export const fakeDatabase: DatabaseService = {
       if (key.startsWith(`${id}:`)) state.dailyFamilyAlerts.delete(key);
     }
     state.scanTurns.delete(id);
+    for (const [key, reminder] of state.reminders) {
+      if (reminder.scanId === id) state.reminders.delete(key);
+    }
+  },
+
+  async setPerson(id, userId, person, chosenAt) {
+    await respond("database");
+    const prescription = state.prescriptions.get(id);
+    if (!prescription || prescription.userId !== userId) return "missing";
+    if ((state.personChosenAt.get(id) ?? 0) > chosenAt.getTime() + PERSON_ORDER_SLACK_MS) return "superseded";
+    state.prescriptions.set(id, { ...prescription, person });
+    state.personChosenAt.set(id, chosenAt.getTime());
+    return "saved";
   },
 
   async createScanWorkflow(workflow: ScanWorkflowRecord) {
@@ -132,7 +151,8 @@ export const fakeDatabase: DatabaseService = {
     const record: Prescription & { messages?: unknown } = { ...prescription };
     delete record.messages;
     record.medicines.forEach(assertFieldStates);
-    state.prescriptions.set(id, structuredClone({ ...record, createdAt: existing.createdAt, secretHash: existing.secretHash }));
+    const { createdAt, secretHash, person } = existing;
+    state.prescriptions.set(id, structuredClone({ ...record, createdAt, secretHash, person }));
     state.scanWorkflows.set(id, { prescriptionId: id, state: structuredClone(workflowState) });
     state.scanLeases.delete(id);
     return true;
@@ -164,46 +184,87 @@ export const fakeDatabase: DatabaseService = {
     return links.map((link) => link.audioPath);
   },
 
-  async purgeExpired(now = new Date()) {
+  async startDeleting(id) {
     await respond("database");
-    const nowMs = now.getTime();
-    const prescriptionCutoffMs = nowMs - 24 * 60 * 60 * 1000;
-    const storagePaths = new Set<string>();
-    let deletedPrescriptions = 0;
-    let deletedShareLinks = 0;
+    if (state.prescriptions.has(id)) state.deleting.add(id);
+  },
 
-    for (const [id, prescription] of state.prescriptions) {
-      if (new Date(prescription.createdAt).getTime() > prescriptionCutoffMs) continue;
-      if (prescription.photoPath) storagePaths.add(prescription.photoPath);
-      for (const medicine of prescription.medicines) {
-        if (medicine.clipPath) storagePaths.add(medicine.clipPath);
-      }
-      for (const message of state.messages.get(id) ?? []) {
-        if (message.clipPath) storagePaths.add(message.clipPath);
-      }
-      for (const [token, link] of state.shareLinks) {
-        if (link.prescriptionId === id) {
-          storagePaths.add(link.audioPath);
-          state.shareLinks.delete(token);
-          deletedShareLinks += 1;
-        }
-      }
-      state.prescriptions.delete(id);
-      state.messages.delete(id);
-      state.scanWorkflows.delete(id);
-      state.scanLeases.delete(id);
-      deletedPrescriptions += 1;
+  async startDeletingAbandoned(id) {
+    await respond("database");
+    const prescription = state.prescriptions.get(id);
+    if (!prescription || !(isAbandoned(prescription) || state.deleting.has(id))) return false;
+    state.deleting.add(id);
+    return true;
+  },
+
+  async isKept(id) {
+    await respond("database");
+    return isKept(id);
+  },
+
+  async listScansToDelete(before) {
+    await respond("database");
+    return [...state.prescriptions.values()]
+      .filter((rx) => state.deleting.has(rx.id) || (Date.parse(rx.createdAt) <= before.getTime() && isAbandoned(rx)))
+      .map((rx) => rx.id);
+  },
+
+  async recordDeleteEverything(userId, upTo) {
+    await respond("database");
+    state.deletedEverything.set(userId, Math.max(state.deletedEverything.get(userId) ?? 0, upTo.getTime()));
+  },
+
+  async deletedEverythingUpTo(userId) {
+    await respond("database");
+    const upTo = state.deletedEverything.get(userId);
+    return upTo === undefined ? null : new Date(upTo);
+  },
+
+  async listUserScanIds(userId, before) {
+    await respond("database");
+    return [...state.prescriptions.values()]
+      .filter((rx) => rx.userId === userId && Date.parse(rx.createdAt) <= before.getTime())
+      .map((rx) => rx.id);
+  },
+
+  async listPhotos(before) {
+    await respond("database");
+    return [...state.prescriptions.values()]
+      .filter((rx) => Date.parse(rx.createdAt) <= before.getTime())
+      .flatMap((rx) => [rx.photoPath, ...(state.scanPages.get(rx.id) ?? []).map((page) => page.imageUrl)]
+        .filter((path) => path !== null)
+        .map((path) => ({ prescriptionId: rx.id, path })));
+  },
+
+  async forgetPhotos(prescriptionId, paths) {
+    await respond("database");
+    const prescription = state.prescriptions.get(prescriptionId);
+    if (prescription?.photoPath && paths.includes(prescription.photoPath)) {
+      state.prescriptions.set(prescriptionId, { ...prescription, photoPath: null });
     }
+    const pages = state.scanPages.get(prescriptionId);
+    if (!pages) return;
+    state.scanPages.set(
+      prescriptionId,
+      pages.map((page) => (page.imageUrl && paths.includes(page.imageUrl) ? { ...page, imageUrl: null } : page)),
+    );
+  },
 
-    for (const [token, link] of state.shareLinks) {
-      if (new Date(link.expiresAt).getTime() <= nowMs) {
-        storagePaths.add(link.audioPath);
-        state.shareLinks.delete(token);
-        deletedShareLinks += 1;
-      }
-    }
+  async listExpiredShareLinks(now) {
+    await respond("database");
+    return structuredClone([...state.shareLinks.values()].filter((link) => Date.parse(link.expiresAt) <= now.getTime()));
+  },
 
-    return { deletedPrescriptions, deletedShareLinks, storagePaths: [...storagePaths] };
+  async deleteShareLink(token) {
+    await respond("database");
+    state.shareLinks.delete(token);
+  },
+
+  async isAudioShared(audioPath, now) {
+    await respond("database");
+    return [...state.shareLinks.values()].some(
+      (link) => link.audioPath === audioPath && Date.parse(link.expiresAt) > now.getTime(),
+    );
   },
 
   async saveCallConsent(consent) {
@@ -400,10 +461,18 @@ export const fakeDatabase: DatabaseService = {
     );
   },
 
+  async deleteEmptyConversations(userId, before) {
+    await respond("database");
+    const inUse = new Set([...state.prescriptions.values()].map((rx) => rx.conversationId));
+    for (const [id, { userId: owner, createdAt }] of state.conversations) {
+      if (owner === userId && Date.parse(createdAt) <= before.getTime() && !inUse.has(id)) state.conversations.delete(id);
+    }
+  },
+
   async listConversationScans(conversationId) {
     await respond("database");
     const matches = [...state.prescriptions.values()]
-      .filter((rx) => rx.conversationId === conversationId)
+      .filter((rx) => rx.conversationId === conversationId && isKept(rx.id))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return structuredClone(
       matches.map((rx) => ({
@@ -416,7 +485,7 @@ export const fakeDatabase: DatabaseService = {
   async listUserPrescriptions(userId) {
     await respond("database");
     const matches = [...state.prescriptions.values()]
-      .filter((rx) => rx.userId === userId && rx.status === "ready")
+      .filter((rx) => rx.userId === userId && rx.status === "ready" && isKept(rx.id))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return structuredClone(
       matches.map((rx) => ({
@@ -468,6 +537,7 @@ export const fakeDatabase: DatabaseService = {
         status: p.status,
         doc_type: p.docType,
         error: p.error,
+        ...(isPhotoGone(p) ? { photo_deleted: true } : {}),
       }));
     }
     return out;
@@ -477,7 +547,7 @@ export const fakeDatabase: DatabaseService = {
     await respond("database");
     const counts: Record<string, number> = {};
     for (const rx of state.prescriptions.values()) {
-      if (rx.userId === userId && rx.status === "ready" && rx.conversationId) {
+      if (rx.userId === userId && rx.status === "ready" && rx.conversationId && isKept(rx.id)) {
         counts[rx.conversationId] = (counts[rx.conversationId] ?? 0) + 1;
       }
     }
@@ -498,7 +568,7 @@ export const fakeDatabase: DatabaseService = {
     if (!userId || hashes.length === 0) return null;
     const hashSet = new Set(hashes);
     const userScans = [...state.prescriptions.values()]
-      .filter((rx) => rx.userId === userId && rx.status !== "failed" && rx.status !== "rejected")
+      .filter((rx) => rx.userId === userId && rx.status !== "failed" && rx.status !== "rejected" && isKept(rx.id))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     for (const rx of userScans) {
       const pages = state.scanPages.get(rx.id) ?? [];

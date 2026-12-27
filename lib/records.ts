@@ -61,6 +61,16 @@ export const languageSchema = z.enum([
   "kn-IN", "gu-IN", "pa-IN", "ml-IN", "od-IN",
 ]);
 
+/** Who a prescription is for, as chosen or typed. Joiners are allowed: Indian scripts need them. */
+export const personLabelSchema = z.string().trim().min(1).max(40).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+
+/**
+ * How far apart two choices of a name must be for the earlier one to be told from
+ * the later. Closer than this, the time a request takes hides the order, and the
+ * one that arrives last is kept.
+ */
+export const PERSON_ORDER_SLACK_MS = 60_000;
+
 const statusSchema = z.enum([
   "uploaded", "checking", "rejected", "reading", "explaining", "ready", "failed",
 ]);

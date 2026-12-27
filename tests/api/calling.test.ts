@@ -307,6 +307,10 @@ describe("Phase 9 daily scheduled calls (#84)", () => {
     // Different minute -> triggers 0
     const nonMatching = await runScheduledCalls(new Date("2026-12-28T05:01:00.000Z"));
     expect(nonMatching).toEqual({ triggered: 0 });
+
+    // The same minute, once the paper's days are over -> triggers 0
+    const afterDays = await runScheduledCalls(new Date("2027-06-28T05:00:00.000Z"));
+    expect(afterDays).toEqual({ triggered: 0 });
   });
 });
 

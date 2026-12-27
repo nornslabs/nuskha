@@ -27,7 +27,7 @@ async function ConversationView({ params }: PageProps) {
   return (
     <App
       start={start}
-      isSignedIn={true}
+      account={user.id}
       initialLanguage={prefs?.language ?? newest?.language ?? "en-IN"}
       initialAnswerMode={prefs?.answerMode ?? "voice"}
       initialConversation={conversation}

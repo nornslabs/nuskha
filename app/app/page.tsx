@@ -11,7 +11,7 @@ async function HomeApp() {
   return (
     <App
       start="home"
-      isSignedIn={Boolean(user)}
+      account={user?.id ?? null}
       initialLanguage={user ? (prefs?.language ?? null) : "en-IN"}
       initialAnswerMode={prefs?.answerMode ?? "voice"}
     />

@@ -1,8 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import type { Prescription } from "@/lib/records";
+import type { ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService } from "@/lib/services/types";
-import { aMedicine, aMessage, aPrescription, aShareLink } from "./records";
+import { aMedicine, aMessage, aPage, aPrescription, aShareLink } from "./records";
+
+const aWorkflowState: ScanWorkflowState = {
+  firstPageOnly: false,
+  gateJobId: "gate",
+  readJobId: "read",
+  gateRequestKey: "gate-key",
+  readRequestKey: "read-key",
+  confirmedReadAnyway: false,
+  partial: false,
+  lastProgressAt: "2026-12-25T10:30:00.000Z",
+};
 
 /**
  * What any database service, fake or real, has to do. `owner` is merged into
@@ -19,6 +31,80 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
       const created = await database().createConversation(undefined, userId, sessionId);
 
       expect(await database().findConversation(created.id)).toMatchObject({ userId, sessionId });
+    });
+  });
+
+  describe("everything one user has", () => {
+    const EARLIER = "2020-01-01T00:00:00.000Z";
+    const BETWEEN = new Date("2020-06-01T00:00:00.000Z");
+    const LATER = "2021-01-01T00:00:00.000Z";
+    const userId = owner.userId ?? randomUUID();
+
+    test("lists scans in any status up to a time, and nobody else's", async () => {
+      const read = owned({ userId, status: "ready", createdAt: EARLIER });
+      const refused = owned({ userId, status: "rejected", createdAt: EARLIER });
+      const newer = owned({ userId, createdAt: LATER });
+      for (const rx of [read, refused, newer]) await database().savePrescription(rx);
+
+      const ids = await database().listUserScanIds(userId, BETWEEN);
+
+      expect(ids).toEqual(expect.arrayContaining([read.id, refused.id]));
+      expect(ids).not.toContain(newer.id);
+      expect(await database().listUserScanIds(randomUUID(), BETWEEN)).toEqual([]);
+    });
+
+    test("a scan being deleted is in no list and not found by its paper, but is still on record", async () => {
+      const conversation = await database().createConversation(undefined, userId);
+      const scan = owned({ userId, conversationId: conversation.id, createdAt: LATER });
+      await database().savePrescription(scan);
+      await database().createScanPages([aPage(scan.id, 0, LATER)]);
+      const hash = `hash-${scan.id}-0`;
+      const listed = async () => [
+        ...(await database().listUserPrescriptions(userId)),
+        ...(await database().listConversationScans(conversation.id)),
+      ].filter(({ id }) => id === scan.id).length;
+      expect(await listed()).toBe(2);
+      expect((await database().findUserScanByImageHash(userId, [hash]))?.id).toBe(scan.id);
+      expect(await database().isKept(scan.id)).toBe(true);
+
+      await database().startDeleting(scan.id);
+
+      expect(await listed()).toBe(0);
+      expect(await database().listUserConversationCounts(userId)).not.toHaveProperty(conversation.id);
+      expect(await database().findUserScanByImageHash(userId, [hash])).toBeNull();
+      expect(await database().isKept(scan.id)).toBe(false);
+      expect(await database().findPrescription(scan.id)).not.toBeNull();
+      // Whatever its age, so that the cleanup finishes it.
+      expect(await database().listScansToDelete(BETWEEN)).toContain(scan.id);
+      expect(await database().listUserScanIds(userId, new Date(LATER))).toContain(scan.id);
+      expect(await database().isKept(randomUUID())).toBe(false);
+    });
+
+    test("remembers the latest time everything was deleted up to", async () => {
+      const [earlier, later] = [new Date(EARLIER), new Date(LATER)];
+      expect(await database().deletedEverythingUpTo(randomUUID())).toBeNull();
+
+      await database().recordDeleteEverything(userId, later);
+      // One that waited longer on another device.
+      await database().recordDeleteEverything(userId, earlier);
+
+      expect(await database().deletedEverythingUpTo(userId)).toEqual(later);
+    });
+
+    test("deletes a conversation only once it holds no scan, and only its owner's", async () => {
+      const empty = await database().createConversation(undefined, userId);
+      const used = await database().createConversation(undefined, userId);
+      await database().savePrescription(owned({ userId, conversationId: used.id }));
+      const now = new Date(Date.now() + 60_000);
+
+      await database().deleteEmptyConversations(randomUUID(), now);
+      await database().deleteEmptyConversations(userId, BETWEEN);
+      expect(await database().findConversation(empty.id)).not.toBeNull();
+
+      await database().deleteEmptyConversations(userId, now);
+
+      expect(await database().findConversation(empty.id)).toBeNull();
+      expect(await database().findConversation(used.id)).not.toBeNull();
     });
   });
 
@@ -71,6 +157,73 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
         createdAt: first.createdAt,
         secretHash: first.secretHash,
       });
+    });
+
+    const CHOSEN = new Date("2026-12-26T10:00:00.000Z");
+    const minutesAfter = (minutes: number) => new Date(CHOSEN.getTime() + minutes * 60_000);
+
+    test("a name chosen earlier but told later does not replace a newer one", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null });
+      await database().savePrescription(prescription);
+
+      expect(await database().setPerson(prescription.id, userId, "Dad", CHOSEN)).toBe("saved");
+      expect(await database().setPerson(prescription.id, userId, "Mom", minutesAfter(-10))).toBe("superseded");
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Dad");
+
+      expect(await database().setPerson(prescription.id, userId, "Me", minutesAfter(10))).toBe("saved");
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Me");
+    });
+
+    test("of two names chosen at about the same time, the one told last stays", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null });
+      await database().savePrescription(prescription);
+
+      // A slow connection makes the first look a little later than it was.
+      await database().setPerson(prescription.id, userId, "Dad", CHOSEN);
+      expect(await database().setPerson(prescription.id, userId, "Mom", new Date(CHOSEN.getTime() - 5_000))).toBe("saved");
+
+      expect((await database().findPrescription(prescription.id))?.person).toBe("Mom");
+    });
+
+    test("names who a prescription is for, and changes nothing else", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId, person: null, medicines: [aMedicine("Metformin")] });
+      await database().savePrescription(prescription);
+      const before = (await database().findPrescription(prescription.id))!;
+
+      expect(await database().setPerson(prescription.id, userId, "Dad", CHOSEN)).toBe("saved");
+
+      expect(await database().findPrescription(prescription.id)).toEqual({ ...before, person: "Dad" });
+    });
+
+    test("names nothing for another user or an unknown id", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId });
+      await database().savePrescription(prescription);
+
+      expect(await database().setPerson(prescription.id, randomUUID(), "Dad", CHOSEN)).toBe("missing");
+      expect(await database().setPerson(randomUUID(), userId, "Dad", CHOSEN)).toBe("missing");
+      expect(await database().setPerson("not-an-id", userId, "Dad", CHOSEN)).toBe("missing");
+
+      expect((await database().findPrescription(prescription.id))?.person).toBe(prescription.person);
+    });
+
+    test("a save begun before the name was chosen does not undo it", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const read = owned({ userId, person: null });
+      await database().savePrescription(read);
+      await database().createScanWorkflow({ prescriptionId: read.id, state: aWorkflowState });
+      const leaseToken = randomUUID();
+      await database().claimScanStep(read.id, leaseToken, 60);
+      await database().setPerson(read.id, userId, "Dad", CHOSEN);
+
+      await database().savePrescription({ ...read, summary: "Saved late." });
+      expect(await database().findPrescription(read.id)).toMatchObject({ person: "Dad", summary: "Saved late." });
+
+      expect(await database().finishScanStep(read.id, leaseToken, aWorkflowState, { ...read, summary: "Read late." })).toBe(true);
+      expect(await database().findPrescription(read.id)).toMatchObject({ person: "Dad", summary: "Read late." });
     });
 
     test("a failed save leaves the earlier one untouched", async () => {
@@ -131,6 +284,22 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
 
     test("refuses a message for a prescription that does not exist", async () => {
       await expect(database().addMessage(randomUUID(), aMessage())).rejects.toThrow();
+    });
+  });
+
+  describe("reminders", () => {
+    test("changing a reminder without naming its end keeps the end it had", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId });
+      await database().savePrescription(prescription);
+      const reminder = { userId, scanId: prescription.id, timeOfDay: "08:30" };
+      await database().upsertReminder({ ...reminder, days: 7, endsAt: "2027-01-01T00:00:00.000Z", enabled: true });
+
+      await database().upsertReminder({ ...reminder, enabled: false });
+
+      const [saved] = await database().getRemindersForScan(prescription.id, userId);
+      expect(saved).toMatchObject({ days: 7, enabled: false });
+      expect(Date.parse(saved.endsAt!)).toBe(Date.parse("2027-01-01T00:00:00.000Z"));
     });
   });
 

@@ -13,7 +13,7 @@ async function AuthenticatedScan() {
   return (
     <App
       start="home"
-      isSignedIn={true}
+      account={user.id}
       initialLanguage={prefs?.language ?? null}
       initialAnswerMode={prefs?.answerMode ?? "voice"}
     />

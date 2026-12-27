@@ -77,6 +77,8 @@ export type ScanTurnRecord = {
 
 export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 
+export type StoredPhoto = { prescriptionId: string; path: string };
+
 export type ConversationRecord = {
   id: string;
   userId?: string | null;
@@ -95,11 +97,17 @@ export type UserPrefsRecord = {
 export type DatabaseService = Service & {
   /**
    * Creates the prescription, or replaces it and its medicines in one step. Its
-   * messages, creation time and secret hash stay as they were first saved.
+   * messages, creation time, secret hash and person stay as they were first
+   * saved: the person changes only through setPerson.
    */
   savePrescription(prescription: Prescription): Promise<void>;
   findPrescription(id: string): Promise<SavedPrescription | null>;
   deletePrescription(id: string): Promise<void>;
+  /**
+   * Names who it is for and changes nothing else. Superseded when another name
+   * was chosen after `chosenAt`; missing unless `userId` owns it.
+   */
+  setPerson(id: string, userId: string, person: string, chosenAt: Date): Promise<"saved" | "superseded" | "missing">;
   createScanWorkflow(workflow: ScanWorkflowRecord): Promise<void>;
   findScanWorkflow(id: string): Promise<ScanWorkflowRecord | null>;
   claimSpeechCache(input: {
@@ -126,14 +134,33 @@ export type DatabaseService = Service & {
   /** Removes a prescription's share links, returning their audio paths. */
   deleteShareLinks(prescriptionId: string): Promise<string[]>;
   /**
-   * Removes prescriptions older than 24h and share links past their expiry,
-   * returning storage paths that should be deleted.
+   * Takes a scan out of every list, and its paper out of what is recognised,
+   * before its files go. The record stays until deletePrescription.
    */
-  purgeExpired(now?: Date): Promise<{
-    deletedPrescriptions: number;
-    deletedShareLinks: number;
-    storagePaths: string[];
-  }>;
+  startDeleting(id: string): Promise<void>;
+  /** The same for the cleanup, which must not take what has become a prescription since it looked. */
+  startDeletingAbandoned(id: string): Promise<boolean>;
+  /** False once a scan is deleted, or being deleted. */
+  isKept(id: string): Promise<boolean>;
+  /**
+   * Scans started at or before `before` that no one can open as a prescription
+   * (refused, failed or never finished, or with no owner), and those of any age
+   * whose deleting has started.
+   */
+  listScansToDelete(before: Date): Promise<string[]>;
+  /** Remembers that this user's scans up to `upTo` are to go. An earlier time never replaces a later one. */
+  recordDeleteEverything(userId: string, upTo: Date): Promise<void>;
+  deletedEverythingUpTo(userId: string): Promise<Date | null>;
+  /** Every scan of this user started at or before `before`, in any status. */
+  listUserScanIds(userId: string, before: Date): Promise<string[]>;
+  /** Photos still on record, of scans started at or before `before`. */
+  listPhotos(before: Date): Promise<StoredPhoto[]>;
+  /** Drops these photos from a prescription and its pages. All else about them stays. */
+  forgetPhotos(prescriptionId: string, paths: string[]): Promise<void>;
+  listExpiredShareLinks(now: Date): Promise<ShareLink[]>;
+  deleteShareLink(token: string): Promise<void>;
+  /** True while a link to this audio is still open. */
+  isAudioShared(audioPath: string, now: Date): Promise<boolean>;
   saveCallConsent(consent: CallConsentRecord): Promise<void>;
   findCallConsent(prescriptionId: string): Promise<CallConsentRecord | null>;
   listCallConsentsWithSchedules(): Promise<CallConsentRecord[]>;
@@ -149,6 +176,8 @@ export type DatabaseService = Service & {
   createConversation(id?: string, userId?: string, sessionId?: string): Promise<ConversationRecord>;
   findConversation(id: string): Promise<ConversationRecord | null>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
+  /** Those of this user started at or before `before` that no longer hold a scan. */
+  deleteEmptyConversations(userId: string, before: Date): Promise<void>;
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
   listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
