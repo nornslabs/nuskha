@@ -39,4 +39,5 @@ export const chat = {
   callNotAnswered: "call not answered",
   summaryPlay: "Play",
   summaryStop: "Stop",
+  summaryClose: "Close",
 } as const;

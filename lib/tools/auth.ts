@@ -25,18 +25,31 @@ export async function resolveToolContext(
 ): Promise<ToolContext | null> {
   const toolSecret = request.headers.get("x-tool-secret");
   if (toolSecret) {
-    if (!secretMatches(toolSecret, process.env.TOOL_SECRET)) return null;
+    if (!secretMatches(toolSecret, process.env.TOOL_SECRET)) {
+      console.warn(`tools: 401 invalid x-tool-secret (envSet=${Boolean(process.env.TOOL_SECRET)})`);
+      return null;
+    }
     const attemptId = typeof body.call_attempt_id === "string" ? body.call_attempt_id.trim() : "";
-    if (!attemptId) return null;
+    if (!attemptId) {
+      console.warn(`tools: 401 missing call_attempt_id (bodyKeys=${Object.keys(body).join(",") || "none"})`);
+      return null;
+    }
     const owner = await findCallAttemptOwner(attemptId);
-    if (!owner) return null;
+    if (!owner) {
+      console.warn("tools: 401 call_attempt_id not found");
+      return null;
+    }
     const channel: ToolContext["channel"] =
       owner.kind === "family" ? "family_call" : owner.kind === "inbound" ? "inbound_call" : "patient_call";
     return { userId: owner.userId, scanId: owner.scanId, channel };
   }
 
   const user = await getSessionUser(request);
-  if (!user) return null;
+  if (!user) {
+    const headerNames = [...request.headers.keys()].filter((k) => !["cookie", "authorization"].includes(k)).join(",");
+    console.warn(`tools: 401 no x-tool-secret (headers=${headerNames} bodyKeys=${Object.keys(body).join(",") || "none"})`);
+    return null;
+  }
   const scanId = typeof body.scan_id === "string" && body.scan_id.trim() ? body.scan_id.trim() : null;
   return { userId: user.id, scanId, channel: "chat" };
 }

@@ -27,6 +27,7 @@ function formatTime(iso: string): string {
 function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: CallCardData) => void }) {
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [expanded, setExpanded] = useState(Boolean(call.summary));
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canSummarise = call.status !== "no_answer" && call.hasTranscript;
 
@@ -51,11 +52,21 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
             summaryGeneratedAt: data.generatedAt ?? new Date().toISOString(),
             audio: data.audio ?? null,
           });
+          setExpanded(true);
         }
       }
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleClose() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setPlaying(false);
+    setExpanded(false);
   }
 
   function togglePlay() {
@@ -97,22 +108,31 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
           <span className="text-label text-ink-secondary">{TEXT.chat.callNotAnswered}</span>
         )}
       </div>
-      {call.summary && (
+      {call.summary && expanded && (
         <div className="flex flex-col gap-2 border-t border-line pt-2">
           <div className="flex items-center justify-between gap-2">
             {call.summaryGeneratedAt && (
               <span className="text-label text-ink-secondary">{formatTime(call.summaryGeneratedAt)}</span>
             )}
-            {call.audio && (
-              <Button
-                variant="white"
-                className="min-h-8 gap-1 border border-line px-2.5 py-0.5 text-label"
-                onClick={togglePlay}
+            <div className="flex items-center gap-1.5">
+              {call.audio && (
+                <Button
+                  variant="white"
+                  className="min-h-8 gap-1 border border-line px-2.5 py-0.5 text-label"
+                  onClick={togglePlay}
+                >
+                  <Icon d={playing ? STOP : PLAY} className="size-3.5" />
+                  {playing ? TEXT.chat.summaryStop : TEXT.chat.summaryPlay}
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={handleClose}
+                className="text-label inline-flex h-8 items-center rounded-full border border-line bg-page px-2.5 font-semibold text-ink-secondary transition hover:bg-tint hover:text-ink"
               >
-                <Icon d={playing ? STOP : PLAY} className="size-3.5" />
-                {playing ? TEXT.chat.summaryStop : TEXT.chat.summaryPlay}
-              </Button>
-            )}
+                {TEXT.chat.summaryClose}
+              </button>
+            </div>
           </div>
           <p className="text-body text-ink">{call.summary}</p>
         </div>
