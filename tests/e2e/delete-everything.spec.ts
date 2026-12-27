@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test as base, type APIRequestContext, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
 import sharp from "sharp";
+import { explanation } from "./explained";
 
 // The app's own server, on its fakes. Each test signs in as a user of its own, so
 // that deleting everything touches no other test, whichever runs beside it.
@@ -229,6 +230,14 @@ test("deleting one prescription leaves the others listed, those only on the serv
 
 test("a name the server was never told is forgotten with everything else", async ({ page }) => {
   await addPrescription(page.request);
+  // The fake server reads no medicines, and without any there is nothing to send to family.
+  await page.route("**/api/conversations", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const { prescriptions } = await response.json();
+    const withMedicines = prescriptions.map((row: object) => ({ ...row, medicines: explanation.medicines }));
+    return route.fulfill({ json: { conversations: [], prescriptions: withMedicines } });
+  });
   await openList(page);
   const named: string[] = [];
   await page.route("**/api/scan/*/person", (route) => {
