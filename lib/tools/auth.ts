@@ -4,7 +4,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { getSessionUser } from "@/lib/auth/session";
-import { findCallAttemptOwner } from "./store";
+import { findCallAttemptOwner, findMostRecentActiveCallOwner, findOwnerByScanId } from "./store";
 
 export type ToolContext = {
   userId: string;
@@ -37,15 +37,19 @@ export async function resolveToolContext(
       typeof body.call_attempt_id === "string" || typeof body.call_attempt_id === "number"
         ? String(body.call_attempt_id).trim()
         : "";
-    if (!attemptId) {
-      console.warn(
-        `tools: 401 missing call_attempt_id (type=${typeof body.call_attempt_id} bodyKeys=${Object.keys(body).join(",") || "none"})`,
-      );
-      return null;
+    const scanIdArg = typeof body.scan_id === "string" ? body.scan_id.trim() : "";
+    let owner = attemptId ? await findCallAttemptOwner(attemptId) : null;
+    if (!owner && scanIdArg) {
+      owner = await findOwnerByScanId(scanIdArg);
     }
-    const owner = await findCallAttemptOwner(attemptId);
+    if (!owner && !attemptId) {
+      console.warn("tools: call_attempt_id empty; resolving most recent active call owner");
+      owner = await findMostRecentActiveCallOwner();
+    }
     if (!owner) {
-      console.warn("tools: 401 call_attempt_id not found");
+      console.warn(
+        `tools: 401 call owner not found (hasAttemptId=${Boolean(attemptId)} bodyKeys=${Object.keys(body).join(",") || "none"})`,
+      );
       return null;
     }
     const channel: ToolContext["channel"] =

@@ -451,6 +451,39 @@ export async function findCallAttemptOwner(
   return { userId: rx.user_id, scanId: rx.id, kind: attempt.kind ?? "patient" };
 }
 
+export async function findOwnerByScanId(
+  scanId: string,
+): Promise<{ userId: string; scanId: string; kind: string } | null> {
+  if (isFakeMode()) return null;
+  const { data: rx } = await supabase()
+    .from("prescriptions")
+    .select("id, user_id")
+    .eq("id", scanId)
+    .maybeSingle();
+  if (!rx?.user_id) return null;
+  return { userId: rx.user_id, scanId: rx.id, kind: "patient" };
+}
+
+export async function findMostRecentActiveCallOwner(): Promise<{ userId: string; scanId: string; kind: string } | null> {
+  if (isFakeMode()) return null;
+  const cutoff = new Date(Date.now() - 15 * 60 * 1_000).toISOString();
+  const { data: attempt } = await supabase()
+    .from("call_attempts")
+    .select("prescription_id, kind")
+    .gte("created_at", cutoff)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!attempt?.prescription_id) return null;
+  const { data: rx } = await supabase()
+    .from("prescriptions")
+    .select("id, user_id")
+    .eq("id", attempt.prescription_id)
+    .maybeSingle();
+  if (!rx?.user_id) return null;
+  return { userId: rx.user_id, scanId: rx.id, kind: attempt.kind ?? "patient" };
+}
+
 export type SummaryCallAttempt = {
   kind: string;
   status: string;
