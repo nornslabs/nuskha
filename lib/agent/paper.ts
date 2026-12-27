@@ -1,7 +1,7 @@
 // What the paper says of each medicine, in the app's own words. The patient hears these and no others.
 import { askCopy } from "@/lib/answer/copy";
 import { sourceLines } from "@/lib/answer/grounding";
-import { formatAmount } from "@/lib/design/medicine-lines";
+import { DOSE_TIMES, formatAmount } from "@/lib/design/medicine-lines";
 import { EXPLANATION_COPY } from "@/lib/explain/copy";
 import { timesOfDayIn } from "@/lib/explain/facts";
 import { fixedExplanation } from "@/lib/explain/fallback";
@@ -64,6 +64,17 @@ export function howOften(medicine: Medicine, language: Language): string | null 
   const times = amounts.flatMap((amount, time) =>
     amount > 0 ? [isOneEach ? names[time] : `${names[time]} ${formatAmount(amount)}`] : []);
   return `${count} (${times.join(", ")})`;
+}
+
+/** "1-0-1" in plain words, since the model misreads it (#201). Left out when the paper is not clear. */
+export function plainly(medicine: Medicine) {
+  const words = howOften(medicine, "en-IN");
+  const { amounts } = scheduleOf(medicine);
+  return {
+    ...(words ? { howOften: words } : {}),
+    ...(amounts ? { timesOfDay: DOSE_TIMES.filter((_, time) => amounts[time] > 0) } : {}),
+    ...(medicine.whenNeeded.state === "ok" && medicine.whenNeeded.value ? { onlyWhenNeeded: true } : {}),
+  };
 }
 
 const ABSENT = { value: null, state: "missing" } as const;
