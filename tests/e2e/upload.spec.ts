@@ -12,7 +12,7 @@ test("Take photo asks for the camera and uploads the picture", async ({ page }) 
   await page.getByRole("button", { name: "Use this photo" }).click();
 
   await expect(page.getByRole("heading", { name: "Reading your prescription" })).toBeVisible();
-  expect(uploads).toHaveLength(1);
+  await expect.poll(() => uploads.length).toBe(1);
 });
 
 test("Upload sends the language chosen in the header", async ({ page }) => {
