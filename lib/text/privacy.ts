@@ -13,6 +13,10 @@ export const privacy = {
       detail: "If something is unclear, it tells you to ask your pharmacist.",
     },
     dose: { title: "It never changes a dose", detail: "It does not diagnose, or suggest starting or stopping a medicine." },
+    memory: {
+      title: "Remembered facts stay only if you save them",
+      detail: "Memory is off by default. You can see, turn off, or delete any saved fact in Settings, or delete everything at once.",
+    },
   },
   deleteAll: "Delete all my prescriptions",
 } as const;

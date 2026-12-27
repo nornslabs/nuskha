@@ -97,7 +97,32 @@ export type UserPrefsRecord = {
   userId: string;
   language: string | null;
   answerMode: "voice" | "text";
+  memoryEnabled?: boolean;
   updatedAt: string;
+};
+
+export type MemoryFactKind = "allergy" | "condition" | "routine" | "preference" | "other";
+
+export type MemoryFactRecord = {
+  id: string;
+  userId: string;
+  person: string;
+  kind: MemoryFactKind;
+  fact: string;
+  sourceTurnId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MemoryEpisodeRecord = {
+  id: string;
+  userId: string;
+  conversationId: string;
+  person: string;
+  summary: string;
+  medicines: string[];
+  happenedAt: string;
+  createdAt: string;
 };
 
 /** What the labels of one medicine say, in phrases the app has checked. */
@@ -207,7 +232,10 @@ export type DatabaseService = Service & {
   listConversationScans(conversationId: string): Promise<SavedPrescription[]>;
   listUserPrescriptions(userId: string): Promise<SavedPrescription[]>;
   getPrefs(userId: string): Promise<UserPrefsRecord | null>;
-  upsertPrefs(userId: string, patch: { language?: string | null; answerMode?: "voice" | "text" }): Promise<UserPrefsRecord>;
+  upsertPrefs(
+    userId: string,
+    patch: { language?: string | null; answerMode?: "voice" | "text"; memoryEnabled?: boolean },
+  ): Promise<UserPrefsRecord>;
   createScanPages(pages: ScanPageRecord[]): Promise<void>;
   listScanPages(scanId: string): Promise<ScanPageRecord[]>;
   listScanPageSummariesForScans(scanIds: string[]): Promise<Record<string, ScanPageSummary[]>>;
@@ -234,6 +262,28 @@ export type DatabaseService = Service & {
    * `windowSeconds`, counted across every server instance. A refusal takes none.
    */
   takeRateLimit(limit: RateLimit): Promise<RateLimitResult>;
+  listMemoryFacts(userId: string, person?: string): Promise<MemoryFactRecord[]>;
+  saveMemoryFact(input: {
+    userId: string;
+    person: string;
+    kind: MemoryFactKind;
+    fact: string;
+    sourceTurnId?: string | null;
+    replaceId?: string | null;
+  }): Promise<MemoryFactRecord>;
+  deleteMemoryFact(userId: string, id: string): Promise<boolean>;
+  listMemoryEpisodes(userId: string, person?: string): Promise<MemoryEpisodeRecord[]>;
+  saveMemoryEpisode(input: {
+    userId: string;
+    conversationId: string;
+    person: string;
+    summary: string;
+    medicines: string[];
+    happenedAt: string;
+  }): Promise<MemoryEpisodeRecord | null>;
+  deleteMemoryEpisode(userId: string, id: string): Promise<boolean>;
+  deleteConversationEpisodes(userId: string, conversationId: string): Promise<void>;
+  deleteAllMemory(userId: string): Promise<void>;
 };
 
 export type StoredFile = { body: ReadableStream<Uint8Array>; contentType: string };

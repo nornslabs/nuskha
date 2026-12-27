@@ -9,6 +9,7 @@ import { classNames } from "@/lib/design/class-names";
 import { TEXT_SIZES } from "@/lib/design/text-size";
 import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
+import { MemorySettings } from "../_components/MemorySettings";
 import { LANGUAGE_OPTIONS } from "../_components/language-options";
 import { useDeleteEverything } from "../_components/use-delete-everything";
 import { navigate } from "../_nav/navigation";
@@ -63,6 +64,7 @@ export default function Settings() {
           <SegmentedSwitch label={words.speed} options={SPEED_OPTIONS} value={speed} onChange={saveSpeed} />
           <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
           <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
+          <MemorySettings />
           <div className="tablet:divide-y tablet:divide-hairline tablet:border-t tablet:border-hairline">
             {!installed && <Row icon={DOWNLOAD} label={words.install} onClick={() => navigate("install")} />}
             <Row icon={LOCK} label={words.privacy} onClick={() => navigate("privacy")} />

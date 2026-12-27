@@ -10,6 +10,7 @@ import { generalInformation } from "./general";
 import type { LookedUp } from "./lookup";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
 import { formatComparison, type HistoryState } from "./history";
+import type { MemoryState, MemorySuggestion } from "./memory";
 import {
   asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksPermissionToo, asksToChange,
 } from "./questions";
@@ -21,6 +22,7 @@ export type CheckedAnswer = {
   sources: PaperLine[];
   parts: AnswerPart[];
   offeredAction?: OfferedAction;
+  memorySuggestion?: MemorySuggestion;
 };
 type Asked = {
   question: string;
@@ -33,6 +35,9 @@ type Asked = {
 /** More medicines than this are too many to read out before saying "ask your pharmacist". */
 const MAX_REPEATED = 3;
 const STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|ml|gm?)(?![a-z])/giu;
+/** A8: reject a number followed by mg, ml, tablets, times, hours or days in a general answer. */
+const DOSE_IN_GENERAL =
+  /\d+(?:\.\d+)?\s*(?:mg|mcg|ml|gm?|tablets?|tabs?|capsules?|caps?|pills?|times?|hours?|hrs?|days?|weeks?|मिलीग्राम|मिलीलीटर|गोली|गोलियाँ|बार|घंटे|दिन|மில்லி\s*கிராம்|மில்லி\s*லிட்டர்|மாத்திரை|முறை|மணி|நாட்கள்)(?![a-z])/iu;
 
 export const fixed = (kind: AnswerKind, text: string): CheckedAnswer => ({ kind, text, sources: [], parts: [] });
 
@@ -87,11 +92,18 @@ export function checkReply(
   asked: Asked,
   history?: HistoryState,
   actions?: ActionState,
+  memory?: MemoryState,
 ): CheckedAnswer {
   const { question, medicines, language } = asked;
   const copy = askCopy(language);
   if (action === "urgent") return fixed("urgent", copy.urgent);
-  if (history?.needsPerson) return fixed("clarify", copy.askPerson);
+  if (history?.needsPerson || memory?.needsPerson) return fixed("clarify", copy.askPerson);
+  if (memory?.suggestion) {
+    const prompt = memory.suggestion.firstTimeExplanation
+      ? `${copy.rememberPrompt(memory.suggestion.fact)} ${copy.rememberFirstTime}`
+      : copy.rememberPrompt(memory.suggestion.fact);
+    return { ...fixed("answer", prompt), memorySuggestion: memory.suggestion };
+  }
   if (actions?.offeredAction) {
     const offerText = actions.offeredAction === "send_to_family" ? copy.offerSend : copy.offerReminder;
     return { ...fixed("answer", offerText), offeredAction: actions.offeredAction };
@@ -99,6 +111,13 @@ export function checkReply(
 
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
+  const hasFactOrEpisode = Boolean(
+    memory && (memory.facts.length > 0 || memory.episodes.length > 0 || memory.searched.length > 0),
+  );
+  const episodeOnly = Boolean(
+    memory && memory.facts.length === 0 && (memory.episodes.length > 0 || memory.searched.some((s) => s.kind === "episode")),
+  );
+  const rawMemory = parts.filter(({ source }) => source === "memory");
   // General information rests on a lookup made this turn, and memory on an older prescription found this turn.
   const general = generalInformation(parts, asked);
   const hasHistoryResult = Boolean(history?.comparison || history?.noneFound);
@@ -106,8 +125,24 @@ export function checkReply(
     ? [{ source: "memory", text: formatComparison(history.comparison, language), sources: [] }]
     : history?.noneFound
       ? [{ source: "memory", text: copy.noOlderPrescription(history.person), sources: [] }]
-      : [];
-  const isUnsourced = parts.some(({ source }) => source === "general" || (source === "memory" && !hasHistoryResult));
+      : hasFactOrEpisode
+        ? rawMemory.flatMap((part) => {
+            const trimmed = part.text.trim();
+            if (!trimmed) return [];
+            if (episodeOnly && (DOSE_IN_GENERAL.test(trimmed) || DOSE_IN_GENERAL.test(canonicalInstruction(trimmed.normalize("NFC"))))) {
+              return [];
+            }
+            return [{ source: "memory" as const, text: trimmed, sources: [] }];
+          })
+        : [];
+  const hasRejectedGeneral = parts.some(({ source }) => source === "general") && !general.parts.length;
+  const hasRejectedMemory = hasHistoryResult
+    ? false
+    : hasFactOrEpisode
+      ? rawMemory.length > memoryParts.length
+      : rawMemory.length > 0;
+  const isUnsourced = hasRejectedGeneral || hasRejectedMemory;
+  const needsGeneralEnding = isUnsourced || general.parts.length > 0;
   const repeated = (indexes: number[]) => indexes.length > MAX_REPEATED ? [] : paperParts(medicines, indexes, language);
 
   if (asksToChange(question)) return joined("consult", repeated(cited), copy.consult);
@@ -131,6 +166,6 @@ export function checkReply(
   if (isUnsourced && !fromPaper.length && !memoryParts.length) return joined(general.kind, general.parts, general.ending);
   if (isPermission && !paperPermits(asked, cited)) return consult();
   const sourced = [...(cited.length ? answered(asked, cited) : []), ...memoryParts];
-  if (!sourced.length) return isUnsourced ? joined(general.kind, general.parts, general.ending) : fixed("refusal", copy.refusal);
-  return joined("answer", [...sourced, ...general.parts], isUnsourced ? general.ending : null);
+  if (!sourced.length) return needsGeneralEnding ? joined(general.kind, general.parts, general.ending) : fixed("refusal", copy.refusal);
+  return joined("answer", [...sourced, ...general.parts], needsGeneralEnding ? general.ending : null);
 }

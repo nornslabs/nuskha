@@ -32,5 +32,7 @@ export const chat = {
   credit: "Data provided by the U.S. Food and Drug Administration (open.fda.gov)",
   preparingVoice: "Preparing voice answer…",
   setReminder: "Set a reminder",
+  saveMemory: "Save",
+  notNow: "Not now",
   addUnsupported: "Please use the prescription scan to add a document.",
 } as const;

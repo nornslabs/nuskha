@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AudioRow } from "@/components/design/AudioRow";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
@@ -13,6 +13,66 @@ import { AnswerMessage } from "./AnswerMessage";
 import type { Conversation } from "./use-conversation";
 
 const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
+
+function MemorySuggestionBar({ turn }: { turn: Turn }) {
+  const suggestion = turn.memorySuggestion;
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "dismissed">("idle");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (!suggestion || status === "dismissed") return null;
+  if (status === "saved") {
+    return notice ? <p role="status" className="text-body text-ink-secondary">{notice}</p> : null;
+  }
+
+  async function save() {
+    if (!suggestion) return;
+    setStatus("saving");
+    try {
+      const res = await fetch("/api/memory", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          person: suggestion.person,
+          kind: suggestion.kind,
+          fact: suggestion.fact,
+          ...(suggestion.replaceId ? { replaceId: suggestion.replaceId } : {}),
+          ...(turn.turnId ? { sourceTurnId: turn.turnId } : {}),
+          language: turn.language,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { notice?: string; allergyMatch?: string };
+        setNotice([data.notice, data.allergyMatch].filter(Boolean).join(" ") || null);
+        setStatus("saved");
+      } else {
+        setStatus("idle");
+      }
+    } catch {
+      setStatus("idle");
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        variant="white"
+        className="min-h-12 border border-line"
+        disabled={status === "saving"}
+        onClick={() => void save()}
+      >
+        {TEXT.chat.saveMemory}
+      </Button>
+      <Button
+        variant="white"
+        className="min-h-12 border border-line"
+        disabled={status === "saving"}
+        onClick={() => setStatus("dismissed")}
+      >
+        {TEXT.chat.notNow}
+      </Button>
+    </div>
+  );
+}
 
 /** One question, or one answer with Play and the line of the paper it rests on. */
 function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
@@ -82,6 +142,7 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
           {TEXT.chat.setReminder}
         </Button>
       )}
+      <MemorySuggestionBar turn={turn} />
     </div>
   );
 }

@@ -16,6 +16,7 @@ const PROMISES = [
   { icon: SEND_PLANE, ...words.promises.audio },
   { icon: TICK, ...words.promises.written },
   { icon: CROSS, ...words.promises.dose },
+  { icon: LOCK, ...words.promises.memory },
 ];
 
 export default function Privacy() {

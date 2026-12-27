@@ -8,6 +8,7 @@ import { buildContext, type ContextInput } from "./context";
 import { createHistoryTools } from "./history";
 import { lookupTool } from "./lookup";
 import { AGENT_BUDGET_MS, runAgent } from "./loop";
+import { createMemoryTools, loadMemoryContext, type MemoryState } from "./memory";
 import { asksForInformation, asksForSchedule } from "./questions";
 import type { AgentReply } from "./tools";
 
@@ -23,12 +24,13 @@ async function check(
   asked: Parameters<typeof checkReply>[1],
   history: ReturnType<typeof createHistoryTools>,
   actions: ActionState,
+  memory: MemoryState,
 ): Promise<CheckedAnswer | null> {
   try {
     // Looking medicines up can leave the model no call to compare with.
     const wasCompared = history.state.comparison || (!asked.lookedUp.length && !history.state.olderPrescription);
     if (!wasCompared && reply.parts.some(({ source }) => source === "memory")) await history.complete();
-    return checkReply(reply, asked, history.state, actions);
+    return checkReply(reply, asked, history.state, actions, memory);
   } catch (error) {
     console.error(`agent: check failed (${errorCode(error)})`);
     return null;
@@ -47,18 +49,21 @@ export async function answerWithAgent(
     isLookingUp = progress === "looking_up";
     onProgress(progress);
   };
+  const memCtx = await loadMemoryContext(input);
   // Without a saved prescription the medicines are only the phone's word, so none can be looked up (R12.13).
   const lookup = input.scan ? lookupTool(input, tell, Date.now() + AGENT_BUDGET_MS) : null;
   const history = createHistoryTools(input);
   const actions = createActionTools();
-  const tools = [...(lookup ? [lookup.tool] : []), ...history.tools, ...actions.tools];
-  const reply = await runAgent({ messages: buildContext(input), tools });
+  const memory = createMemoryTools({ userId: input.userId, person: input.person, ...memCtx });
+  const contextInput: ContextInput = { ...input, memory: { facts: memCtx.facts, episodes: memCtx.episodes } };
+  const tools = [...(lookup ? [lookup.tool] : []), ...history.tools, ...actions.tools, ...memory.tools];
+  const reply = await runAgent({ messages: buildContext(contextInput), tools });
   const lookedUp = lookup?.lookedUp() ?? [];
   const isCutOff = isLookingUp || lookedUp.some(({ status }) => status === "unavailable");
   // The agent may run out of time while it looks: V1 answers then, and looks nothing up.
   if (isLookingUp) tell("checking");
   isOver = true;
-  const checked = reply && (await check(reply, { ...input, lookedUp }, history, actions.state));
+  const checked = reply && (await check(reply, { ...input, lookedUp }, history, actions.state, memory.state));
   if (checked || !isCutOff || isOnlyForThePaper(input.question)) return checked;
   // V1 would say that the paper does not say, as if there were nothing to find.
   return fixed("unavailable", lookupCopy(input.language).unavailable);

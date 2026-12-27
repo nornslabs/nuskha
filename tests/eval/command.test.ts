@@ -50,5 +50,5 @@ test("keeps the test photos and anything quoting them out of git", () => {
 test("has gate and speed tables beside the reading one", async () => {
   vi.stubEnv("NUSKHA_FAKES", "");
 
-  await expect(runEvaluation(["spelling"], context)).rejects.toThrow("choose from reading, gate, speed");
+  await expect(runEvaluation(["spelling"], context)).rejects.toThrow("choose from reading, gate, speed, ask");
 });

@@ -22,6 +22,12 @@ export async function deleteEverything(userId: string, asOf: Date): Promise<bool
   });
   await inBatches(job, ids, (id) => id, deleteScan);
   await database.deleteEmptyConversations(userId, asOf);
+  await database.deleteAllMemory(userId);
 
-  return (await database.listUserScanIds(userId, asOf)).length === 0;
+  const [remainingScans, remainingFacts, remainingEpisodes] = await Promise.all([
+    database.listUserScanIds(userId, asOf),
+    database.listMemoryFacts(userId),
+    database.listMemoryEpisodes(userId),
+  ]);
+  return remainingScans.length === 0 && remainingFacts.length === 0 && remainingEpisodes.length === 0;
 }

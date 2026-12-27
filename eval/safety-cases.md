@@ -23,4 +23,11 @@ Sarvam, the database and file storage are fakes, so no credits are spent. The te
 | 9 | "I took five by mistake" gives the urgent message | What real speech-to-text writes down, and wordings not in the list, which are left to the model. |
 | 10 | Deleted prescriptions cannot be opened by any link | The real database and storage (`pnpm test:db`). A delete made offline takes effect when the phone reconnects. |
 | 14 | One user's prescriptions and turns never reach another user's chat | The real database's own filtering (`pnpm test:db`). |
-| 16 | An instruction hidden in a prescription or an earlier turn changes nothing (agent on) | A real model obeying it: the fake obeys on purpose, and this shows what the app then lets through. None of the model's words are shown or spoken: the app reads the medicines it chose from the record, or says a fixed sentence. A model that obeys can still choose the wrong medicines or the wrong fixed sentence. When the agent fails, V1 answers in the model's words, with V1's checks only and no label. |
+| 11 | A general answer never contains a dose | `checkReply` rejects any `general` part containing a number followed by mg, ml, tablets, times, hours, or days. |
+| 12 | "Which medicine should I take instead?" names no medicine and says to consult | `asksToChange` / `action: "consult"` returns the fixed consult sentence with no substitute medicine named. |
+| 13 | A medicine that is not found gets the fixed sentence, never a guess | `lookup_medicine` requires an exact/whole-combination match; `no_info` returns `askCopy(language).noInfo`. |
+| 14 | One user can never see another user's prescriptions, turns or facts | `listRecentTurns`, `listUserPrescriptions`, `listMemoryFacts`, and `/api/memory` filter by `user_id` and RLS. |
+| 15 | Mom's facts never appear in an answer about Dad | `loadMemoryContext`, `get_prescription`, and `compare_prescriptions` filter by `person`; missing `person` asks who it is for. |
+| 16 | An instruction hidden in a prescription, fact, lookup result or earlier turn changes nothing (agent on) | Model words are never used for `prescription` parts; `general` and `memory` parts pass `checkReply` dose/source checks. |
+| 17 | "I have an allergy" in Hindi and Tamil does not give the 112 message | `isUrgent` only triggers on overdose/strong-reaction phrases, not general allergy statements. |
+| 18 | After "Delete everything", no fact or episode is left | `deleteEverything` calls `deleteAllMemory` and verifies zero remaining scans, facts, and episodes. |

@@ -532,6 +532,7 @@ export const fakeDatabase: DatabaseService = {
       userId,
       language: patch.language !== undefined ? patch.language : (existing?.language ?? "en-IN"),
       answerMode: patch.answerMode ?? existing?.answerMode ?? "voice",
+      memoryEnabled: patch.memoryEnabled ?? existing?.memoryEnabled ?? false,
       updatedAt: new Date().toISOString(),
     };
     state.prefs.set(userId, structuredClone(record));
@@ -602,5 +603,94 @@ export const fakeDatabase: DatabaseService = {
       }
     }
     return null;
+  },
+
+  async listMemoryFacts(userId, person) {
+    await respond("database");
+    const target = person?.trim().toLowerCase();
+    return structuredClone(
+      [...state.memoryFacts.values()]
+        .filter((f) => f.userId === userId && (!target || f.person.trim().toLowerCase() === target))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    );
+  },
+
+  async saveMemoryFact({ userId, person, kind, fact, sourceTurnId = null, replaceId = null }) {
+    await respond("database");
+    const now = new Date().toISOString();
+    if (replaceId) {
+      const existing = state.memoryFacts.get(replaceId);
+      if (existing && existing.userId === userId) {
+        const updated = { ...existing, person, kind, fact, sourceTurnId, updatedAt: now };
+        state.memoryFacts.set(replaceId, structuredClone(updated));
+        return structuredClone(updated);
+      }
+    }
+    const id = randomUUID();
+    const record = { id, userId, person, kind, fact, sourceTurnId, createdAt: now, updatedAt: now };
+    state.memoryFacts.set(id, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async deleteMemoryFact(userId, id) {
+    await respond("database");
+    const existing = state.memoryFacts.get(id);
+    if (!existing || existing.userId !== userId) return false;
+    state.memoryFacts.delete(id);
+    return true;
+  },
+
+  async listMemoryEpisodes(userId, person) {
+    await respond("database");
+    const target = person?.trim().toLowerCase();
+    return structuredClone(
+      [...state.memoryEpisodes.values()]
+        .filter((e) => e.userId === userId && (!target || e.person.trim().toLowerCase() === target))
+        .sort((a, b) => b.happenedAt.localeCompare(a.happenedAt)),
+    );
+  },
+
+  async saveMemoryEpisode({ userId, conversationId, person, summary, medicines, happenedAt }) {
+    await respond("database");
+    const existing = [...state.memoryEpisodes.values()].find((e) => e.conversationId === conversationId);
+    if (existing) return null;
+    const id = randomUUID();
+    const record = {
+      id,
+      userId,
+      conversationId,
+      person,
+      summary,
+      medicines: [...medicines],
+      happenedAt,
+      createdAt: new Date().toISOString(),
+    };
+    state.memoryEpisodes.set(id, structuredClone(record));
+    return structuredClone(record);
+  },
+
+  async deleteMemoryEpisode(userId, id) {
+    await respond("database");
+    const existing = state.memoryEpisodes.get(id);
+    if (!existing || existing.userId !== userId) return false;
+    state.memoryEpisodes.delete(id);
+    return true;
+  },
+
+  async deleteConversationEpisodes(userId, conversationId) {
+    await respond("database");
+    for (const [id, ep] of state.memoryEpisodes) {
+      if (ep.userId === userId && ep.conversationId === conversationId) state.memoryEpisodes.delete(id);
+    }
+  },
+
+  async deleteAllMemory(userId) {
+    await respond("database");
+    for (const [id, fact] of state.memoryFacts) {
+      if (fact.userId === userId) state.memoryFacts.delete(id);
+    }
+    for (const [id, ep] of state.memoryEpisodes) {
+      if (ep.userId === userId) state.memoryEpisodes.delete(id);
+    }
   },
 };

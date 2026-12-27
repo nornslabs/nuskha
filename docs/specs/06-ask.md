@@ -10,7 +10,7 @@ Patients have follow-up questions, and a wrong or advisory answer is dangerous.
 
 ## Solution
 
-The patient asks by voice or text and gets an answer only from their prescription, shown then spoken, or a clear refusal.
+The patient asks by voice or text and gets an answer from their prescription (or, with `NUSKHA_AGENT=1`, also labelled `"General information"` from openFDA or `"From your history"` from their own saved prescriptions/memory — see [12-agent-and-memory.md](12-agent-and-memory.md)), shown then spoken, or a clear refusal. Explanations, "Play all", family audio, and calls still use only the prescription.
 
 ## User Stories
 
