@@ -2,10 +2,13 @@ import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib
 import type { Message, Prescription, ShareLink } from "@/lib/records";
 import type { ScanPageRecord, ScanWorkflowRecord } from "@/lib/scan/types";
 import type { SessionUser } from "@/lib/auth/session";
-import type { ConversationRecord, SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
+import type { ConversationRecord, MedicineInfoRecord, SarvamService, ScanTurnRecord, ServiceName } from "@/lib/services/types";
 
 export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
 export type SarvamCall = { operation: SarvamOperation; request: Record<string, unknown> };
+
+/** The part of a label the fake searches by. */
+export type MedicineLabel = { openfda: { generic_name: string[] } } & Record<string, unknown>;
 
 const createState = () => ({
   failures: new Map<ServiceName, Error>(),
@@ -17,6 +20,13 @@ const createState = () => ({
   sarvamJobResults: new Map<string, unknown>(),
   sarvamChatResponses: [] as unknown[],
   sarvamTranscribeResponses: [] as Array<{ transcript: string; language_code?: string }>,
+  /** What the fake translator says for each phrase. Any other comes back as it was. */
+  translations: new Map<string, string>(),
+  /** Labels as openFDA sends them, every field included. */
+  medicineLabels: [] as MedicineLabel[],
+  medicineLabelRequests: [] as string[][],
+  medicineLabelFailure: new Map<"current", Error>(),
+  medicineInfo: new Map<string, MedicineInfoRecord>(),
   // Rate limit key to the times its slots expire.
   rateLimits: new Map<string, number[]>(),
   prescriptions: new Map<string, Prescription>(),

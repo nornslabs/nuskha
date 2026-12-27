@@ -1,13 +1,15 @@
 import type { ServiceName, Services } from "@/lib/services/types";
 import { fakeDatabase } from "./database";
+import { fakeMedicineLabels } from "./medicine-labels";
 import { fakeSarvam } from "./sarvam";
-import { resetState, state, type SarvamCall, type SarvamOperation } from "./state";
+import { resetState, state, type MedicineLabel, type SarvamCall, type SarvamOperation } from "./state";
 import { fakeStorage } from "./storage";
 
 export const fakeServices: Services = {
   sarvam: fakeSarvam,
   database: fakeDatabase,
   storage: fakeStorage,
+  medicineLabels: fakeMedicineLabels,
 };
 
 /** Controls for tests: what each fake should do next. */
@@ -34,6 +36,21 @@ export const fakes = {
   },
   sarvamTranscribeResponse(...responses: Array<{ transcript: string; language_code?: string }>) {
     state.sarvamTranscribeResponses.push(...responses);
+  },
+  translations(phrases: Record<string, string>) {
+    Object.entries(phrases).forEach(([phrase, translated]) => state.translations.set(phrase, translated));
+  },
+  /** Labels the source of medicine information holds. */
+  medicineLabels(...labels: MedicineLabel[]) {
+    state.medicineLabels.push(...labels);
+  },
+  /** The ingredients it was asked for, oldest first. */
+  medicineLabelRequests(): readonly string[][] {
+    return [...state.medicineLabelRequests];
+  },
+  medicineLabelsFail(error: Error | null) {
+    if (error) state.medicineLabelFailure.set("current", error);
+    else state.medicineLabelFailure.clear();
   },
   /** The service accepts the call and never answers. */
   hang(name: ServiceName) {
