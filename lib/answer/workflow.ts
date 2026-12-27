@@ -1,15 +1,14 @@
 import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
-import { canonicalNumbersAndWords, supportedNumbers } from "@/lib/explain/compose";
 import { speechText } from "@/lib/explain/speech";
-import { certainMedicine, valuesOf } from "@/lib/readable";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
 import { languageSchema, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
+import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines, type AskSource } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
 import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
@@ -37,7 +36,6 @@ const SYSTEM_PROMPT = [
   "Return only JSON with action (answer, refuse, clarify or urgent), answer, and medicineIndexes. Do not include source lines; the application attaches those.",
 ].join(" ");
 
-export type AskSource = { medicine: string; originalLine: string };
 export type AskResult = {
   turnId?: string;
   kind: "answer" | "refusal" | "clarify" | "urgent";
@@ -81,63 +79,6 @@ const NON_PRESCRIPTION_PATTERNS: Partial<Record<Language, RegExp[]>> = {
 
 function matchesAny(text: string, patterns: RegExp[] | undefined): boolean {
   return patterns?.some((pattern) => pattern.test(text)) ?? false;
-}
-
-function modelSource(saved: Medicine, index: number) {
-  const medicine = certainMedicine(saved);
-  return {
-    index,
-    name: medicine.name,
-    genericName: medicine.genericName,
-    strength: medicine.strength,
-    form: medicine.form,
-    dose: medicine.dose,
-    frequency: medicine.frequency,
-    foodTiming: medicine.foodTiming,
-    days: medicine.days,
-    otherInstructions: medicine.otherInstructions,
-    originalLine: medicine.originalLine,
-  };
-}
-
-function questionMedicineIndexes(medicines: Medicine[], question: string): number[] {
-  const normalized = question.toLocaleLowerCase();
-  return medicines.flatMap((medicine, index) => {
-    const names = [medicine.name.value, medicine.genericName.value]
-      .filter((name): name is string => Boolean(name?.trim()));
-    return names.some((name) => normalized.includes(name.toLocaleLowerCase())) ? [index] : [];
-  });
-}
-
-/** The lines of the paper behind an answer, or null if it rests on none that exists. */
-function sourceLines(medicines: Medicine[], indexes: number[]): AskSource[] | null {
-  if (!indexes.length || indexes.some((index) => !medicines[index])) return null;
-  return indexes.flatMap((index) => {
-    const name = medicines[index].name.value;
-    const { value: originalLine, state } = medicines[index].originalLine;
-    if (state === "missing") return [];
-    return name && originalLine ? [{ medicine: name, originalLine }] : [];
-  });
-}
-
-/**
- * A number the cited medicines do not carry is invented. The count of medicines is
- * allowed only in an overview, so it cannot pass as one medicine's dose or days.
- */
-function hasUnsupportedNumber(
-  answerText: string,
-  medicines: Medicine[],
-  indexes: number[],
-  named: number[],
-  language: Language,
-): boolean {
-  const cited = indexes.map((index) => valuesOf(certainMedicine(medicines[index])));
-  const isOverview = !named.length && indexes.length === medicines.length;
-  const supported = new Set([
-    ...supportedNumbers(cited.join(" "), language),
-    ...(isOverview ? [String(medicines.length)] : []),
-  ]);
-  return canonicalNumbersAndWords(answerText, language).some((number) => !supported.has(number));
 }
 
 function fixedResult(kind: AskResult["kind"], text: string, language: Language): AskResult {
