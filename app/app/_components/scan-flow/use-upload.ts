@@ -5,6 +5,8 @@ import { TEXT } from "@/lib/text";
 import { keepPhoto } from "../../_photo/keep-photo";
 import { stoppedOffline } from "../../_nav/navigation";
 import * as api from "../scan-api";
+import { deletedEverythingSince } from "./delete-everything";
+import { deleteFromServer } from "./pending-deletes";
 import { BLANK_VIEW, type Show } from "./view";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -85,6 +87,7 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     // A new file replaces whatever was on screen.
     generationRef.current += 1;
     const asked = generationRef.current;
+    const sentAt = Date.now();
     const joinConversationId = targetConversationId?.trim() || null;
     if (!joinConversationId) api.forgetConversationId();
     setScan(null);
@@ -93,7 +96,11 @@ export function useUpload({ language, show, setScan, generationRef, onStart }: N
     onStart();
     try {
       const next = await api.uploadScan(files, language, joinConversationId);
-      if (generationRef.current !== asked) return;
+      if (generationRef.current !== asked) {
+        // Everything was deleted while it was on its way, so it goes too.
+        if (deletedEverythingSince(sentAt)) void deleteFromServer(next);
+        return;
+      }
       if (next.duplicate) {
         show({ duplicateNotice: TEXT.scan.duplicateToast });
         if (next.conversationId && next.duplicateStatus === "ready" && typeof window !== "undefined") {
