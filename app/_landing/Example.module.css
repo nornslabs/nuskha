@@ -2,10 +2,6 @@
   padding-block: 92px 104px;
 }
 .intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 40px;
   margin-bottom: 38px;
 }
 .intro p {
@@ -89,10 +85,6 @@
 }
 
 @media (width < 60rem) {
-  .intro {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
   .medicine {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;

@@ -33,12 +33,26 @@
   text-wrap: balance;
 }
 
+/* A section's headline, with its text beside it. The section sets the space below. */
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 40px;
+}
+
 .text {
   font-size: 15px;
   line-height: 23px;
   color: var(--color-ink-secondary);
 }
 
+@media (width < 60rem) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
 @media (width < 45rem) {
   .wrap {
     padding-inline: 20px;

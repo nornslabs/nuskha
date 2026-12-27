@@ -95,6 +95,12 @@ export function doseUnit({ form }: Medicine): DoseUnit {
   return "dose";
 }
 
+/** What a time's dot is called: "Morning, 1 tablet" or "Noon, none" (R2.7). */
+export function doseLabel(time: DoseTime, amount: number, unit: DoseUnit) {
+  const name = WORDS.times[time];
+  return amount > 0 ? WORDS.dot(name, formatAmount(amount), WORDS.units[unit], amount > 1) : WORDS.noDose(name);
+}
+
 export function formatAmount(amount: number) {
   const whole = Math.floor(amount);
   const fraction = FRACTIONS[amount - whole];

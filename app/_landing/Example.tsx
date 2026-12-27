@@ -17,7 +17,7 @@ function dayDot(days: number | null, day: number) {
   return day < days ? "filled" : "after";
 }
 
-function MedicineRow({ medicine }: { medicine: SampleMedicine }) {
+function BoardRow({ medicine }: { medicine: SampleMedicine }) {
   const days = daysText(medicine);
 
   return (
@@ -53,7 +53,7 @@ export function Example() {
 
   return (
     <section id="example" aria-labelledby={HEADLINE} className={classNames(page.wrap, styles.example)}>
-      <div className={styles.intro}>
+      <div className={classNames(page.intro, styles.intro)}>
         <h2 id={HEADLINE} className={page.headline}>
           {first} <span className={styles.second}>{second}</span>
         </h2>
@@ -61,7 +61,7 @@ export function Example() {
       </div>
       <ul>
         {SAMPLE_MEDICINES.map((medicine) => (
-          <MedicineRow key={medicine.id} medicine={medicine} />
+          <BoardRow key={medicine.id} medicine={medicine} />
         ))}
       </ul>
       <div aria-hidden="true" className={classNames(styles.medicine, styles.axis)}>

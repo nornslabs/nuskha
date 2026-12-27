@@ -1,11 +1,11 @@
 import { classNames } from "@/lib/design/class-names";
-import { DOSE_TIMES } from "@/lib/design/medicine-lines";
+import { DOSE_TIMES, doseLabel } from "@/lib/design/medicine-lines";
 import { TEXT } from "@/lib/text";
 import styles from "./HeroCard.module.css";
 import { daysText, METFORMIN, wordsOnPaper } from "./sample";
 
 const words = TEXT.landing.hero;
-const { times, shortTimes, units, dot, noDose } = TEXT.medicine;
+const { shortTimes } = TEXT.medicine;
 
 /** One handwritten line with everything Nuskha says about it: the card's last stage. */
 export function HeroCard() {
@@ -34,7 +34,7 @@ export function HeroCard() {
             <span
               key={time}
               role="img"
-              aria-label={doses[time] ? dot(times[time], String(doses[time]), units.tablet, false) : noDose(times[time])}
+              aria-label={doseLabel(time, doses[time], "tablet")}
               className={styles.time}
             >
               <span data-dot={doses[time] ? "filled" : "empty"} className={styles.dot} />

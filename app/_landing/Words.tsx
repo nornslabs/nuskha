@@ -43,7 +43,7 @@ function Paper() {
   );
 }
 
-function MedicineRow({ medicine }: { medicine: SampleMedicine }) {
+function MeaningRow({ medicine }: { medicine: SampleMedicine }) {
   return (
     <li data-chosen={medicine === CHOSEN.medicine || undefined} className={styles.row}>
       {WORD_KINDS.map((kind) => (
@@ -79,7 +79,7 @@ function Meanings() {
       </div>
       <ul>
         {SAMPLE_MEDICINES.map((medicine) => (
-          <MedicineRow key={medicine.id} medicine={medicine} />
+          <MeaningRow key={medicine.id} medicine={medicine} />
         ))}
       </ul>
     </div>
@@ -94,7 +94,7 @@ export function Words() {
     <section id="how" aria-labelledby={HEADLINE} className={styles.section}>
       <Glow className={styles.glow} />
       <div className={classNames(page.wrap, styles.inner)}>
-        <div className={styles.intro}>
+        <div className={classNames(page.intro, styles.intro)}>
           <h2 id={HEADLINE} className={styles.headline}>
             <span>{first}</span> <span>{second}</span>
           </h2>
@@ -103,7 +103,7 @@ export function Words() {
         <div className={styles.cards}>
           <Paper />
           <Meanings />
-          <div aria-hidden="true" className={styles.wire}>
+          <div aria-hidden="true" data-wire className={styles.wire}>
             <span />
             <span />
             <span />

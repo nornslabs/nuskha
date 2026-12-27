@@ -23,36 +23,30 @@ export type SampleMedicine = {
 };
 
 const { food, days } = TEXT.medicine;
-const paper = TEXT.landing.medicines;
+const { pantoprazole, metformin, telmisartan } = TEXT.landing.medicines;
 
 const PANTOPRAZOLE: SampleMedicine = {
+  ...pantoprazole,
   id: "pantoprazole",
-  name: "Pantoprazole",
-  strength: "40 mg",
   doses: { morning: 1, noon: 0, night: 0 },
   food: food.Before,
   days: 15,
-  paper: paper.pantoprazole,
 };
 
 export const METFORMIN: SampleMedicine = {
+  ...metformin,
   id: "metformin",
-  name: "Metformin",
-  strength: "500 mg",
   doses: { morning: 1, noon: 0, night: 1 },
   food: food.After,
   days: 30,
-  paper: paper.metformin,
 };
 
 const TELMISARTAN: SampleMedicine = {
+  ...telmisartan,
   id: "telmisartan",
-  name: "Telmisartan",
-  strength: "40 mg",
   doses: { morning: 1, noon: 0, night: 0 },
   food: null,
   days: null,
-  paper: paper.telmisartan,
 };
 
 /** In the order of the paper. */

@@ -35,26 +35,39 @@ export const landing = {
     paper: "The prescription, as written",
     daysNotClear: "Days not clear",
   },
-  // The sample paper. `written` is the handwriting, `meaning` is what a picked word says,
-  // and `times.short` is the same in the box. A value the paper does not give is null (S1).
+  // The sample medicines, and their words on the paper. `written` is the handwriting,
+  // `meaning` is what a picked word says, and `times.short` is the same in the box.
+  // A value the paper does not give is null (S1).
   medicines: {
     pantoprazole: {
-      name: { written: "Pantoprazole 40", meaning: "Pantoprazole, 40 mg" },
-      times: { written: "1-0-0", meaning: "One tablet in the morning", short: "Morning" },
-      food: { written: "BF", meaning: "Take it before food" },
-      days: { written: "× 15 d", meaning: "For 15 days" },
+      name: "Pantoprazole",
+      strength: "40 mg",
+      paper: {
+        name: { written: "Pantoprazole 40", meaning: "Pantoprazole, 40 mg" },
+        times: { written: "1-0-0", meaning: "One tablet in the morning", short: "Morning" },
+        food: { written: "BF", meaning: "Take it before food" },
+        days: { written: "× 15 d", meaning: "For 15 days" },
+      },
     },
     metformin: {
-      name: { written: "Metformin 500", meaning: "Metformin, 500 mg" },
-      times: { written: "1-0-1", meaning: "One in the morning, one at night", short: "Morning and night" },
-      food: { written: "PC", meaning: "Take it after food" },
-      days: { written: "× 30 d", meaning: "For 30 days" },
+      name: "Metformin",
+      strength: "500 mg",
+      paper: {
+        name: { written: "Metformin 500", meaning: "Metformin, 500 mg" },
+        times: { written: "1-0-1", meaning: "One in the morning, one at night", short: "Morning and night" },
+        food: { written: "PC", meaning: "Take it after food" },
+        days: { written: "× 30 d", meaning: "For 30 days" },
+      },
     },
     telmisartan: {
-      name: { written: "Telmisartan 40", meaning: "Telmisartan, 40 mg" },
-      times: { written: "1-0-0", meaning: "One tablet in the morning", short: "Morning" },
-      food: null,
-      days: { written: "× ~~", meaning: "Not clear. Ask your pharmacist" },
+      name: "Telmisartan",
+      strength: "40 mg",
+      paper: {
+        name: { written: "Telmisartan 40", meaning: "Telmisartan, 40 mg" },
+        times: { written: "1-0-0", meaning: "One tablet in the morning", short: "Morning" },
+        food: null,
+        days: { written: "× ~~", meaning: "Not clear. Ask your pharmacist" },
+      },
     },
   },
   facts: [
