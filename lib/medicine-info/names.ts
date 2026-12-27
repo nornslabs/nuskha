@@ -61,6 +61,9 @@ export function ingredientsIn(written: string): string[] | null {
   return known.length === names.length ? [...new Set(known)].sort() : null;
 }
 
+/** The name as it is said, since a strength in it would sound like a dose. */
+export const withoutStrength = (name: string) => name.replace(STRENGTH, " ").replace(/\s+/gu, " ").trim();
+
 export const isTakenByMouth = (form: string | null) => !form || !NOT_BY_MOUTH.test(form);
 
 /** Every way a label may name one ingredient by itself. */

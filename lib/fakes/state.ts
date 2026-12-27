@@ -8,7 +8,7 @@ export type SarvamOperation = Exclude<keyof SarvamService, "ping">;
 export type SarvamCall = { operation: SarvamOperation; request: Record<string, unknown> };
 
 /** The part of a label the fake searches by. */
-export type MedicineLabel = { openfda: { generic_name: string[] } } & Record<string, unknown>;
+export type MedicineLabel = { openfda: { generic_name: string[]; substance_name?: string[]; route?: string[] } } & Record<string, unknown>;
 
 const createState = () => ({
   failures: new Map<ServiceName, Error>(),

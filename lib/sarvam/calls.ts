@@ -21,6 +21,7 @@ const MODELS = {
   explain: "sarvam-105b",
   answer: "sarvam-105b-conversations",
   agent: "sarvam-105b",
+  label: "sarvam-105b-conversations",
   speak: "bulbul:v4-flash",
   listen: "saaras:v4",
   translate: "mayura:v1",
@@ -95,6 +96,22 @@ export function agentStep(request: Pick<ChatRequest, "messages" | "tools">, dead
   return attempt(
     "agent",
     () => sarvam().chat({ ...request, ...AGENT_SETTINGS }, { timeoutInSeconds: (deadline - Date.now()) / 1_000 }),
+    undefined,
+    deadline,
+  );
+}
+
+/**
+ * Picks phrases out of a medicine label. Its messages hold public label text only.
+ * Retries included, it ends by `deadline`, a time in milliseconds.
+ */
+export function readMedicineLabel(messages: ChatRequest["messages"], deadline: number) {
+  return attempt(
+    "label",
+    () => sarvam().chat(
+      { messages, model: MODELS.label, temperature: 0, response_format: { type: "json_object" }, max_tokens: 600 },
+      { timeoutInSeconds: Math.max(1, (deadline - Date.now()) / 1_000) },
+    ),
     undefined,
     deadline,
   );
