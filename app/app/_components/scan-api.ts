@@ -49,6 +49,7 @@ export type ConversationScanEntry = {
   safetyLine: string | null;
   medicines: Medicine[];
   notSurePrescription: boolean;
+  pages?: ScanPageSummary[];
   turns: ScanTurnRecord[];
 };
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { comparePrescriptions, type PrescriptionComparison } from "@/lib/scan/compare";
 import type { SavedPrescription } from "@/lib/records";
+import type { ScanPageSummary } from "@/lib/scan/types";
 import { getServices } from "@/lib/services";
 import type { ScanTurnRecord } from "@/lib/services/types";
 
@@ -15,6 +16,7 @@ export type LoadedConversationScan = {
   safetyLine: string | null;
   medicines: SavedPrescription["medicines"];
   notSurePrescription: boolean;
+  pages: ScanPageSummary[];
   turns: ScanTurnRecord[];
 };
 
@@ -36,7 +38,10 @@ export async function loadConversationForUser(
 
   const scans = await database.listConversationScans(conversationId);
   const ownedScans = scans.filter((rx) => !rx.userId || rx.userId === userId);
-  const allTurns = await database.listScanTurnsForScans(ownedScans.map((rx) => rx.id));
+  const [allTurns, allPages] = await Promise.all([
+    database.listScanTurnsForScans(ownedScans.map((rx) => rx.id)),
+    Promise.all(ownedScans.map((rx) => database.listScanPages(rx.id))),
+  ]);
   const turnsByScan = new Map<string, ScanTurnRecord[]>();
   for (const turn of allTurns) {
     const list = turnsByScan.get(turn.scanId) ?? [];
@@ -44,7 +49,7 @@ export async function loadConversationForUser(
     turnsByScan.set(turn.scanId, list);
   }
 
-  const entries: LoadedConversationScan[] = ownedScans.map((rx) => ({
+  const entries: LoadedConversationScan[] = ownedScans.map((rx, idx) => ({
     id: rx.id,
     createdAt: rx.createdAt,
     person: rx.person,
@@ -55,6 +60,12 @@ export async function loadConversationForUser(
     safetyLine: rx.safetyLine,
     medicines: rx.medicines,
     notSurePrescription: rx.notSurePrescription,
+    pages: (allPages[idx] ?? []).map((p) => ({
+      page_index: p.pageIndex,
+      status: p.status,
+      doc_type: p.docType,
+      error: p.error,
+    })),
     turns: turnsByScan.get(rx.id) ?? [],
   }));
 

@@ -172,12 +172,17 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
   const activeConvId = shown.scan?.conversationId ?? urlConversationId();
   const scanId = shown.scan?.id ?? null;
   const scanSecret = shown.scan?.secret ?? "";
-  const fetchedConvRef = useRef<string | null>(initialConversation?.id ?? null);
+  const fetchedConvRef = useRef<string | null>(
+    initialConversation?.id && initialConversation.scans[0]?.id
+      ? `${initialConversation.id}:${initialConversation.scans[0].id}`
+      : null,
+  );
 
   useEffect(() => {
     if (!scanId || !activeConvId) return;
-    if (fetchedConvRef.current === activeConvId) return;
-    fetchedConvRef.current = activeConvId;
+    const key = `${activeConvId}:${scanId}`;
+    if (fetchedConvRef.current === key) return;
+    fetchedConvRef.current = key;
     let active = true;
     void fetchConversation(activeConvId, scanSecret)
       .then((data) => {
@@ -193,6 +198,8 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
 
   const busy = own.status === "loading" || own.status === "playing";
   const currentConv = convData && activeConvId && convData.id === activeConvId ? convData : null;
+  const currentScanEntry = currentConv?.scans.find((s) => s.id === shown.scan?.id);
+  const activePages = flow.pages.length > 0 ? flow.pages : (currentScanEntry?.pages ?? []);
   // Only compare and list scans that belong to this same conversation.
   const earlierScans = currentConv ? currentConv.scans.filter((s) => s.id !== shown.scan?.id) : [];
   const totalScans = currentConv ? currentConv.scans.length : 1;
@@ -233,10 +240,10 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
         )}
         <Heading count={shown.medicines.length} person={shown.person} />
         <p className="text-label text-ink-secondary">{TEXT.language.englishNames[shown.language]}</p>
-        {shown.scan && flow.pages.length > 0 && (
+        {shown.scan && activePages.length > 0 && (
           <PageThumbnails
             scanId={shown.scan.id}
-            pages={flow.pages}
+            pages={activePages}
             medicines={shown.medicines}
             onRetake={onRetake}
           />
@@ -298,13 +305,13 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               medicines={shown.medicines}
               lang={lang}
               playingKey={heard}
-              showPageLabels={flow.pages.length > 1}
+              showPageLabels={activePages.length > 1}
               onOpen={(medicine) => {
                 setSheetMedicines(null);
                 sheet.show({ medicine });
               }}
             />
-            <SkippedPageLines pages={flow.pages} onRetake={onRetake} />
+            <SkippedPageLines pages={activePages} onRetake={onRetake} />
           </>
         )}
         <ChatTurns chat={chat} followOnOpen />
@@ -314,6 +321,14 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               {TEXT.medicines.prescriptionMedicines(earlierScans.length - idx)}
             </p>
             <PanelPhoto id={older.id} />
+            {older.pages && older.pages.length > 0 && (
+              <PageThumbnails
+                scanId={older.id}
+                pages={older.pages}
+                medicines={older.medicines}
+                onRetake={onRetake}
+              />
+            )}
             {older.explanationSummary && <p className="text-body">{older.explanationSummary}</p>}
             <MedicineList
               medicines={older.medicines}
