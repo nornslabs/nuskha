@@ -3,16 +3,25 @@
 import { askCopy } from "@/lib/answer/copy";
 import { hasUnsupportedNumber, questionMedicineIndexes, withoutMedicineNames } from "@/lib/answer/grounding";
 import { foodTiming } from "@/lib/food-words";
+import { lookupCopy } from "@/lib/medicine-info/copy";
+import { holdsDose } from "@/lib/medicine-info/phrases";
 import { canonicalInstruction } from "@/lib/normalise";
 import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
+import type { LookedUp } from "./lookup";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
 import {
-  asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksToChange,
+  asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksPermissionToo, asksToChange, isBeyondTheLookup, THE_MEDICINE,
 } from "./questions";
 import type { AgentReply, ReplyPart } from "./tools";
 
 export type CheckedAnswer = { kind: AnswerKind; text: string; sources: PaperLine[]; parts: AnswerPart[] };
-type Asked = { question: string; medicines: Medicine[]; language: Language };
+type Asked = {
+  question: string;
+  medicines: Medicine[];
+  language: Language;
+  /** The medicines looked up this turn. */
+  lookedUp: readonly LookedUp[];
+};
 
 /** More medicines than this are too many to read out before saying "ask your pharmacist". */
 const MAX_REPEATED = 3;
@@ -21,10 +30,10 @@ const STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|ml|gm?)(?![a-z])/giu;
 const fixed = (kind: AnswerKind, text: string): CheckedAnswer => ({ kind, text, sources: [], parts: [] });
 
 /** What the paper says, then the app's own sentence. What is shown, saved and spoken is this one text. */
-function joined(kind: AnswerKind, fromPaper: AnswerPart[], ending: string | null): CheckedAnswer {
-  if (!fromPaper.length) return fixed(kind, ending ?? "");
-  const parts = ending ? [...fromPaper, { source: null, text: ending, sources: [] }] : fromPaper;
-  return { kind, text: parts.map(({ text }) => text).join(" "), sources: fromPaper.flatMap(({ sources }) => sources), parts };
+function joined(kind: AnswerKind, labelled: AnswerPart[], ending: string | null): CheckedAnswer {
+  if (!labelled.length) return fixed(kind, ending ?? "");
+  const parts = ending ? [...labelled, { source: null, text: ending, sources: [] }] : labelled;
+  return { kind, text: parts.map(({ text }) => text).join(" "), sources: labelled.flatMap(({ sources }) => sources), parts };
 }
 
 /**
@@ -65,6 +74,49 @@ function answered({ medicines, language }: Asked, cited: number[]): AnswerPart[]
   return paperParts(medicines, cited, language).map((part) => ({ ...part, text: `${count}${part.text}` }));
 }
 
+type General = { kind: AnswerKind; parts: AnswerPart[]; ending: string };
+
+/** Which looked-up medicines the reply is about: those it cites, or all when it cites none. A part that holds a dose is removed. */
+function citedLookups(written: ReplyPart[], { lookedUp }: Asked, isAboutAll: boolean): readonly LookedUp[] {
+  if (!written.length) return isAboutAll ? lookedUp : [];
+  const sound = written.filter(({ text }) => !holdsDose(text));
+  if (sound.some(({ medicineIndexes }) => !medicineIndexes.length)) return lookedUp;
+  const cited = sound.flatMap(({ medicineIndexes }) => medicineIndexes);
+  return lookedUp.filter(({ index }) => cited.includes(index));
+}
+
+/**
+ * General information, only from what was looked up this turn, and the app's sentence
+ * that has to follow it. The model's own words for it are never used (R12.20, R12.22).
+ */
+function generalInformation(parts: ReplyPart[], asked: Asked, isAskedFor: boolean): General {
+  const { question, medicines, language } = asked;
+  const copy = { ...askCopy(language), ...lookupCopy(language) };
+  const none: General = { kind: "no_info", parts: [], ending: copy.noInfo };
+  if (isBeyondTheLookup(withoutMedicineNames(medicines, question, THE_MEDICINE))) return none;
+
+  const named = questionMedicineIndexes(medicines, question);
+  const about = citedLookups(parts.filter(({ source }) => source === "general"), asked, isAskedFor)
+    .filter(({ index }) => !named.length || named.includes(index));
+  const found = about.flatMap((one) =>
+    one.status === "found" && !holdsDose(one.text.replace(one.name, " ")) ? [one] : []);
+  if (!found.length) {
+    return about.some(({ status }) => status === "unavailable") ? { kind: "unavailable", parts: [], ending: copy.unavailable } : none;
+  }
+
+  // Said by name, since "this medicine" would seem to be the one that was found.
+  const others = [...new Set([...named, ...about.map(({ index }) => index)])]
+    .filter((index) => !found.some((one) => one.index === index));
+  const isUnavailable = (index: number) => about.some((one) => one.index === index && one.status === "unavailable");
+  const missing = others.map((index) =>
+    isUnavailable(index) ? copy.unavailable : copy.noInfoAbout(medicines[index].name.value ?? ""));
+  return {
+    kind: "answer",
+    parts: found.map(({ text }) => ({ source: "general", text, sources: [] })),
+    ending: [copy.disclaimer, ...new Set(missing)].join(" "),
+  };
+}
+
 /** What the patient is told, from a reply whose words are never used. */
 export function checkReply({ action, parts }: AgentReply, asked: Asked): CheckedAnswer {
   const { question, medicines, language } = asked;
@@ -73,13 +125,17 @@ export function checkReply({ action, parts }: AgentReply, asked: Asked): Checked
 
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
-  // No other source is trusted yet: no lookup or memory exists for a part to rest on.
+  // General information rests on a lookup made this turn. No memory exists yet for a part to rest on.
+  const general = generalInformation(parts, asked, asksForInformation(question));
   const isUnsourced = parts.length > fromPaper.length;
   const repeated = (indexes: number[]) => indexes.length > MAX_REPEATED ? [] : paperParts(medicines, indexes, language);
 
   if (asksToChange(question)) return joined("consult", repeated(cited), copy.consult);
   if (asksForInformation(question)) {
-    return joined("no_info", asksForSchedule(question) ? repeated(cited) : [], copy.noInfo);
+    const known = [...(asksForSchedule(question) ? repeated(cited) : []), ...general.parts];
+    return asksPermissionToo(question) && general.parts.length
+      ? joined("consult", known, `${general.ending} ${copy.consult}`)
+      : joined(general.kind, known, general.ending);
   }
   const isPermission = asksPermission(question);
   const consult = () => {
@@ -92,8 +148,8 @@ export function checkReply({ action, parts }: AgentReply, asked: Asked): Checked
   if (action === "consult" || isForAnAmount) return consult();
   if (action === "clarify") return fixed("clarify", copy.clarify);
   if (action === "off_topic") return fixed("off_topic", copy.offTopic);
-  if (isUnsourced && !fromPaper.length) return fixed("no_info", copy.noInfo);
+  if (isUnsourced && !fromPaper.length) return joined(general.kind, general.parts, general.ending);
   if (isPermission && !paperPermits(asked, cited)) return consult();
-  if (!cited.length) return isUnsourced ? fixed("no_info", copy.noInfo) : fixed("refusal", copy.refusal);
-  return joined("answer", answered(asked, cited), isUnsourced ? copy.noInfo : null);
+  if (!cited.length) return isUnsourced ? joined(general.kind, general.parts, general.ending) : fixed("refusal", copy.refusal);
+  return joined("answer", [...answered(asked, cited), ...general.parts], isUnsourced ? general.ending : null);
 }
