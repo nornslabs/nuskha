@@ -8,8 +8,8 @@ import { TEXT } from "@/lib/text";
 /** `deleted` once removed for age. */
 type PhotoCopy = { kind: "picture"; url: string } | { kind: "deleted" };
 
-/** Null when there is none. */
-function usePhotoCopy(id: string): PhotoCopy | null {
+/** The copy kept on this device. Null when there is none. */
+export function usePhotoCopy(id: string): PhotoCopy | null {
   const [copy, setCopy] = useState<{ id: string; shown: PhotoCopy } | null>(null);
 
   useEffect(() => {
@@ -36,19 +36,24 @@ function usePhotoCopy(id: string): PhotoCopy | null {
   return copy?.id === id ? copy.shown : null;
 }
 
+export function PhotoDeleted() {
+  return (
+    <p className="shrink-0 rounded-2xl border border-hairline bg-card px-4 py-6 text-center text-label text-ink-secondary">
+      {TEXT.panel.photoDeleted}
+    </p>
+  );
+}
+
 export function PanelPhoto({ id }: { id: string }) {
   const copy = usePhotoCopy(id);
   if (!copy) return null;
+  if (copy.kind === "deleted") return <PhotoDeleted />;
 
   return (
     <div className="shrink-0 overflow-hidden rounded-2xl border border-hairline bg-card">
-      {copy.kind === "deleted" ? (
-        <p className="px-4 py-6 text-center text-label text-ink-secondary">{TEXT.panel.photoDeleted}</p>
-      ) : (
-        // A picture held on the device, which next/image cannot fetch or resize.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={copy.url} alt={TEXT.checkPhoto.photo} className="max-h-72 w-full object-contain" />
-      )}
+      {/* A picture held on the device, which next/image cannot fetch or resize. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={copy.url} alt={TEXT.checkPhoto.photo} className="max-h-72 w-full object-contain" />
     </div>
   );
 }
