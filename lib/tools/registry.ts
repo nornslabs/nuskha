@@ -103,8 +103,20 @@ export async function executeTool(
     return { ok: false, reason: "unknown_tool" };
   }
   const toolName = name as ToolName;
-  const parsed = schemas[toolName].safeParse(rawArgs);
+  const cleanedArgs: Record<string, unknown> = {};
+  if (rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)) {
+    for (const [key, value] of Object.entries(rawArgs as Record<string, unknown>)) {
+      if (value === null || value === undefined) continue;
+      if (typeof value === "string" && value.trim() === "" && !["medicine", "time", "symptom", "test", "date", "kind", "value", "reason"].includes(key)) {
+        continue;
+      }
+      cleanedArgs[key] = value;
+    }
+  }
+  const parsed = schemas[toolName].safeParse(cleanedArgs);
   if (!parsed.success) {
+    const fields = parsed.error.issues.map((i) => i.path.join(".") || i.code).join(",");
+    console.warn(`tools: invalid_arguments for ${toolName} (issues=${fields})`);
     return { ok: false, reason: "invalid_arguments" };
   }
 
