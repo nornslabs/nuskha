@@ -3,10 +3,9 @@
 // The questions and answers about each prescription. Kept while the app is open,
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
-import type { AnswerKind, AnswerPart, Language } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language, PaperLine } from "@/lib/records";
 import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
-import type { Source } from "../_components/ask-api";
 import type { Clip } from "../_audio/use-clip-player";
 import { keepDraft } from "./draft";
 
@@ -19,7 +18,7 @@ export type Reply = {
   turnId?: string;
   text: string;
   language: Language;
-  sources: readonly Source[];
+  sources: readonly PaperLine[];
   grounded?: boolean;
   kind?: AnswerKind;
   /** The answer in labelled parts. None in what V1 saved. */

@@ -245,6 +245,12 @@ function isGrounded({ kind, parts = [] }: WrittenResult): boolean {
   return kind !== "refusal";
 }
 
+/** Whether it rests on the paper. The agent's own fixed sentences do not, unless a part before them does. */
+function isGrounded({ kind, parts = [] }: WrittenResult): boolean {
+  if (kind === "consult" || kind === "no_info" || kind === "off_topic") return parts.length > 0;
+  return kind !== "refusal";
+}
+
 /** With NUSKHA_AGENT on, the agent's answer, or V1's when it has none. Both are labelled. */
 async function writtenAnswer(input: ContextInput): Promise<WrittenResult> {
   const { question, language, medicines } = input;

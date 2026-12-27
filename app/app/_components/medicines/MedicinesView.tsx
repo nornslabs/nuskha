@@ -13,7 +13,7 @@ import { usePrescriptionClips } from "../../_audio/prescription-clips";
 import { silentClip } from "../../_audio/silent-clip";
 import { useClipPlayer, type Clip } from "../../_audio/use-clip-player";
 import { fetchConversation, urlConversationId, type ConversationResponse } from "../scan-api";
-import { AnswerParts } from "./AnswerParts";
+import { AnswerMessage } from "./AnswerMessage";
 import { ChatTurns } from "./ChatTurns";
 import { Composer } from "./Composer";
 import { MedicineList } from "./MedicineList";
@@ -79,11 +79,7 @@ function EarlierScanTurns({ scan }: { scan: ConversationResponse["scans"][number
             imageAlt={item.patientLocal?.imageAlt}
           />
           {item.nuskhaLocal?.badge && <StatusBadge badge={item.nuskhaLocal.badge} />}
-          {item.parts.length ? (
-            <AnswerParts parts={item.parts} lang={lang} />
-          ) : (
-            <Message from="nuskha" text={item.answerText} lang={lang} />
-          )}
+          <AnswerMessage from="nuskha" text={item.answerText} lang={lang} parts={item.parts} />
         </div>
       ))}
       {extraLocal.map((local, idx) => (
