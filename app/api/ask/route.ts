@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { askCopy } from "@/lib/answer/copy";
+import { ASK_STREAM_TYPE, respondWithProgress, type AskProgress } from "@/lib/answer/progress";
 import { answerQuestion, AskWorkflowError, transcribeQuestion } from "@/lib/answer/workflow";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
@@ -90,6 +91,29 @@ async function transcribe(request: Request, userId: string): Promise<Response> {
   }
 }
 
+type TypedQuestion = z.infer<typeof textRequestSchema>;
+
+async function answerTyped(
+  request: Request,
+  { id, question, language, medicines, answerLanguage }: TypedQuestion,
+  userId: string,
+  onProgress?: (progress: AskProgress) => void,
+): Promise<Response> {
+  try {
+    const fallback = language && medicines ? { language, medicines } : undefined;
+    const secret = request.headers.get("x-prescription-secret");
+    const result = await runWithSarvamContext(
+      { route: "/api/ask", scanId: id },
+      () => answerQuestion(id, secret, question, fallback, answerLanguage, userId, onProgress),
+    );
+    return result
+      ? Response.json(result, { headers: { "Cache-Control": "no-store" } })
+      : Response.json({ error: "not_found" }, { status: 404 });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const user = await getSessionUser(request);
   if (!user) return unauthorizedResponse();
@@ -106,26 +130,6 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = textRequestSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: "invalid_question" }, { status: 400 });
 
-  try {
-    const fallback = parsed.data.language && parsed.data.medicines
-      ? { language: parsed.data.language, medicines: parsed.data.medicines }
-      : undefined;
-    const result = await runWithSarvamContext(
-      { route: "/api/ask", scanId: parsed.data.id },
-      () =>
-        answerQuestion(
-          parsed.data.id,
-          request.headers.get("x-prescription-secret"),
-          parsed.data.question,
-          fallback,
-          parsed.data.answerLanguage,
-          user.id,
-        ),
-    );
-    return result
-      ? Response.json(result, { headers: { "Cache-Control": "no-store" } })
-      : Response.json({ error: "not_found" }, { status: 404 });
-  } catch (error) {
-    return errorResponse(error);
-  }
+  const answering = (onProgress?: (progress: AskProgress) => void) => answerTyped(request, parsed.data, user.id, onProgress);
+  return request.headers.get("accept")?.includes(ASK_STREAM_TYPE) ? respondWithProgress(answering) : answering();
 }

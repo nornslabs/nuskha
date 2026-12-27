@@ -3,6 +3,7 @@
 import "server-only";
 import { z } from "zod";
 import { errorCode } from "@/lib/errors";
+import type { AskProgress } from "@/lib/answer/progress";
 import { ingredientsIn, isTakenByMouth, withoutStrength } from "@/lib/medicine-info/names";
 import { lookUpMedicine, type Lookup } from "@/lib/medicine-info/lookup";
 import { sayInfo } from "@/lib/medicine-info/say";
@@ -13,8 +14,6 @@ import type { AgentTool } from "./tools";
 
 /** For the label, its reader and the translation. The rest of the 12 seconds is the agent's own. */
 const LOOKUP_BUDGET_MS = 6_000;
-
-export type AgentProgress = "looking_up" | "checking";
 
 /** What the app may say of one medicine, already in its own words. */
 export type LookedUp = { index: number; name: string } & (
@@ -67,7 +66,7 @@ async function lookUp({ question, medicines, language }: Asked, index: number): 
 const inputSchema = z.strictObject({ medicineIndex: z.number().int().nonnegative() });
 
 /** The tool for these medicines, which come from the saved prescription and not from the model. */
-export function lookupTool(asked: Asked, onProgress: (progress: AgentProgress) => void) {
+export function lookupTool(asked: Asked, onProgress: (progress: AskProgress) => void) {
   const done = new Map<number, Outcome>();
 
   const tool: AgentTool = {

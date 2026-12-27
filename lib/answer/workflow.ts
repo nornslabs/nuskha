@@ -13,6 +13,7 @@ import { askCopy } from "./copy";
 import { isGrounded } from "./grounded";
 import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
+import type { AskProgress } from "./progress";
 import { answer, identifyLanguage, listen, speak, translate } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
@@ -241,9 +242,9 @@ async function answerFromPaper(question: string, language: Language, medicines: 
 }
 
 /** With NUSKHA_AGENT on, the agent's answer, or V1's when it has none. V1's has not passed the agent's check, so it has no label. */
-async function writtenAnswer(input: ContextInput): Promise<WrittenResult> {
+async function writtenAnswer(input: ContextInput, onProgress?: (progress: AskProgress) => void): Promise<WrittenResult> {
   const { question, language, medicines } = input;
-  const checked = isAgentEnabled() && medicines.length ? await answerWithAgent(input) : null;
+  const checked = isAgentEnabled() && medicines.length ? await answerWithAgent(input, onProgress) : null;
   return checked ? { ...checked, language } : answerFromPaper(question, language, medicines);
 }
 
@@ -255,6 +256,7 @@ export async function answerQuestion(
   fallback?: { language: Language; medicines: Medicine[] },
   answerLanguage?: Language,
   userId?: string | null,
+  onProgress?: (progress: AskProgress) => void,
 ): Promise<AskResult | null> {
   const prescription = await authorizedPrescription(id, secret, fallback, userId);
   if (!prescription) return null;
@@ -271,7 +273,7 @@ export async function answerQuestion(
         person: prescription.person,
         scan: prescription.id === null ? null : { id: prescription.id, conversationId: prescription.conversationId ?? null },
         userId: userId ?? null,
-      });
+      }, onProgress);
   const result = await includeSpeech(written);
 
   const database = getServices().database;
