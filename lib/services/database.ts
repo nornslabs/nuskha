@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib/calls/types";
 import { createAdminClient } from "@/lib/db";
-import { savedPrescriptionSchema, shareLinkSchema, type SavedPrescription } from "@/lib/records";
+import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
@@ -63,6 +63,14 @@ function toSavedPrescription(data: unknown): SavedPrescription {
   });
 }
 
+const medicineRows = (prescriptionId: string, medicines: Prescription["medicines"]) =>
+  medicines.map((medicine, position) => ({
+    ...toRow(medicine),
+    conflict: Boolean(medicine.conflict),
+    prescription_id: prescriptionId,
+    position,
+  }));
+
 export const supabaseDatabase: DatabaseService = {
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));
@@ -84,12 +92,7 @@ export const supabaseDatabase: DatabaseService = {
       await createAdminClient().rpc("save_prescription", {
         // A record read earlier may be passed back; messages are saved only by addMessage.
         p_prescription: omit(toRow(prescription), "medicines", "messages"),
-        p_medicines: medicines.map((medicine, position) => ({
-          ...toRow(medicine),
-          conflict: Boolean(medicine.conflict),
-          prescription_id: prescription.id,
-          position,
-        })),
+        p_medicines: medicineRows(prescription.id, medicines),
       }),
     );
   },
@@ -175,11 +178,7 @@ export const supabaseDatabase: DatabaseService = {
   },
 
   async finishScanStep(id, leaseToken, state, prescription) {
-    const medicines = prescription.medicines.map((medicine, position) => ({
-      ...toRow(medicine),
-      prescription_id: prescription.id,
-      position,
-    }));
+    const medicines = medicineRows(prescription.id, prescription.medicines);
     const result = await createAdminClient().rpc("finish_scan_step", {
       p_prescription_id: id,
       p_lease_token: leaseToken,
