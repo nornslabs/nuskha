@@ -77,6 +77,8 @@ export type ScanTurnRecord = {
 
 export type NewScanTurn = Omit<ScanTurnRecord, "id" | "createdAt">;
 
+export type StoredPhoto = { prescriptionId: string; path: string };
+
 export type ConversationRecord = {
   id: string;
   userId?: string | null;
@@ -126,14 +128,18 @@ export type DatabaseService = Service & {
   /** Removes a prescription's share links, returning their audio paths. */
   deleteShareLinks(prescriptionId: string): Promise<string[]>;
   /**
-   * Removes prescriptions older than 24h and share links past their expiry,
-   * returning storage paths that should be deleted.
+   * Scans started at or before `before` that no one can open as a prescription:
+   * refused, failed or never finished, or with no owner.
    */
-  purgeExpired(now?: Date): Promise<{
-    deletedPrescriptions: number;
-    deletedShareLinks: number;
-    storagePaths: string[];
-  }>;
+  listScansToDelete(before: Date): Promise<string[]>;
+  /** Photos still on record, of scans started at or before `before`. */
+  listPhotos(before: Date): Promise<StoredPhoto[]>;
+  /** Drops these photos from a prescription and its pages. All else about them stays. */
+  forgetPhotos(prescriptionId: string, paths: string[]): Promise<void>;
+  listExpiredShareLinks(now: Date): Promise<ShareLink[]>;
+  deleteShareLink(token: string): Promise<void>;
+  /** True while a link to this audio is still open. */
+  isAudioShared(audioPath: string, now: Date): Promise<boolean>;
   saveCallConsent(consent: CallConsentRecord): Promise<void>;
   findCallConsent(prescriptionId: string): Promise<CallConsentRecord | null>;
   listCallConsentsWithSchedules(): Promise<CallConsentRecord[]>;

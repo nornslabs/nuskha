@@ -5,6 +5,7 @@ import type { SarvamAIClient } from "sarvamai";
 import { hashSecret, secretMatches } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import type { Language, Medicine, Prescription, SavedPrescription } from "@/lib/records";
+import { isPastRetention, isPhotoGone } from "@/lib/retention/limits";
 import { getServices } from "@/lib/services";
 import { jobResults, jobStatus, identifyLanguage, SarvamBusyError, SarvamError, startGate, startRead } from "@/lib/sarvam/calls";
 import { TEXT } from "@/lib/text";
@@ -20,7 +21,6 @@ import type { PreparedDocument, ScanPageRecord, ScanPageSummary, ScanResult, Sca
 const LEASE_SECONDS = 90;
 const MAX_PAGES = 5;
 const MAX_PARALLEL_CLASSIFY = 3;
-const PHOTO_RETENTION_MS = 24 * 60 * 60 * 1_000;
 const TERMINAL_PROVIDER_STATES = new Set(["completed", "partially_completed", "failed", "rejected", "cancelled"]);
 type ClassifyConfig = NonNullable<Parameters<SarvamAIClient["docAi"]["classify"]>[0]["request"]["config"]>;
 
@@ -60,6 +60,7 @@ function toPageSummaries(pages: ScanPageRecord[]): ScanPageSummary[] {
     doc_type: page.docType,
     error: page.error,
     ...(page.error === TEXT.scan.pageUncertainBanner ? { not_sure: true } : {}),
+    ...(isPhotoGone(page) ? { photo_deleted: true } : {}),
   }));
 }
 
@@ -312,7 +313,8 @@ async function loadAuthorizedScan(id: string, secret: string | null, userId?: st
   return workflow ? { services, prescription, state: workflow.state } : null;
 }
 
-async function getFileAtPath(services: ReturnType<typeof getServices>, path: string) {
+async function getFileAtPath(services: ReturnType<typeof getServices>, path: string | null) {
+  if (!path) throw new Error("scan_file_missing");
   const stored = await services.storage.read(path);
   if (!stored) throw new Error("scan_file_missing");
   const data = new Uint8Array(await new Response(stored.body).arrayBuffer());
@@ -320,7 +322,6 @@ async function getFileAtPath(services: ReturnType<typeof getServices>, path: str
 }
 
 async function getFile(services: ReturnType<typeof getServices>, prescription: SavedPrescription) {
-  if (!prescription.photoPath) throw new Error("scan_file_missing");
   return getFileAtPath(services, prescription.photoPath);
 }
 
@@ -331,6 +332,7 @@ async function deletePhotoIfPossible(
   if (!prescription.photoPath) return prescription;
   try {
     await services.storage.delete(prescription.photoPath);
+    await services.database.forgetPhotos(prescription.id, [prescription.photoPath]);
     return { ...prescription, photoPath: null };
   } catch (error) {
     console.error(`scan: photo cleanup failed (${errorCode(error)})`);
@@ -786,14 +788,11 @@ export async function pollScan(id: string, secret: string | null, userId?: strin
   const scan = await loadAuthorizedScan(id, secret, userId);
   if (!scan) return null;
   if (isTerminal(scan.prescription.status)) {
-    const rejectionExpired = Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS;
+    const rejectionExpired = isPastRetention(scan.prescription.createdAt);
     const keepForEvidence = Boolean(scan.state.multiPage) && scan.prescription.status === "ready" && !rejectionExpired;
     const cleaned = (scan.prescription.status === "rejected" && !rejectionExpired) || keepForEvidence
       ? scan.prescription
       : await deletePhotoIfPossible(scan.services, scan.prescription);
-    if (cleaned.photoPath !== scan.prescription.photoPath) {
-      await scan.services.database.savePrescription(cleaned);
-    }
     const [turns, pages] = await Promise.all([
       scan.services.database.listScanTurns(cleaned.id),
       scan.services.database.listScanPages(cleaned.id),
@@ -855,7 +854,7 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   if (!scan) return null;
   if (
     !confirmed || scan.prescription.status !== "rejected" ||
-    Date.now() - Date.parse(scan.prescription.createdAt) >= PHOTO_RETENTION_MS
+    isPastRetention(scan.prescription.createdAt)
   ) throw new ScanRequestError("invalid_confirmation");
 
   const leaseToken = randomUUID();

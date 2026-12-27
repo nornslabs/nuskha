@@ -1,6 +1,7 @@
 import { isAuthorizedPrescription } from "@/lib/access";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
 import { errorCode } from "@/lib/errors";
+import { isPhotoGone } from "@/lib/retention/limits";
 import { getServices } from "@/lib/services";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -28,7 +29,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
     const pages = await database.listScanPages(prescription.id);
     const page = pages.find((p) => p.pageIndex === pageIndex);
-    if (!page) return notFound();
+    if (!page?.imageUrl || isPhotoGone(page)) return notFound();
 
     const file = await storage.read(page.imageUrl);
     if (!file) return notFound();

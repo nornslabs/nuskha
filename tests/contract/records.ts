@@ -18,6 +18,8 @@ export function aMedicine(name: string): Medicine {
     originalLine: { value: `${name} 1-0-1 PC x 30 days`, state: "ok" },
     spokenSentence: null,
     clipPath: null,
+    conflict: false,
+    pageIndex: null,
   };
 }
 
@@ -34,6 +36,7 @@ export function aPrescription(changes: Partial<Prescription> = {}): Prescription
     explanationSummary: null,
     safetyLine: "This explains what your prescription says.",
     notSurePrescription: false,
+    docType: null,
     photoPath: null,
     ...changes,
   };

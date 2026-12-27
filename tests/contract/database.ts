@@ -134,6 +134,22 @@ export function databaseContract(database: () => DatabaseService, owner: Partial
     });
   });
 
+  describe("reminders", () => {
+    test("changing a reminder without naming its end keeps the end it had", async () => {
+      const userId = owner.userId ?? randomUUID();
+      const prescription = owned({ userId });
+      await database().savePrescription(prescription);
+      const reminder = { userId, scanId: prescription.id, timeOfDay: "08:30" };
+      await database().upsertReminder({ ...reminder, days: 7, endsAt: "2027-01-01T00:00:00.000Z", enabled: true });
+
+      await database().upsertReminder({ ...reminder, enabled: false });
+
+      const [saved] = await database().getRemindersForScan(prescription.id, userId);
+      expect(saved).toMatchObject({ days: 7, enabled: false });
+      expect(Date.parse(saved.endsAt!)).toBe(Date.parse("2027-01-01T00:00:00.000Z"));
+    });
+  });
+
   describe("share links", () => {
     test("reads back a share link by its token", async () => {
       const prescription = owned();
