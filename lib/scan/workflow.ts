@@ -860,7 +860,7 @@ export async function confirmReadAnyway(id: string, secret: string | null, confi
   if (!scan) return null;
   if (
     !confirmed || scan.prescription.status !== "rejected" ||
-    isPastRetention(scan.prescription.createdAt)
+    isPhotoGone({ imageUrl: scan.prescription.photoPath, createdAt: scan.prescription.createdAt })
   ) throw new ScanRequestError("invalid_confirmation");
 
   const leaseToken = randomUUID();

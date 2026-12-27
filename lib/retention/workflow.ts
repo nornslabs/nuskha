@@ -1,10 +1,10 @@
-// The daily cleanup (R7.23). Files go before the record that names them, so that
+// The hourly cleanup (R7.23). Files go before the record that names them, so that
 // whatever could not be deleted is still on record and is tried again next time.
 import { errorCode } from "@/lib/errors";
 import type { SavedPrescription, ShareLink } from "@/lib/records";
 import { getServices } from "@/lib/services";
 import { deleteFiles } from "@/lib/services/files";
-import { PHOTO_RETENTION_MS } from "./limits";
+import { PHOTO_DUE_MS, RETENTION_MS } from "./limits";
 
 const AT_ONCE = 10;
 
@@ -93,17 +93,17 @@ async function deleteSharedAudio(audioPath: string, links: readonly ShareLink[],
 }
 
 /**
- * Deletes photos a day old, whole scans of that age that no one can open, and
- * shared audio past its 48 hours. Prescriptions, clips and chat stay (R12.44).
+ * Deletes photos before they are a day old, whole scans of a day that no one can
+ * open, and shared audio past its 48 hours. Prescriptions, clips and chat stay (R12.44).
  */
 export async function runRetentionCleanup(now = new Date()): Promise<CleanupResult> {
   const { database } = getServices();
-  const dayAgo = new Date(now.getTime() - PHOTO_RETENTION_MS);
+  const before = (ageMs: number) => new Date(now.getTime() - ageMs);
 
-  const scans = await inBatches("cleanup", await database.listScansToDelete(dayAgo), (id) => id, deleteAbandonedScan);
+  const scans = await inBatches("cleanup", await database.listScansToDelete(before(RETENTION_MS)), (id) => id, deleteAbandonedScan);
   const photos = await inBatches(
     "cleanup",
-    groupBy(await database.listPhotos(dayAgo), (photo) => photo.prescriptionId),
+    groupBy(await database.listPhotos(before(PHOTO_DUE_MS)), (photo) => photo.prescriptionId),
     ([id]) => id,
     ([id, stored]) => deletePhotos(id, [...new Set(stored.map(({ path }) => path))]),
   );

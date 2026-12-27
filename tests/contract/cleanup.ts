@@ -10,9 +10,12 @@ const NOW = new Date("2026-12-27T12:00:00.000Z");
 const TOMORROW = new Date("2026-12-28T12:00:00.000Z");
 const OVER_A_DAY_OLD = "2026-12-26T11:59:00.000Z";
 const UNDER_A_DAY_OLD = "2026-12-26T12:01:00.000Z";
+// So that hourly runs delete the file before it is a day old, even if one of them fails.
+const PHOTO_DUE = "2026-12-26T13:59:00.000Z";
+const PHOTO_NOT_DUE = "2026-12-26T14:01:00.000Z";
 
 /**
- * What the daily cleanup has to do on any database, fake or real. Other records
+ * What the cleanup has to do on any database, fake or real. Other records
  * may already be there, so each test looks only at its own. Files are in the
  * fake storage either way.
  */
@@ -40,7 +43,7 @@ export function cleanupContract(services: () => Services, owner: Partial<Prescri
     return { prescription, pages, clipPath };
   }
 
-  describe("daily cleanup", () => {
+  describe("cleanup", () => {
     test("deletes day-old photos of every page and keeps the prescription, medicines, clips and chat", async () => {
       const { database } = services();
       const { prescription, pages, clipPath } = await scanned();
@@ -68,8 +71,16 @@ export function cleanupContract(services: () => Services, owner: Partial<Prescri
       );
     });
 
-    test("leaves photos that are less than a day old", async () => {
-      const { prescription, pages, clipPath } = await scanned({ createdAt: UNDER_A_DAY_OLD });
+    test("deletes a photo at 22 hours, so that it is gone within 24", async () => {
+      const { prescription, clipPath } = await scanned({ createdAt: PHOTO_DUE });
+
+      await runRetentionCleanup(NOW);
+
+      expect(await files(prescription.id)).toEqual([clipPath]);
+    });
+
+    test("leaves photos that are not due yet", async () => {
+      const { prescription, pages, clipPath } = await scanned({ createdAt: PHOTO_NOT_DUE });
 
       await runRetentionCleanup(NOW);
 
@@ -94,7 +105,8 @@ export function cleanupContract(services: () => Services, owner: Partial<Prescri
 
       expect(await files(prescription.id)).toEqual([]);
       expect(await services().database.findPrescription(prescription.id)).toBeNull();
-      expect(await files(fresh.prescription.id)).toHaveLength(3);
+      // Its photos were due before it is.
+      expect(await files(fresh.prescription.id)).toEqual([fresh.clipPath]);
       expect(await services().database.findPrescription(fresh.prescription.id)).not.toBeNull();
     });
 
