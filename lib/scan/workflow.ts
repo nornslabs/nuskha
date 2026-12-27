@@ -10,6 +10,7 @@ import { jobResults, jobStatus, SarvamBusyError, SarvamError, startGate, startRe
 import { TEXT } from "@/lib/text";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { classifyPageResult, gateDecision } from "./gate";
+import { detectScriptLanguage } from "./detect-language";
 import { prepareDocument, ScanInputError } from "./document";
 import { medicinesFromExtraction } from "./medicine";
 import { mergePageMedicines, mergePagePapers, type PageMedicines } from "./merge";
@@ -72,6 +73,7 @@ function resultFor(
     id: prescription.id,
     scan_id: prescription.id,
     conversationId: prescription.conversationId ?? null,
+    language: prescription.language,
     status: prescription.status,
     notSurePrescription: prescription.notSurePrescription,
     firstPageOnly: state.firstPageOnly,
@@ -475,6 +477,22 @@ async function startReadStep(
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, prescription), nextState, pages);
 }
 
+function detectPrescriptionLanguage(
+  current: Language,
+  medicines: Medicine[],
+  paper?: ReturnType<typeof paperFromExtraction>,
+): Language {
+  if (current !== "en-IN") return current;
+  const sample = [
+    ...medicines.flatMap((m) => [m.name.value, m.originalLine.value, m.otherInstructions.value]),
+    paper?.doctorName,
+    paper?.advice,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return detectScriptLanguage(sample) ?? current;
+}
+
 async function pollReadStep(
   scan: NonNullable<Awaited<ReturnType<typeof loadAuthorizedScan>>>,
   leaseToken: string,
@@ -499,13 +517,17 @@ async function pollReadStep(
     extracted: (extraction as { result?: unknown })?.result ?? extraction,
     annotations: (extraction as { annotations?: unknown })?.annotations ?? null,
   });
+  const paper = paperFromExtraction(extraction);
+  const detectedLang = detectPrescriptionLanguage(prescription.language, medicines, paper);
   const ready: SavedPrescription = {
     ...cleaned,
+    language: detectedLang,
+    safetyLine: SAFETY_LINE_BY_LANGUAGE[detectedLang],
     status: "ready",
     medicines,
     summary: terminalSummary(state, partial, medicines),
   };
-  const nextState = { ...state, partial, paper: paperFromExtraction(extraction) };
+  const nextState = { ...state, partial, paper };
   const pages = await services.database.listScanPages(prescription.id);
   return statusResult(await saveStep(services, prescription.id, leaseToken, nextState, ready), nextState, pages);
 }
@@ -731,8 +753,11 @@ async function pollMultiReadStep(
     return finishFailure(scan, leaseToken, TEXT.scan.noMedicines);
   }
 
+  const detectedLang = detectPrescriptionLanguage(prescription.language, mergedMedicines, mergedPaper);
   const ready: SavedPrescription = {
     ...prescription,
+    language: detectedLang,
+    safetyLine: SAFETY_LINE_BY_LANGUAGE[detectedLang],
     status: "ready",
     docType: "Prescription",
     medicines: mergedMedicines,

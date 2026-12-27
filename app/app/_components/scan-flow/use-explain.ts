@@ -19,7 +19,7 @@ import type { ScanView, Show } from "./view";
 
 export type FallBack = (kept: DeviceSavedPrescription | null, cause: unknown, message: string) => void;
 
-export type Explain = (scan: api.Scan) => Promise<void>;
+export type Explain = (scan: api.Scan, overrideLanguage?: Language) => Promise<void>;
 
 type Needs = {
   show: Show;
@@ -41,11 +41,11 @@ function useFallBack(show: Show): FallBack {
 export function useExplain({ show, generationRef, onSaved }: Needs) {
   const fallBack = useFallBack(show);
 
-  const explain: Explain = useCallback(async (current) => {
+  const explain: Explain = useCallback(async (current, overrideLanguage) => {
     const asked = generationRef.current;
     const wanted = () => generationRef.current === asked;
     show({ error: null, savedIn: null });
-    const language = savedLanguage();
+    const language = overrideLanguage ?? savedLanguage();
     let kept = getSavedPrescription(current.id);
     if (kept && kept.language !== language) {
       // Nothing made in the other language may be shown, played or asked about again (R3.17).

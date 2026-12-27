@@ -28,6 +28,7 @@ export type Explanation = {
 export type ScanResponse = {
   id?: string;
   conversationId?: string | null;
+  language?: Language;
   status: "uploaded" | "checking" | "rejected" | "reading" | "explaining" | "ready" | "failed";
   summary: string | null;
   timedOut: boolean;

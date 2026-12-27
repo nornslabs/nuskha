@@ -58,6 +58,7 @@ export type ScanResult = {
   scan_id?: string;
   conversationId?: string | null;
   secret?: string;
+  language?: Prescription['language'];
   status: Prescription['status'];
   notSurePrescription: boolean;
   firstPageOnly: boolean;

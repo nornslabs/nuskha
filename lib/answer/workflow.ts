@@ -7,6 +7,8 @@ import { certainMedicine, valuesOf } from "@/lib/readable";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
 import { languageSchema, type Language, type Medicine, type SavedPrescription } from "@/lib/records";
+import { detectScriptLanguage } from "@/lib/scan/detect-language";
+import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
 import { asksForAdvice, isUrgent } from "./patterns";
 import { answer, listen, speak } from "@/lib/sarvam/calls";
@@ -202,7 +204,15 @@ async function askModel(question: string, language: Language, medicines: Medicin
   const response = await answer({
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: JSON.stringify({ language, question, medicines: medicines.map(modelSource) }) },
+      {
+        role: "user",
+        content: JSON.stringify({
+          language,
+          languageName: TEXT.language.englishNames[language],
+          question,
+          medicines: medicines.map(modelSource),
+        }),
+      },
     ],
     temperature: 0,
     response_format: { type: "json_object" },
@@ -244,9 +254,9 @@ export async function answerQuestion(
 ): Promise<AskResult | null> {
   const prescription = await authorizedPrescription(id, secret, fallback, userId);
   if (!prescription) return null;
-  const language = answerLanguage ?? prescription.language;
   const text = question.trim();
   if (!text) throw new AskWorkflowError("invalid_audio");
+  const language = answerLanguage ?? detectScriptLanguage(text) ?? prescription.language;
 
   let result: AskResult;
   if (isUrgent(text)) {
