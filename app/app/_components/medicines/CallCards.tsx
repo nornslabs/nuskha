@@ -24,12 +24,21 @@ function formatTime(iso: string): string {
   return date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: CallCardData) => void }) {
+function formatDuration(seconds: number | null): string | null {
+  if (!seconds || seconds <= 0) return null;
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
+
+function CallRow({ call, onUpdated }: { call: CallCardData; onUpdated: (next: CallCardData) => void }) {
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [expanded, setExpanded] = useState(Boolean(call.summary));
+  const [expanded, setExpanded] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canSummarise = call.status !== "no_answer" && call.hasTranscript;
+  const kindLabel = call.kind === "family" ? TEXT.chat.callFamily : TEXT.chat.callPatient;
+  const durationLabel = formatDuration(call.duration);
 
   async function handleSummarise() {
     if (!canSummarise || loading) return;
@@ -86,15 +95,21 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
   }
 
   return (
-    <article className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-label font-semibold text-ink-secondary">{formatTime(call.createdAt)}</span>
+    <div className="flex flex-col gap-2 py-2.5 first:pt-1 last:pb-1">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-label font-semibold text-ink">{kindLabel}</span>
+            {durationLabel && <span className="text-label text-ink-secondary">{durationLabel}</span>}
+          </div>
+          <span className="text-label text-ink-secondary">{formatTime(call.createdAt)}</span>
+        </div>
         {canSummarise ? (
           <button
             type="button"
             disabled={loading}
             onClick={() => void handleSummarise()}
-            className="text-label inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint disabled:opacity-60"
+            className="text-label inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint disabled:opacity-60"
           >
             {loading && (
               <span
@@ -105,11 +120,14 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
             {TEXT.chat.callSummary}
           </button>
         ) : (
-          <span className="text-label text-ink-secondary">{TEXT.chat.callNotAnswered}</span>
+          <span className="text-label shrink-0 rounded-full bg-tint px-2.5 py-1 text-ink-secondary">
+            {TEXT.chat.callNotAnswered}
+          </span>
         )}
       </div>
+
       {call.summary && expanded && (
-        <div className="flex flex-col gap-2 border-t border-line pt-2">
+        <div className="flex flex-col gap-2 rounded-xl bg-tint p-3">
           <div className="flex items-center justify-between gap-2">
             {call.summaryGeneratedAt && (
               <span className="text-label text-ink-secondary">{formatTime(call.summaryGeneratedAt)}</span>
@@ -128,7 +146,7 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
               <button
                 type="button"
                 onClick={handleClose}
-                className="text-label inline-flex h-8 items-center rounded-full border border-line bg-page px-2.5 font-semibold text-ink-secondary transition hover:bg-tint hover:text-ink"
+                className="text-label inline-flex h-8 items-center rounded-full border border-line bg-card px-2.5 font-semibold text-ink-secondary transition hover:text-ink"
               >
                 {TEXT.chat.summaryClose}
               </button>
@@ -137,12 +155,13 @@ function CallCard({ call, onUpdated }: { call: CallCardData; onUpdated: (next: C
           <p className="text-body text-ink">{call.summary}</p>
         </div>
       )}
-    </article>
+    </div>
   );
 }
 
 export function CallCards({ scanId }: { scanId: string }) {
   const [calls, setCalls] = useState<CallCardData[]>([]);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -159,17 +178,38 @@ export function CallCards({ scanId }: { scanId: string }) {
 
   if (!calls.length) return null;
 
+  const latestTime = formatTime(calls[0].createdAt);
+
   return (
-    <section className="mx-4 mt-2 flex flex-col gap-2">
-      {calls.map((call) => (
-        <CallCard
-          key={call.attemptId}
-          call={call}
-          onUpdated={(next) =>
-            setCalls((prev) => prev.map((c) => (c.attemptId === next.attemptId ? next : c)))
-          }
-        />
-      ))}
+    <section className="mx-4 mt-2 rounded-2xl border border-hairline bg-card px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-label font-semibold text-ink">{TEXT.chat.callsHeading(calls.length)}</p>
+          {latestTime && <p className="text-label text-ink-secondary">{TEXT.chat.callLatest(latestTime)}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-expanded={open}
+          className="text-label inline-flex h-8 shrink-0 items-center rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint"
+        >
+          {open ? TEXT.chat.callsHide : TEXT.chat.callsShow}
+        </button>
+      </div>
+
+      {open && (
+        <div className="mt-2 flex flex-col divide-y divide-hairline border-t border-hairline pt-1">
+          {calls.map((call) => (
+            <CallRow
+              key={call.attemptId}
+              call={call}
+              onUpdated={(next) =>
+                setCalls((prev) => prev.map((c) => (c.attemptId === next.attemptId ? next : c)))
+              }
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
