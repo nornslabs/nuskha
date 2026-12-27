@@ -11,7 +11,16 @@ async function ConversationsList() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/conversations");
 
-  const conversations = await getServices().database.listConversations(user.id);
+  const database = getServices().database;
+  const [conversations, prescriptions] = await Promise.all([
+    database.listConversations(user.id),
+    database.listUserPrescriptions(user.id),
+  ]);
+  const counts = new Map<string, number>();
+  for (const rx of prescriptions) {
+    if (!rx.conversationId) continue;
+    counts.set(rx.conversationId, (counts.get(rx.conversationId) ?? 0) + 1);
+  }
 
   return (
     <main className="min-h-dvh bg-page text-ink p-6">
@@ -32,19 +41,24 @@ async function ConversationsList() {
           </div>
         ) : (
           <ul className="space-y-3">
-            {conversations.map((conv) => (
-              <li key={conv.id}>
-                <Link
-                  href={`/conversations/${encodeURIComponent(conv.id)}`}
-                  className="block rounded-2xl bg-card border border-hairline px-5 py-4 hover:border-coral transition-colors"
-                >
-                  <p className="text-medicine text-ink">{TEXT.auth.conversationLabel}</p>
-                  <p className="text-label text-ink-secondary mt-1">
-                    {new Date(conv.createdAt).toLocaleString()}
-                  </p>
-                </Link>
-              </li>
-            ))}
+            {conversations.map((conv) => {
+              const count = counts.get(conv.id) ?? 0;
+              return (
+                <li key={conv.id}>
+                  <Link
+                    href={`/conversations/${encodeURIComponent(conv.id)}`}
+                    className="block rounded-2xl bg-card border border-hairline px-5 py-4 hover:border-coral transition-colors"
+                  >
+                    <p className="text-medicine text-ink">
+                      {count > 1 ? TEXT.auth.multiplePrescriptions(count) : TEXT.auth.conversationLabel}
+                    </p>
+                    <p className="text-label text-ink-secondary mt-1">
+                      {new Date(conv.createdAt).toLocaleString()}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
