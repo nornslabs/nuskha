@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { errorCode } from "@/lib/errors";
-import { runRetentionCleanup } from "@/lib/share/workflow";
+import { runRetentionCleanup } from "@/lib/retention/workflow";
 
 function isAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;

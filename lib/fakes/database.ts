@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReminderRecord } from "@/lib/calls/types";
 import type { Medicine, Prescription } from "@/lib/records";
+import { isPhotoGone } from "@/lib/retention/limits";
 import type { ScanPageSummary, ScanWorkflowRecord, ScanWorkflowState } from "@/lib/scan/types";
 import type { DatabaseService, ScanTurnRecord } from "@/lib/services/types";
 import { respond, state } from "./state";
@@ -164,46 +165,51 @@ export const fakeDatabase: DatabaseService = {
     return links.map((link) => link.audioPath);
   },
 
-  async purgeExpired(now = new Date()) {
+  async listScansToDelete(before) {
     await respond("database");
-    const nowMs = now.getTime();
-    const prescriptionCutoffMs = nowMs - 24 * 60 * 60 * 1000;
-    const storagePaths = new Set<string>();
-    let deletedPrescriptions = 0;
-    let deletedShareLinks = 0;
+    return [...state.prescriptions.values()]
+      .filter((rx) => Date.parse(rx.createdAt) <= before.getTime() && (rx.status !== "ready" || !rx.userId))
+      .map((rx) => rx.id);
+  },
 
-    for (const [id, prescription] of state.prescriptions) {
-      if (new Date(prescription.createdAt).getTime() > prescriptionCutoffMs) continue;
-      if (prescription.photoPath) storagePaths.add(prescription.photoPath);
-      for (const medicine of prescription.medicines) {
-        if (medicine.clipPath) storagePaths.add(medicine.clipPath);
-      }
-      for (const message of state.messages.get(id) ?? []) {
-        if (message.clipPath) storagePaths.add(message.clipPath);
-      }
-      for (const [token, link] of state.shareLinks) {
-        if (link.prescriptionId === id) {
-          storagePaths.add(link.audioPath);
-          state.shareLinks.delete(token);
-          deletedShareLinks += 1;
-        }
-      }
-      state.prescriptions.delete(id);
-      state.messages.delete(id);
-      state.scanWorkflows.delete(id);
-      state.scanLeases.delete(id);
-      deletedPrescriptions += 1;
+  async listPhotos(before) {
+    await respond("database");
+    return [...state.prescriptions.values()]
+      .filter((rx) => Date.parse(rx.createdAt) <= before.getTime())
+      .flatMap((rx) => [rx.photoPath, ...(state.scanPages.get(rx.id) ?? []).map((page) => page.imageUrl)]
+        .filter((path) => path !== null)
+        .map((path) => ({ prescriptionId: rx.id, path })));
+  },
+
+  async forgetPhotos(prescriptionId, paths) {
+    await respond("database");
+    const prescription = state.prescriptions.get(prescriptionId);
+    if (prescription?.photoPath && paths.includes(prescription.photoPath)) {
+      state.prescriptions.set(prescriptionId, { ...prescription, photoPath: null });
     }
+    const pages = state.scanPages.get(prescriptionId);
+    if (!pages) return;
+    state.scanPages.set(
+      prescriptionId,
+      pages.map((page) => (page.imageUrl && paths.includes(page.imageUrl) ? { ...page, imageUrl: null } : page)),
+    );
+  },
 
-    for (const [token, link] of state.shareLinks) {
-      if (new Date(link.expiresAt).getTime() <= nowMs) {
-        storagePaths.add(link.audioPath);
-        state.shareLinks.delete(token);
-        deletedShareLinks += 1;
-      }
-    }
+  async listExpiredShareLinks(now) {
+    await respond("database");
+    return structuredClone([...state.shareLinks.values()].filter((link) => Date.parse(link.expiresAt) <= now.getTime()));
+  },
 
-    return { deletedPrescriptions, deletedShareLinks, storagePaths: [...storagePaths] };
+  async deleteShareLink(token) {
+    await respond("database");
+    state.shareLinks.delete(token);
+  },
+
+  async isAudioShared(audioPath, now) {
+    await respond("database");
+    return [...state.shareLinks.values()].some(
+      (link) => link.audioPath === audioPath && Date.parse(link.expiresAt) > now.getTime(),
+    );
   },
 
   async saveCallConsent(consent) {
@@ -468,6 +474,7 @@ export const fakeDatabase: DatabaseService = {
         status: p.status,
         doc_type: p.docType,
         error: p.error,
+        ...(isPhotoGone(p) ? { photo_deleted: true } : {}),
       }));
     }
     return out;

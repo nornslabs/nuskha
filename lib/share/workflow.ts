@@ -6,6 +6,7 @@ import { EXPRESSIVENESS, speechClipStoragePath, speechText } from "@/lib/explain
 import { sharePaths } from "@/lib/share/cache-paths";
 import { buildFamilyIntro } from "@/lib/share/intro";
 import type { Language, SavedPrescription } from "@/lib/records";
+import { prescriptionFiles } from "@/lib/retention/workflow";
 import { speak } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
 import { deleteFiles, listFiles } from "@/lib/services/files";
@@ -223,6 +224,14 @@ export async function createShareLink(
   const prepared = await prepareFamilyAudio(id, secret, person, userId);
   if (!prepared) return null;
 
+  // Storage counts its own days from the last save, so audio made for an earlier
+  // link is saved again to last as long as this one.
+  if (prepared.mode === "combined" && prepared.data) {
+    await getServices().storage.save(prepared.audioPath, new Uint8Array(prepared.data), prepared.contentType, {
+      ttlDays: 2,
+    });
+  }
+
   const token = randomBytes(18).toString("base64url");
   const expiresAt = new Date(Date.now() + SHARE_TTL_MS).toISOString();
   await getServices().database.saveShareLink({
@@ -250,7 +259,7 @@ export async function resolveShareLink(token: string, now = Date.now()): Promise
   if (!link) return { status: "missing" };
 
   if (new Date(link.expiresAt).getTime() <= now) {
-    await deleteFiles([link.audioPath]);
+    if (!(await database.isAudioShared(link.audioPath, new Date(now)))) await deleteFiles([link.audioPath]);
     return { status: "expired" };
   }
 
@@ -266,33 +275,8 @@ export async function deletePrescriptionData(id: string, secret: string | null, 
   const prescription = await database.findPrescription(id);
   if (!isAuthorizedPrescription(prescription, secret, userId)) return false;
 
-  const paths = new Set<string>();
-  if (prescription.photoPath) paths.add(prescription.photoPath);
-  for (const medicine of prescription.medicines) {
-    if (medicine.clipPath) paths.add(medicine.clipPath);
-  }
-  for (const message of prescription.messages) {
-    if (message.clipPath) paths.add(message.clipPath);
-  }
-  // Everything in its folder, such as family audio for other people and languages.
-  for (const path of await listFiles(`prescriptions/${id}/`)) paths.add(path);
-
-  await deleteFiles(paths);
+  // Everything in its folder too, such as family audio for other people and languages.
+  await deleteFiles(prescriptionFiles(prescription, await listFiles(`prescriptions/${id}/`)));
   await database.deletePrescription(id);
   return true;
-}
-
-/** Daily retention cleanup: purges expired 24h prescriptions/photos and 48h share links (R7.23). */
-export async function runRetentionCleanup(now = new Date()): Promise<{
-  deletedPrescriptions: number;
-  deletedShareLinks: number;
-  deletedFiles: number;
-}> {
-  const result = await getServices().database.purgeExpired(now);
-  await deleteFiles(result.storagePaths);
-  return {
-    deletedPrescriptions: result.deletedPrescriptions,
-    deletedShareLinks: result.deletedShareLinks,
-    deletedFiles: result.storagePaths.length,
-  };
 }

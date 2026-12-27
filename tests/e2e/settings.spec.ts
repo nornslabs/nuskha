@@ -92,6 +92,7 @@ test("Privacy and safety shows the promises and the safety line", async ({ page 
 
   await expect(page.getByRole("listitem")).toHaveText([
     "Your photo is deleted in 24 hoursIt is used only to read your medicines.",
+    "Your medicines and chat stay until you delete themYour prescription is there when you sign in again. You can delete it at any time.",
     "Family gets only the audioThe photo and the written text are never sent.",
     "Nuskha only says what is writtenIf something is unclear, it tells you to ask your pharmacist.",
     "It never changes a doseIt does not diagnose, or suggest starting or stopping a medicine.",

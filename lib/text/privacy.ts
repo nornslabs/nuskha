@@ -3,6 +3,10 @@ export const privacy = {
   // P1, P2, S1 and S3 of the product rules, in plain words.
   promises: {
     photo: { title: "Your photo is deleted in 24 hours", detail: "It is used only to read your medicines." },
+    kept: {
+      title: "Your medicines and chat stay until you delete them",
+      detail: "Your prescription is there when you sign in again. You can delete it at any time.",
+    },
     audio: { title: "Family gets only the audio", detail: "The photo and the written text are never sent." },
     written: {
       title: "Nuskha only says what is written",
