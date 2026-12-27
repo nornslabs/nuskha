@@ -3,7 +3,7 @@
 // The questions and answers about each prescription. Kept while the app is open,
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
-import type { Language } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language } from "@/lib/records";
 import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 import type { Source } from "../_components/ask-api";
@@ -21,6 +21,9 @@ export type Reply = {
   language: Language;
   sources: readonly Source[];
   grounded?: boolean;
+  kind?: AnswerKind;
+  /** The answer in labelled parts. None in what V1 saved. */
+  parts?: readonly AnswerPart[];
   /** Optional photo preview (client-only, e.g. a medicine strip check). */
   imageUrl?: string | null;
   imageAlt?: string;
@@ -375,6 +378,8 @@ export function turnsFromRecords(records: readonly ScanTurnRecord[], language: L
       text: record.answerText,
       language,
       grounded: record.grounded,
+      kind: record.kind,
+      parts: record.parts ?? [],
       sources: [],
       load: record.answerAudioUrl ? audioFromUrl(record.answerAudioUrl) : null,
     });

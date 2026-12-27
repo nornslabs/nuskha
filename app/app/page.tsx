@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { isAgentEnabled } from "@/lib/agent/answer";
 import { getSessionUser } from "@/lib/auth/session";
 import { getServices } from "@/lib/services";
 import { App } from "./_components/App";
@@ -14,6 +15,7 @@ async function HomeApp() {
       account={user?.id ?? null}
       initialLanguage={user ? (prefs?.language ?? null) : "en-IN"}
       initialAnswerMode={prefs?.answerMode ?? "voice"}
+      agentEnabled={isAgentEnabled()}
     />
   );
 }

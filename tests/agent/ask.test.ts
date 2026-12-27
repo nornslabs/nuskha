@@ -445,6 +445,20 @@ test.each(ELEVEN)("the fixed sentences are in %s, and never the model's words", 
   if (language !== "en-IN") for (const text of own) expect(text).not.toMatch(/[A-Za-z]/);
 });
 
+test("a saved answer counts as resting on the paper only if part of it does", async () => {
+  const id = await seed({ medicines: [METFORMIN] });
+  fakes.sarvamChatResponse(replying("consult"), replying("consult", [fromPaper("model words", 0)]), replying("off_topic"));
+
+  for (const question of ["Is that wise?", "Is that wise?", "Who won the match?"]) {
+    await ask(id, question);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+
+  expect((await fakeServices.database.listScanTurns(id)).map(({ kind, grounded }) => [kind, grounded])).toEqual([
+    ["consult", false], ["consult", true], ["off_topic", false],
+  ]);
+});
+
 describe("the urgent check", () => {
   test.each(["I took five by mistake", "मैंने गलती से पांच गोली ले ली", "நான் தவறுதலாக ஐந்து மாத்திரை சாப்பிட்டேன்"])(
     "runs before the agent: %s", async (question) => {
