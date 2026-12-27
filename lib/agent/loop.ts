@@ -9,7 +9,7 @@ import { definitionOf, REPLY, type AgentReply, type AgentTool } from "./tools";
 /** The reply is one of them, so that the model can always be made to finish. */
 const MAX_TOOL_CALLS = 4;
 /** One budget for the whole run: the context, every model call and its retries, and the tools. */
-const BUDGET_MS = 12_000;
+export const AGENT_BUDGET_MS = 12_000;
 const MAX_MISTAKES = 1;
 
 type Messages = ChatRequest["messages"];
@@ -106,9 +106,9 @@ export async function runAgent(input: {
   let called: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeUp = new Promise<Outcome>((resolve) => {
-    timer = setTimeout(() => resolve({ failed: "timeout" }), BUDGET_MS);
+    timer = setTimeout(() => resolve({ failed: "timeout" }), AGENT_BUDGET_MS);
   });
-  const turns = takeTurns(input.messages, input.tools ?? [], startedAt + BUDGET_MS, (name) => {
+  const turns = takeTurns(input.messages, input.tools ?? [], startedAt + AGENT_BUDGET_MS, (name) => {
     called = [...called, name];
   }).catch((error: unknown): Outcome => ({ failed: errorCode(error) }));
 

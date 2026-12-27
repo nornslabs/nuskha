@@ -81,6 +81,7 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
       ["share_links", "prescription_id"],
       ["rate_limit_slots", "key"],
       ["delete_everything_requests", "user_id"],
+      ["medicine_info", "name"],
     ])("to read, add, change or delete %s", async (table, key) => {
       const results = await Promise.all([
         browser().from(table).select("*"),

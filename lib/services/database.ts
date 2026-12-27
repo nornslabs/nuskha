@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/db";
 import { PERSON_ORDER_SLACK_MS, savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
 import { isPhotoGone } from "@/lib/retention/limits";
+import { supabaseMedicineInfo } from "./database-medicine-info";
 import { supabaseRetention } from "./database-retention";
 import { camelKeys, check, IDS_PER_REQUEST, isMissingSchemaError, omit, parse, toRow, UUID, type Row } from "./database-rows";
 import { PING_TIMEOUT_MS } from "./timeouts";
@@ -40,6 +41,7 @@ const medicineRows = (prescriptionId: string, medicines: Prescription["medicines
 
 export const supabaseDatabase: DatabaseService = {
   ...supabaseRetention,
+  ...supabaseMedicineInfo,
 
   async ping() {
     check("ping", await createAdminClient().rpc("ping").abortSignal(AbortSignal.timeout(PING_TIMEOUT_MS)));

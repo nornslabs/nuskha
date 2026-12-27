@@ -97,7 +97,7 @@ export function useConversation(shown: Shown) {
     if (!text.trim() || pending) return;
     setProblem(null);
     clearError(key);
-    void sendQuestion({ key, seed, text, language, answer: () => answerFor(shown, text.trim()) }).then(() => {
+    void sendQuestion({ key, seed, text, language, answer: (onProgress) => answerFor(shown, text.trim(), undefined, onProgress) }).then(() => {
       if (!scan?.conversationId) return;
       void fetchConversation(scan.conversationId, scan.secret)
         .then((conv) => {
@@ -112,6 +112,7 @@ export function useConversation(shown: Shown) {
     key,
     turns: stored.turns,
     pending,
+    progress: stored.progress,
     send,
     error: problem ?? stored.error ?? (audio.blocked ? TEXT.chat.tapToHear : null),
     isPlaying: audio.isPlaying,

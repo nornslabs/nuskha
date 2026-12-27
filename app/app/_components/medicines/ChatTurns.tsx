@@ -70,9 +70,10 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
 }
 
 /** Typing or voice-response indicator while the LLM is generating an answer. */
-function PendingTurn({ mode }: { mode: "voice" | "text" }) {
+function PendingTurn({ mode, progress }: { mode: "voice" | "text"; progress: Conversation["progress"] }) {
   const { agentEnabled } = useApp();
   const waiting = mode === "voice" ? TEXT.chat.preparingVoice : TEXT.chat.typing;
+  const doing = progress === "looking_up" ? TEXT.chat.lookingUp : TEXT.chat.checking;
   return (
     <div role="status" aria-live="polite" className="flex items-center gap-2.5 text-label text-ink-secondary">
       {mode === "voice" ? (
@@ -89,7 +90,7 @@ function PendingTurn({ mode }: { mode: "voice" | "text" }) {
           <span className="size-1.5 animate-bounce rounded-full bg-ink-secondary [animation-delay:300ms]" />
         </span>
       )}
-      <span>{agentEnabled ? TEXT.chat.checking : waiting}</span>
+      <span>{agentEnabled ? doing : waiting}</span>
     </div>
   );
 }
@@ -121,7 +122,7 @@ export function ChatTurns({ chat, followOnOpen = false }: { chat: Conversation; 
       ))}
       {chat.pending && (
         <div ref={last} className="scroll-mt-36">
-          <PendingTurn mode={mode} />
+          <PendingTurn mode={mode} progress={chat.progress} />
         </div>
       )}
     </section>

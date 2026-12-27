@@ -1,15 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
-import { explanation } from "./explained";
-import { sendPhoto } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { CREATED, EARLIER, OPEN, openChat, turns, ask } from "./agent-chat";
 
 // The server with NUSKHA_AGENT on. Its fake model cannot be scripted from here, so
 // what /api/ask sends is stubbed; tests/agent/ covers what it really sends.
 test.use({ baseURL: `http://localhost:${Number(process.env.E2E_PORT ?? 3100) + 1}` });
 
-const CONVERSATION = "conversation-for-browser-test";
-const OPEN = { id: "open-prescription", secret: "device-secret-for-browser-test", conversationId: CONVERSATION };
-const EARLIER = "earlier-prescription";
-const CREATED = "2026-12-27T10:00:00.000Z";
 const LINE = "Aspirin 75 mg BD x 5 days";
 const PAPER = "Aspirin is written 2 times a day for 5 days.";
 const CONSULT = "I can't advise on that. Please consult your pharmacist.";
@@ -21,42 +16,6 @@ const saved = {
   id: "turn-1", scanId: OPEN.id, createdAt: CREATED, questionText: "Can I take two tablets?",
   answerText: answer.text, answerAudioUrl: null, grounded: true, kind: "consult", parts,
 };
-
-const turns = (page: Page) => page.getByRole("region", { name: "Prescription questions" });
-
-async function ask(page: Page, question: string) {
-  await page.getByRole("textbox", { name: "Ask about your prescription" }).fill(question);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-}
-
-type SavedTurn = Partial<typeof saved>;
-
-const entry = (id: string, savedTurns: SavedTurn[]) => ({
-  ...explanation, id, createdAt: CREATED, person: null, explanationSummary: explanation.summary, pages: [], turns: savedTurns,
-});
-
-/** Opens a prescription, with an earlier one in its chat when that has turns of its own. */
-async function openChat(page: Page, savedTurns: SavedTurn[] = [], earlierTurns: SavedTurn[] = []) {
-  const scans = [entry(OPEN.id, savedTurns), ...(earlierTurns.length ? [entry(EARLIER, earlierTurns)] : [])];
-  await page.route("**/api/scan/*/speech", (route) => route.fulfill({ contentType: "audio/wav", body: "fake-wav" }));
-  await page.route("**/api/scan", (route) => route.fulfill({ json: OPEN }));
-  await page.route(`**/api/scan/${OPEN.id}`, (route) =>
-    route.fulfill({
-      json: {
-        status: "ready", summary: null, timedOut: false, notSurePrescription: false, partial: false,
-        conversationId: CONVERSATION, explanation, pages: [], turns: savedTurns,
-      },
-    }),
-  );
-  await page.route(`**/api/conversations/${CONVERSATION}`, (route) =>
-    route.fulfill({ json: { id: CONVERSATION, createdAt: CREATED, scans, comparison: null } }),
-  );
-  // Not a first visit, which asks for a language.
-  await page.request.put("/api/prefs", { data: { language: "en-IN" } });
-  await page.goto("/app");
-  await sendPhoto(page);
-  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toHaveCount(scans.length);
-}
 
 test("while it waits, the chat says it is checking the prescription", async ({ page }) => {
   await openChat(page);

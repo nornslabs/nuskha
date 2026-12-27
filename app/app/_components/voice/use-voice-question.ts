@@ -20,7 +20,7 @@ export function useVoiceQuestion(shown: Shown, askedFrom: ScreenId | undefined) 
   const here = useRef(true);
 
   function ask(text: string, detectedLanguage = language) {
-    void sendQuestion({ key, seed, text, language: detectedLanguage, answer: () => answerFor(shown, text, detectedLanguage) });
+    void sendQuestion({ key, seed, text, language: detectedLanguage, answer: (onProgress) => answerFor(shown, text, detectedLanguage, onProgress) });
     if (askedFrom === "answers" || askedFrom === "medicines") goBack();
     else replaceScreen("medicines");
   }

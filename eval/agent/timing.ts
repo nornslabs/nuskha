@@ -26,7 +26,7 @@ type Asked = (typeof TIMING_QUESTIONS)[number];
 const V1_CAN_ANSWER: readonly Asked[] = TOOL_QUESTIONS.filter(({ id }) => id === "when");
 
 async function v1({ question, language }: Asked): Promise<Spoken> {
-  const result = await answerQuestion(CURRENT.id, null, question, undefined, language, EVAL_USER);
+  const result = await answerQuestion(CURRENT.id, null, question, { answerLanguage: language, userId: EVAL_USER });
   if (!result) throw new Error("V1 did not find the prescription");
   return { text: result.text, audio: result.audio, how: result.kind };
 }
