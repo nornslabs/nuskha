@@ -132,11 +132,11 @@ describe("the check on each part", () => {
 test("with the agent off, V1's own words still pass, with no parts", async () => {
   vi.stubEnv("NUSKHA_AGENT", "");
   const id = await seed();
-  fakes.sarvamChatResponse(v1Says("Take Metformin once a day.", 0));
+  fakes.sarvamChatResponse(v1Says("Take Metformin twice a day.", 0));
 
   const body = await ask(id, "When do I take Metformin?");
 
-  expect(body).toMatchObject({ kind: "answer", text: "Take Metformin once a day." });
+  expect(body).toMatchObject({ kind: "answer", text: "Take Metformin twice a day." });
   expect(body).not.toHaveProperty("parts");
 });
 

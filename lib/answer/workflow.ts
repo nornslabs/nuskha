@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { answerWithAgent, isAgentEnabled } from "@/lib/agent/answer";
 import type { ContextInput } from "@/lib/agent/context";
+import { plainly, sayMedicines, scheduleOf } from "@/lib/agent/paper";
 import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
@@ -10,6 +11,7 @@ import { languageSchema, type AnswerKind, type AnswerPart, type Language, type M
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy } from "./copy";
+import { contradictsFrequency } from "./frequency";
 import { isGrounded } from "./grounded";
 import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
@@ -34,6 +36,7 @@ const SYSTEM_PROMPT = [
   "Set action to refuse for what a medicine is for, side effects, interactions, whether to start, stop, skip or change it, or anything not about this prescription.",
   "Never use outside medical knowledge or give advice.",
   "If a needed field has state check, say it is unclear and ask the patient to confirm with a pharmacist. If it has no value, say it is not written. Do not mention other empty fields.",
+  "howOften says in plain words how many times a day a medicine is taken. Use it, and never work it out yourself: '1-0-1' is 2 times a day, not once.",
   "Write numbers as digits, never calculate one beyond counting the medicines, and do not number lists.",
   "For an answer, return the indexes of every medicine it rests on.",
   "Return only JSON with action (answer, refuse, clarify or urgent), answer, and medicineIndexes. Do not include source lines; the application attaches those.",
@@ -160,7 +163,7 @@ async function askModel(question: string, language: Language, medicines: Medicin
           language,
           languageName: TEXT.language.englishNames[language],
           question,
-          medicines: medicines.map(modelSource),
+          medicines: medicines.map((medicine, index) => ({ ...modelSource(medicine, index), ...plainly(medicine) })),
         }),
       },
     ],
@@ -189,8 +192,13 @@ function groundedAnswer(
   const sources = sourceLines(medicines, indexes);
   // A question naming medicines is answered from those lines and no others.
   const strayed = named.length > 0 && named.join() !== indexes.join();
-  if (!text || !sources || strayed || hasUnsupportedNumber(text, medicines, indexes, named, language)) return null;
-  return { kind: "answer", text, sources, language };
+  if (!text || !sources || strayed) return null;
+  const cited = indexes.map((index) => medicines[index]);
+  const isInvented = (known?: string) => hasUnsupportedNumber(text, medicines, indexes, named, language, known);
+  // "2 times" for half a tablet twice is right, but its digit is not on the line.
+  if (isInvented(cited.map((medicine) => scheduleOf(medicine).timesADay ?? "").join(" "))) return null;
+  const isFromRecord = isInvented() || contradictsFrequency(text, medicines, indexes);
+  return { kind: "answer", text: isFromRecord ? sayMedicines(cited, language) : text, sources, language };
 }
 
 async function ensureLanguage(text: string, language: Language): Promise<string> {

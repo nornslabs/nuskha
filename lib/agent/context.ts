@@ -6,8 +6,7 @@ import type { Language, Medicine } from "@/lib/records";
 import { getServices } from "@/lib/services";
 import type { ChatRequest } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
-import { DOSE_TIMES } from "@/lib/design/medicine-lines";
-import { howOften, scheduleOf } from "./paper";
+import { plainly } from "./paper";
 
 const RECENT_TURNS = 6;
 
@@ -23,17 +22,6 @@ const SYSTEM_PROMPT = [
   "Set action to consult if they ask whether they or anyone else may start, stop, skip or change a medicine or dose, and add a prescription part for the medicine it is about.",
   "Set action to urgent if they took too much or have a strong or allergic reaction now; off_topic if it is not about their medicines; clarify, with no parts, if you cannot tell which medicine they mean. Otherwise set it to answer.",
 ].join(" ");
-
-/** "1-0-1" in plain words, since the model misreads it (#201). Left out when the paper is not clear. */
-function plainly(medicine: Medicine) {
-  const words = howOften(medicine, "en-IN");
-  const { amounts } = scheduleOf(medicine);
-  return {
-    ...(words ? { howOften: words } : {}),
-    ...(amounts ? { timesOfDay: DOSE_TIMES.filter((_, time) => amounts[time] > 0) } : {}),
-    ...(medicine.whenNeeded.state === "ok" && medicine.whenNeeded.value ? { onlyWhenNeeded: true } : {}),
-  };
-}
 
 export type ContextInput = {
   question: string;
