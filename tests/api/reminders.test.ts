@@ -14,11 +14,11 @@ function signWebhook(body: string, secret: string) {
   return createHmac("sha256", secret).update(body).digest("hex");
 }
 
-async function seedReadyScan(userId = USER_A, createdAt = "2026-12-26T00:00:00.000Z") {
+async function seedReadyScan(userId = USER_A, createdAt = "2026-12-26T00:00:00.000Z", days: number | null = 7) {
   const med = {
     ...aMedicine("Metformin"),
     boxes: { value: [1, 0, 1] as [number, number, number], state: "ok" as const },
-    days: { value: 7, state: "ok" as const },
+    days: { value: days, state: days === null ? ("missing" as const) : ("ok" as const) },
   };
   const rx = aPrescription({
     id: randomUUID(),
@@ -164,5 +164,40 @@ describe("Scheduled reminder calls (#154, #168, #169)", () => {
     // Past 7 days (2027-01-03) -> reminders stop automatically
     const afterDays = await runReminderCron(new Date("2027-01-03T02:58:00.000Z"));
     expect(afterDays).toEqual({ checked: 2, placed: 0, skipped: 2 });
+  });
+
+  // 08:28 IST, two minutes before the 08:30 reminder.
+  const MORNING = "T02:58:00.000Z";
+
+  test.each([
+    { paper: "gives no number of days", days: null, last: "2026-12-26", after: "2026-12-27" },
+    { paper: "gives 7 days", days: 7, last: "2027-01-01", after: "2027-01-02" },
+  ])("a reminder saved without an end date stops when the paper $paper", async ({ days, last, after }) => {
+    const rx = await seedReadyScan(USER_A, "2026-12-26T00:00:00.000Z", days);
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rx.id, timeOfDay: "08:30", enabled: true });
+    vi.useFakeTimers();
+
+    vi.setSystemTime(new Date(`${last}${MORNING}`));
+    expect(await runReminderCron(new Date())).toMatchObject({ placed: 1 });
+
+    vi.setSystemTime(new Date(`${after}${MORNING}`));
+    expect(await runReminderCron(new Date())).toMatchObject({ placed: 0, skipped: 1 });
+  });
+
+  test("new and changed reminders are saved with their end date", async () => {
+    const rx = await seedReadyScan(USER_A, "2026-12-26T00:00:00.000Z", null);
+    const params = { params: Promise.resolve({ id: rx.id }) };
+    const url = `http://localhost/api/scan/${rx.id}/reminder`;
+    const headers = { "content-type": "application/json", "x-test-user-id": USER_A };
+
+    const created = await (await getReminderRoute(new Request(url, { headers }), params)).json();
+    const body = JSON.stringify({ enabled: true, timeOfDay: "21:15" });
+    const changed = await (await putReminderRoute(new Request(url, { method: "PUT", headers, body }), params)).json();
+
+    expect(created.reminders).toHaveLength(2);
+    expect(changed.reminders).toHaveLength(3);
+    for (const { endsAt } of [...created.reminders, ...changed.reminders]) {
+      expect(endsAt).toBe("2026-12-27T00:00:00.000Z");
+    }
   });
 });
