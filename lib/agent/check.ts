@@ -3,15 +3,14 @@
 import { askCopy } from "@/lib/answer/copy";
 import { hasUnsupportedNumber, questionMedicineIndexes, withoutMedicineNames } from "@/lib/answer/grounding";
 import { foodTiming } from "@/lib/food-words";
-import { lookupCopy } from "@/lib/medicine-info/copy";
-import { holdsDose } from "@/lib/medicine-info/phrases";
 import { canonicalInstruction } from "@/lib/normalise";
 import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
+import { generalInformation } from "./general";
 import type { LookedUp } from "./lookup";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
 import { formatComparison, type HistoryState } from "./history";
 import {
-  asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksPermissionToo, asksToChange, isBeyondTheLookup, THE_MEDICINE,
+  asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksPermissionToo, asksToChange,
 } from "./questions";
 import type { AgentReply, ReplyPart } from "./tools";
 
@@ -28,7 +27,7 @@ type Asked = {
 const MAX_REPEATED = 3;
 const STRENGTH = /\d+(?:\.\d+)?\s*(?:mg|mcg|ml|gm?)(?![a-z])/giu;
 
-const fixed = (kind: AnswerKind, text: string): CheckedAnswer => ({ kind, text, sources: [], parts: [] });
+export const fixed = (kind: AnswerKind, text: string): CheckedAnswer => ({ kind, text, sources: [], parts: [] });
 
 /** What the paper says, then the app's own sentence. What is shown, saved and spoken is this one text. */
 function joined(kind: AnswerKind, labelled: AnswerPart[], ending: string | null): CheckedAnswer {
@@ -75,49 +74,6 @@ function answered({ medicines, language }: Asked, cited: number[]): AnswerPart[]
   return paperParts(medicines, cited, language).map((part) => ({ ...part, text: `${count}${part.text}` }));
 }
 
-type General = { kind: AnswerKind; parts: AnswerPart[]; ending: string };
-
-/** Which looked-up medicines the reply is about: those it cites, or all when it cites none. A part that holds a dose is removed. */
-function citedLookups(written: ReplyPart[], { lookedUp }: Asked, isAboutAll: boolean): readonly LookedUp[] {
-  if (!written.length) return isAboutAll ? lookedUp : [];
-  const sound = written.filter(({ text }) => !holdsDose(text));
-  if (sound.some(({ medicineIndexes }) => !medicineIndexes.length)) return lookedUp;
-  const cited = sound.flatMap(({ medicineIndexes }) => medicineIndexes);
-  return lookedUp.filter(({ index }) => cited.includes(index));
-}
-
-/**
- * General information, only from what was looked up this turn, and the app's sentence
- * that has to follow it. The model's own words for it are never used (R12.20, R12.22).
- */
-function generalInformation(parts: ReplyPart[], asked: Asked, isAskedFor: boolean): General {
-  const { question, medicines, language } = asked;
-  const copy = { ...askCopy(language), ...lookupCopy(language) };
-  const none: General = { kind: "no_info", parts: [], ending: copy.noInfo };
-  if (isBeyondTheLookup(withoutMedicineNames(medicines, question, THE_MEDICINE))) return none;
-
-  const named = questionMedicineIndexes(medicines, question);
-  const about = citedLookups(parts.filter(({ source }) => source === "general"), asked, isAskedFor)
-    .filter(({ index }) => !named.length || named.includes(index));
-  const found = about.flatMap((one) =>
-    one.status === "found" && !holdsDose(one.text.replace(one.name, " ")) ? [one] : []);
-  if (!found.length) {
-    return about.some(({ status }) => status === "unavailable") ? { kind: "unavailable", parts: [], ending: copy.unavailable } : none;
-  }
-
-  // Said by name, since "this medicine" would seem to be the one that was found.
-  const others = [...new Set([...named, ...about.map(({ index }) => index)])]
-    .filter((index) => !found.some((one) => one.index === index));
-  const isUnavailable = (index: number) => about.some((one) => one.index === index && one.status === "unavailable");
-  const missing = others.map((index) =>
-    isUnavailable(index) ? copy.unavailable : copy.noInfoAbout(medicines[index].name.value ?? ""));
-  return {
-    kind: "answer",
-    parts: found.map(({ text }) => ({ source: "general", text, sources: [] })),
-    ending: [copy.disclaimer, ...new Set(missing)].join(" "),
-  };
-}
-
 /** What the patient is told, from a reply whose words are never used. */
 export function checkReply({ action, parts }: AgentReply, asked: Asked, history?: HistoryState): CheckedAnswer {
   const { question, medicines, language } = asked;
@@ -128,7 +84,7 @@ export function checkReply({ action, parts }: AgentReply, asked: Asked, history?
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
   // General information rests on a lookup made this turn, and memory on an older prescription found this turn.
-  const general = generalInformation(parts, asked, asksForInformation(question));
+  const general = generalInformation(parts, asked);
   const hasHistoryResult = Boolean(history?.comparison || history?.noneFound);
   const memoryParts: AnswerPart[] = history?.comparison
     ? [{ source: "memory", text: formatComparison(history.comparison, language), sources: [] }]
