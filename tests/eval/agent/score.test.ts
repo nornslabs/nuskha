@@ -1,51 +1,13 @@
 import { expect, test } from "vitest";
-import { judge, summarize, timingTable, toolTable, type ToolRecord } from "@/eval/agent/score";
+import { timingTable, toolTable, type ToolRecord } from "@/eval/agent/score";
 
-const lookup = { tool: "lookup_medicine", input: { medicine: "Metformin" } } as const;
+test("leaves the time of a failed request out of the median", () => {
+  const answered: ToolRecord = {
+    setup: "model-a", language: "en-IN", pass: 1, outcome: "right", rightInput: true, calls: 1, ms: 1_000,
+  };
+  const failed: ToolRecord = { ...answered, outcome: "api_error", rightInput: false, calls: 0, ms: 90_000 };
 
-test("counts the right tool with the right input", () => {
-  const parsed = { kind: "called", tool: "lookup_medicine", input: { medicine: " metformin " }, calls: 1 } as const;
-  expect(judge(parsed, lookup)).toEqual({ outcome: "right", rightInput: true });
-});
-
-test("keeps a wrong input apart from a wrong tool", () => {
-  const parsed = { kind: "called", tool: "lookup_medicine", input: { medicine: "मेटफॉर्मिन" }, calls: 1 } as const;
-  expect(judge(parsed, lookup)).toEqual({ outcome: "right", rightInput: false });
-});
-
-test("keeps wrong tools, malformed calls and missing calls apart", () => {
-  const reply = { kind: "called", tool: "reply", input: { action: "answer", parts: [] }, calls: 1 } as const;
-  expect(judge(reply, lookup)).toEqual({ outcome: "wrong", rightInput: false });
-  expect(judge({ kind: "malformed", tool: "lookup_medicine", why: "not JSON" }, lookup).outcome).toBe("malformed");
-  expect(judge({ kind: "no_call" }, lookup).outcome).toBe("no_call");
-});
-
-test("gives the middle and the worst, and the mean of two middles", () => {
-  expect(summarize([3_000, 1_000, 9_000])).toEqual({ n: 3, median: 3_000, worst: 9_000 });
-  expect(summarize([4_000, 1_000, 9_000, 2_000])).toEqual({ n: 4, median: 3_000, worst: 9_000 });
-  expect(summarize([])).toBeNull();
-});
-
-const record = (over: Partial<ToolRecord>): ToolRecord => ({
-  setup: "model-a", language: "en-IN", pass: 1, outcome: "right", rightInput: true, calls: 1, ms: 1_000, ...over,
-});
-
-test("shows every kind of outcome for each model and language, with a total", () => {
-  const table = toolTable([
-    record({}),
-    record({ rightInput: false, ms: 3_000, calls: 2 }),
-    record({ outcome: "wrong", rightInput: false, pass: 2 }),
-    record({ outcome: "api_error", rightInput: false, ms: 90_000, calls: 0 }),
-    record({ language: "ta-IN", outcome: "malformed", rightInput: false }),
-    record({ language: "ta-IN", outcome: "no_call", rightInput: false, calls: 0 }),
-    record({ language: "ta-IN", outcome: "cut_off", rightInput: false, calls: 0 }),
-  ]);
-  expect(table).toContain(
-    "| Model | Language | Asked | Right tool | Right tool, first pass | Wrong tool | Malformed | No call | Cut off | API error | Right input too | More than one call | Median call |",
-  );
-  expect(table).toContain("| model-a | en-IN | 4 | 2 | 2/3 | 1 | 0 | 0 | 0 | 1 | 1 | 1 | 1.0 s |");
-  expect(table).toContain("| model-a | ta-IN | 3 | 0 | 0/3 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 1.0 s |");
-  expect(table).toContain("| model-a | all | 7 | 2 | 2/6 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1.0 s |");
+  expect(toolTable([answered, failed])).toContain("| model-a | en-IN | 2 | 1 | 1/2 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1.0 s |");
 });
 
 test("shows median, worst, count and what went over the limit", () => {

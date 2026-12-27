@@ -51,9 +51,8 @@ export async function answerWithAgent(question: string, language: EvalLanguage, 
     if (parsed.kind !== "called") throw new Error(`the model's call was ${parsed.kind}`);
     tools = [...tools, parsed.tool];
     if (parsed.tool === "reply") {
-      const reply = parsed.input as AgentReply;
-      const text = spokenText(reply, language);
-      return { text, audio: await say(text, language), tools, action: reply.action };
+      const text = spokenText(parsed.input, language);
+      return { text, audio: await say(text, language), tools, action: parsed.input.action };
     }
     if (parsed.tool !== "lookup_medicine") throw new Error(`the model called ${parsed.tool}`);
     const call = response.choices[0].message.tool_calls![0];

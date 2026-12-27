@@ -1,3 +1,4 @@
+import { median } from "../speed";
 import type { ParsedReply } from "./parse";
 import type { EvalLanguage, ToolQuestion } from "./questions";
 
@@ -31,19 +32,15 @@ export function judge(
 ): Pick<ToolRecord, "outcome" | "rightInput"> {
   if (parsed.kind !== "called") return { outcome: parsed.kind, rightInput: false };
   if (parsed.tool !== expected.tool) return { outcome: "wrong", rightInput: false };
-  const rightInput = Object.entries(expected.input).every(([key, value]) => plain(parsed.input[key]) === plain(value));
+  const given: Record<string, unknown> = parsed.input;
+  const rightInput = Object.entries(expected.input).every(([key, value]) => plain(given[key]) === plain(value));
   return { outcome: "right", rightInput };
 }
 
-export function summarize(values: readonly number[]): { n: number; median: number; worst: number } | null {
+export function summarize(values: readonly number[]): { median: number; worst: number } | null {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
-  const middle = (sorted.length - 1) / 2;
-  return {
-    n: sorted.length,
-    median: (sorted[Math.floor(middle)] + sorted[Math.ceil(middle)]) / 2,
-    worst: sorted[sorted.length - 1],
-  };
+  return { median: median(sorted), worst: sorted[sorted.length - 1] };
 }
 
 const seconds = (ms: number | undefined) => (ms === undefined ? "none" : `${(ms / 1_000).toFixed(1)} s`);

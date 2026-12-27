@@ -1,8 +1,8 @@
 import type { ChatResponse } from "@/lib/services/types";
-import { TOOL_INPUTS, type ToolName } from "./tools";
+import { TOOL_CALL, TOOL_INPUTS, type ToolCall, type ToolName } from "./tools";
 
 export type ParsedReply =
-  | { kind: "called"; tool: ToolName; input: Record<string, unknown>; calls: number }
+  | ({ kind: "called" } & ToolCall)
   | { kind: "malformed"; tool: string; why: "not JSON" | "wrong shape" | "unknown tool" }
   | { kind: "no_call" }
   /** It ran out of tokens, reasoning, before it called anything. */
@@ -38,7 +38,7 @@ export function parseToolReply(response: ModelReply): ParsedReply {
   if (!isTool(name)) return { kind: "malformed", tool: name, why: "unknown tool" };
   const json = parseJson(args);
   if (!json) return { kind: "malformed", tool: name, why: "not JSON" };
-  const input = TOOL_INPUTS[name].safeParse(json.value);
-  if (!input.success) return { kind: "malformed", tool: name, why: "wrong shape" };
-  return { kind: "called", tool: name, input: input.data, calls: calls.length };
+  const call = TOOL_CALL.safeParse({ tool: name, input: json.value });
+  if (!call.success) return { kind: "malformed", tool: name, why: "wrong shape" };
+  return { kind: "called", ...call.data };
 }

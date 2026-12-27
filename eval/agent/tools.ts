@@ -32,6 +32,15 @@ export const TOOL_INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof TOOL_INPUTS;
+/** A tool's name with the input that fits it. */
+export const TOOL_CALL = z.discriminatedUnion("tool", [
+  z.object({ tool: z.literal("lookup_medicine"), input: TOOL_INPUTS.lookup_medicine }),
+  z.object({ tool: z.literal("get_prescription"), input: TOOL_INPUTS.get_prescription }),
+  z.object({ tool: z.literal("compare_prescriptions"), input: TOOL_INPUTS.compare_prescriptions }),
+  z.object({ tool: z.literal("offer_action"), input: TOOL_INPUTS.offer_action }),
+  z.object({ tool: z.literal("reply"), input: TOOL_INPUTS.reply }),
+]);
+export type ToolCall = z.infer<typeof TOOL_CALL>;
 export type AgentReply = z.infer<typeof replySchema>;
 
 const DESCRIPTIONS: Record<ToolName, string> = {

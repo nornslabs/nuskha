@@ -41,7 +41,7 @@ async function timeRun(number: number, prescription: Prescription, { dir, pollMs
 const shown = (ms: number) => (ms === FAILED ? "failed" : `${(ms / 1_000).toFixed(1)} s`);
 
 /** The mean of the two middle runs, or the middle one: failed if either of them is. */
-function median(sorted: number[]): number {
+export function median(sorted: number[]): number {
   return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
 }
 
