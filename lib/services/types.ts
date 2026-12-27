@@ -102,7 +102,7 @@ export type UserPrefsRecord = {
 
 /** What the labels of one medicine say, in phrases the app has checked. */
 export type MedicineInfoRecord = {
-  /** Its ingredients, as American labels name them. */
+  /** Its ingredients, as American labels name them, each with the salt if the paper has one. */
   name: string;
   /** Null when no label matches. */
   labelId: string | null;

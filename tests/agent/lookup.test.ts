@@ -10,7 +10,7 @@ import {
   calling, chats, FORBIDDEN_FIELDS, fromPaper, general, generalAbout, lookingUp, METFORMIN_LABEL, picking, replying, watchLogs,
 } from "./scripted";
 
-const USES = "Metformin is commonly used for type 2 diabetes mellitus.";
+const USES = "Metformin is commonly used for type 2 diabetes.";
 const EFFECTS = "Possible side effects of Metformin include diarrhea, headache.";
 const DISCLAIMER =
   "General information from US medicine labels. It may differ from your medicine. Ask your doctor or pharmacist before making any change.";
@@ -120,7 +120,7 @@ describe("which medicine is looked up", () => {
     ["the generic name before the name as written", named("Glycomet", "Metformin"), ["metformin"]],
     ["the name as written when there is no generic name", named("Tab. Metformin 500 mg", null), ["metformin"]],
     ["the American name", named("Crocin", "Paracetamol"), ["acetaminophen"]],
-    ["the American name without its salt", named("Salbutamol Sulphate", null), ["albuterol"]],
+    ["the American name with the salt that is written", named("Salbutamol Sulphate", null), ["albuterol sulfate"]],
     ["every ingredient of a combination", named("Telma AM", "Telmisartan 40 mg + Amlodipine 5 mg"), ["amlodipine", "telmisartan"]],
   ])("%s", async (_case, written, expected) => {
     expect(await requested(written)).toEqual([expected]);
@@ -188,7 +188,7 @@ describe("what is sent, and to whom", () => {
     looksUp(0, picking(["type 2 diabetes mellitus", "obesity"], ["diarrhea"]));
     await ask(await seed(), "What does Metformin do?");
 
-    expect(toolResult(2)).toEqual({ status: "found", uses: ["type 2 diabetes mellitus"], sideEffects: ["diarrhea"] });
+    expect(toolResult(2)).toEqual({ status: "found", uses: ["type 2 diabetes"], sideEffects: ["diarrhea"] });
   });
 
   test("logs hold no medicine, phrase or question", async () => {
@@ -214,13 +214,13 @@ describe("what was looked up is kept", () => {
     expect((await asksAgain()).text).toBe(`${USES} ${DISCLAIMER}`);
     expect(fakes.medicineLabelRequests()).toHaveLength(1);
     expect(await fakeServices.database.findMedicineInfo("metformin")).toMatchObject({
-      labelId: "label-metformin", uses: ["type 2 diabetes mellitus"], sideEffects: ["diarrhea", "headache"],
+      labelId: "label-metformin", uses: ["type 2 diabetes"], sideEffects: ["diarrhea", "headache"],
     });
   });
 
   test.each([[29, 0], [31, 1]])("for 30 days: after %i, the source is asked %i times", async (days, times) => {
     await fakeServices.database.saveMedicineInfo({
-      name: "metformin", labelId: "old", uses: ["high blood sugar"], sideEffects: [],
+      name: "metformin", labelId: "old", uses: ["high blood pressure"], sideEffects: [],
       fetchedAt: new Date(Date.now() - days * DAY_MS).toISOString(),
     });
     fakes.sarvamChatResponse(lookingUp(0), ...(times ? [PICKED] : []), replying("answer", [generalAbout(0)]));
@@ -228,7 +228,7 @@ describe("what was looked up is kept", () => {
     const { text } = await ask(await seed(), "What does Metformin do?");
 
     expect(fakes.medicineLabelRequests()).toHaveLength(times);
-    expect(text).toContain(times ? "type 2 diabetes mellitus" : "high blood sugar");
+    expect(text).toContain(times ? "type 2 diabetes" : "high blood pressure");
   });
 
   test("and so is that there is no label", async () => {
@@ -335,7 +335,7 @@ test.each([
   "What is Metformin for and can I take two tablets?",
   "Metformin किस लिए है और क्या मैं दो गोली ले सकता हूँ?",
 ])("one that asks permission too ends in consult: %s", async (question) => {
-  fakes.translations({ "type 2 diabetes mellitus": "टाइप 2 मधुमेह" });
+  fakes.translations({ "type 2 diabetes": "टाइप 2 मधुमेह" });
   looksUp();
 
   const body = await ask(await seed(), question);
@@ -360,7 +360,7 @@ const DEMO: Partial<Record<Language, { purpose: string; effects: string; use: st
 
 describe.each(Object.entries(DEMO))("in %s", (language, words) => {
   const copy = lookupCopy(language as Language);
-  beforeEach(() => fakes.translations({ "type 2 diabetes mellitus": words!.use, diarrhea: words!.effect }));
+  beforeEach(() => fakes.translations({ "type 2 diabetes": words!.use, diarrhea: words!.effect }));
 
   test("the use and the side effects are said in that language", async () => {
     looksUp(0, picking(["type 2 diabetes mellitus"], ["diarrhea"]));
@@ -396,7 +396,7 @@ describe.each([
   ["ta-IN", "Metformin எதற்காக?", "வகை 2 நீரிழிவு நோய்"],
 ] as const)("asked by voice in %s", (language, words, use) => {
   test("the recording becomes the question, and the answer is spoken in that language", async () => {
-    if (language !== "en-IN") fakes.translations({ "type 2 diabetes mellitus": use });
+    if (language !== "en-IN") fakes.translations({ "type 2 diabetes": use });
     const id = await seed();
     fakes.sarvamTranscribeResponse({ transcript: words, language_code: language });
 

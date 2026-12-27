@@ -26,6 +26,25 @@ test("asks for the exact name, alone or with a salt, among medicines taken by mo
   expect(search(fetch)).toContain('AND openfda.route.exact:"ORAL"');
 });
 
+test("a salt that is written is asked for, wherever the label gives it", async () => {
+  const fetch = answering(200, { results: [] });
+
+  await find("metoprolol succinate");
+
+  expect(search(fetch)).toBe(
+    '(openfda.generic_name.exact:"METOPROLOL SUCCINATE" OR (openfda.generic_name.exact:"METOPROLOL" AND openfda.substance_name.exact:"METOPROLOL SUCCINATE")) AND openfda.route.exact:"ORAL"',
+  );
+});
+
+test("several labels are read, those for prescription medicines first", async () => {
+  const fetch = answering(200, { results: [] });
+
+  await find("finasteride");
+
+  const { searchParams } = new URL(String(fetch.mock.calls[0][0]));
+  expect(Object.fromEntries(searchParams)).toMatchObject({ limit: "10", sort: "openfda.product_type.exact:desc" });
+});
+
 test("a mineral is not asked for with another salt, which would be another medicine", async () => {
   const fetch = answering(200, { results: [] });
 

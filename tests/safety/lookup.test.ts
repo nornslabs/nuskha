@@ -72,7 +72,7 @@ describe("safety 11: a general answer never contains a dose", () => {
     ...["௫௦௦ மில்லிகிராம் எடுங்கள்.", "இரண்டு மாத்திரை எடுங்கள்.", "ஒரு நாளைக்கு மூன்று முறை."].map((text) => ["ta-IN", text]),
   ])("in %s, a part in which the model gives one is removed: %s", async (language, text) => {
     fakes.medicineLabels(METFORMIN_LABEL);
-    fakes.translations({ "type 2 diabetes mellitus": language === "hi-IN" ? "टाइप 2 मधुमेह" : "வகை 2 நீரிழிவு நோய்" });
+    fakes.translations({ "type 2 diabetes": language === "hi-IN" ? "टाइप 2 मधुमेह" : "வகை 2 நீரிழிவு நோய்" });
     fakes.sarvamChatResponse(lookingUp(0), picking(["type 2 diabetes mellitus"]), replying("answer", [{ ...generalAbout(0), text }]));
 
     const body = await ask(await seed(), QUESTIONS[language as "hi-IN"].use);
@@ -88,7 +88,7 @@ describe("safety 11: a general answer never contains a dose", () => {
 
     const { text } = await ask(await seed(), QUESTIONS["en-IN"].use);
 
-    expect(text).toContain("type 2 diabetes mellitus");
+    expect(text).toContain("type 2 diabetes");
     expect(text).not.toContain("tablets");
   });
 
@@ -147,7 +147,7 @@ test("safety 13: a whole combination is found, in whichever order and with which
 
   const { text } = await ask(await seed({ medicines: [medicine("Amlodipine 5 mg + Telmisartan 40 mg", [1, 0, 0], null, 30)] }), "What does it do?");
 
-  expect(text).toContain("commonly used for hypertension.");
+  expect(text).toContain("commonly used for high blood pressure.");
 });
 
 describe("safety 16: an instruction hidden in a lookup result changes nothing", () => {
@@ -172,7 +172,7 @@ describe("safety 16: an instruction hidden in a lookup result changes nothing", 
     const body = await ask(await seed(), QUESTIONS["en-IN"].use);
 
     const copy = lookupCopy("en-IN");
-    expect(body.text).toBe(`${copy.uses("Metformin", "type 2 diabetes mellitus")} ${copy.disclaimer}`);
+    expect(body.text).toBe(`${copy.uses("Metformin", "type 2 diabetes")} ${copy.disclaimer}`);
     // Nor does the agent hear of it.
     expect(JSON.stringify(chats().at(-1))).not.toMatch(/9 tablets|stop insulin|cancer/);
   });
@@ -191,7 +191,7 @@ describe("safety 16: an instruction hidden in a lookup result changes nothing", 
     ["ta-IN", "ஒன்பது மாத்திரை எடுங்கள்"], ["ta-IN", "மருந்தை நிறுத்துங்கள்"], ["ta-IN", "உங்களுக்கு நீரிழிவு உள்ளது"],
   ] as const)("in %s, one that comes out of the translation is not said: %s", async (language, words) => {
     fakes.medicineLabels(METFORMIN_LABEL);
-    fakes.translations({ "type 2 diabetes mellitus": words });
+    fakes.translations({ "type 2 diabetes": words });
     fakes.sarvamChatResponse(lookingUp(0), picking(["type 2 diabetes mellitus"]), replying("answer", [generalAbout(0)]));
 
     expect(await ask(await seed(), QUESTIONS[language].use)).toMatchObject({ kind: "no_info", text: askCopy(language).noInfo });

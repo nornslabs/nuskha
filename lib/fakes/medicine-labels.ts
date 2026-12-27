@@ -8,6 +8,6 @@ export const fakeMedicineLabels: MedicineLabelService = {
     const failure = state.medicineLabelFailure.get("current");
     if (failure) throw failure;
     return structuredClone(state.medicineLabels.filter(({ openfda }) =>
-      ingredients.every((name) => openfda.generic_name.join().toUpperCase().includes(name.toUpperCase()))));
+      ingredients.every((name) => [...openfda.generic_name, ...(openfda.substance_name ?? [])].join().toUpperCase().includes(name.toUpperCase()))));
   },
 };

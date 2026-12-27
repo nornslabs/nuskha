@@ -5,6 +5,7 @@
 // NOT CHECKED by a native speaker in any language but English.
 import { composed, END, matches, MORE_OF_IT, PERMISSION, START, WHEN_OR_HOW } from "@/lib/answer/patterns";
 import { canonicalNumbersAndWords } from "@/lib/explain/compose";
+import type { Topic } from "@/lib/medicine-info/terms";
 import type { Language } from "@/lib/records";
 
 const word = (stems: string) => new RegExp(`${START}(?:${stems})`, "iu");
@@ -151,7 +152,7 @@ export const asksPermissionToo = (question: string) =>
     .some((clause) => !asksForInformation(clause) && asksPermission(clause));
 
 /** What to say of a medicine that was looked up: only what was asked for, when that is clear. */
-export function topicsAsked(question: string): readonly ("uses" | "sideEffects")[] {
+export function topicsAsked(question: string): readonly Topic[] {
   const text = composedText(question);
   const [uses, sideEffects] = [matches(text, [...PURPOSE, ...REASON]), matches(text, SIDE_EFFECTS)];
   if (uses === sideEffects) return ["uses", "sideEffects"];

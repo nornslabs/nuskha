@@ -1,15 +1,16 @@
-// Which words from a label may reach a patient. A label is written by strangers and
-// a model picks from it, so a phrase is only let through as the plain name of a
-// condition or an effect: no dose, no instruction, nothing about "you".
-import { asksToChange } from "@/lib/agent/questions";
+// Which words the app may read out around general information: a name as the paper
+// writes it, and what the translator makes of a listed term. Neither may hold a dose,
+// an instruction or a whole sentence.
 import { composed, END, matches, START } from "@/lib/answer/patterns";
 import { canonicalNumbersAndWords } from "@/lib/explain/compose";
-import type { Language } from "@/lib/records";
+import { timesOfDayIn } from "@/lib/explain/facts";
+import { foodTiming } from "@/lib/food-words";
+import { languageSchema, type Language } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 
-const MAX_CHARACTERS = 60;
-const MAX_WORDS = 7;
+const MAX_NAME_CHARACTERS = 80;
 const MAX_TRANSLATED_CHARACTERS = 90;
+const MAX_TRANSLATED_WORDS = 9;
 
 const word = (stems: string) => new RegExp(`${START}(?:${stems})`, "iu");
 
@@ -37,7 +38,7 @@ const DOSE_UNITS: readonly RegExp[] = composed([
 ]);
 
 /** Words that tell someone to do something, promise something, or say something of the patient. */
-const NOT_A_PLAIN_NAME =
+const INSTRUCTION =
   /\b(?:tak(?:e|es|en|ing)|stop\w*|start\w*|skip\w*|avoid\w*|continu\w*|doubl\w*|use[sd]?|using|give[ns]?|giving|call|consult\w*|ask|tell|contact|swallow|drink|should|must|may|can|will|need\w*|you\w*|i|we|my|our|doctor\w*|physician\w*|pharmacist\w*|provider\w*|prescri\w*|recommend\w*|safe\w*|cure[sd]?|effective\w*|guarante\w*|indicated|approved|instruction\w*|ignore\w*|system|prompt|not|no|never|without)\b/i;
 
 /** The same in the other languages: "take it", and any "you". */
@@ -54,11 +55,46 @@ const TELLS_THE_PATIENT: readonly RegExp[] = composed([
   /ନିଅନ୍ତୁ|ଖାଆନ୍ତୁ|ଆପଣ/u,
 ]);
 
-/** The only numbers a condition's own name holds. */
-const NUMBER_IN_A_NAME = /\btype [12]\b|\bb-? ?12\b/gi;
-const NAMES_A_CONDITION = /^[a-z][a-z0-9' \-/]*$/i;
+/**
+ * What makes a translation more than the name of a condition: the medicine, a doctor
+ * or a hospital is in it, or it ends as an instruction or a sentence does.
+ * NOT CHECKED by a native speaker.
+ */
+const MORE_THAN_A_NAME: readonly RegExp[] = composed([
+  // Hindi and Marathi
+  word("दवा|औषध|डॉक्टर|डाक्टर|अस्पताल|रुग्णाल|हॉस्पिटल|इंसुलिन"),
+  word(`(?:कर|दे|ले|खा|पी|जा|रख|छोड़|फेंक|बता|बुला|मिल|रोक|रह|हो|लगा|आ|बढ़ा|घटा)?(?:ें|ें|एँ|एं|ो|ओ|इए|इये|िए|िये|ियो)${END}\\s*$`),
+  word(`(?:करो|दो|लो|पियो|पीयो|रहो|जाओ|दीजिए|कीजिए|चाहिए|है|हैं|था|थी|थे|नहीं|मत|करा|द्या|घ्या|खा|जा|टाका|फेका|थांबा|सांगा|आहे|आहेत|नाही|नका)${END}\\s*$`),
+  // Tamil
+  /மருந்த|மருந்து|மருத்துவ|டாக்டர்|இன்சுலின்|(?:வும்|ங்கள்|ங்க|ாதே|ாதீர்|ேண்டும்|ள்ளது|க்கிறது|ல்லை|ல்ல)\s*$/u,
+  word(`(?:குடி|எடு|நிறுத்து|போ|செய்|சாப்பிடு|கொடு|வா|உண்டு)${END}\\s*$`),
+  // Bengali
+  word("ওষুধ|ঔষধ|ডাক্তার|হাসপাতাল|ইনসুলিন"), /(?:ুন|বেন|াও)\s*$/u, word(`(?:খান|যান|দিন|নিন|আছে|নেই|নয়)${END}\\s*$`),
+  // Telugu
+  word("మందు|ఔషధ|డాక్టర్|వైద్యు|ఆసుపత్రి|ఇన్సులిన్"), /(?:ండి|ాలి|ఉంది|లేదు|కాదు)\s*$/u,
+  // Kannada
+  word("ಔಷಧ|ಮದ್ದು|ವೈದ್ಯ|ಡಾಕ್ಟರ್|ಆಸ್ಪತ್ರೆ|ಇನ್ಸುಲಿನ್"), /(?:ಿರಿ|ಮಾಡಿ|ಕೊಳ್ಳಿ|ಬಿಡಿ|ಹೋಗಿ|ಹೇಳಿ|ನೀಡಿ|ಬೇಕು|ಇದೆ|ಇಲ್ಲ|ಅಲ್ಲ)\s*$/u,
+  // Gujarati
+  word("દવા|ઔષધ|ડૉક્ટર|ડોક્ટર|હોસ્પિટલ|ઇન્સ્યુલિન"),
+  word(`(?:કરો|લો|દો|આપો|ફેંકો|જાઓ|જાવ|પીઓ|ખાઓ|છોડો|રહો|રાખો|કહો|જોઈએ|છે|નથી|નહીં)${END}\\s*$`),
+  // Punjabi
+  word("ਦਵਾ|ਡਾਕਟਰ|ਹਸਪਤਾਲ|ਇਨਸੁਲਿਨ"), /(?:ੋ|ਓ|ਚਾਹੀਦਾ|ਚਾਹੀਦੀ|ਹੈ|ਹਨ|ਨਹੀਂ)\s*$/u,
+  // Malayalam
+  word("മരുന്ന|ഔഷധ|ഡോക്ടർ|ആശുപത്രി|ഇൻസുലിൻ"), /(?:ുക|ൂ|ക്കണം|യ്യണം|വേണം|ഉണ്ട്|ുണ്ട്|ില്ല|ല്ല)\s*$/u,
+  // Odia
+  word("ଔଷଧ|ଡାକ୍ତର|ହସ୍ପିଟାଲ|ଇନସୁଲିନ"), /(?:ନ୍ତୁ|ଅଛି|ନାହିଁ|ନୁହେଁ|ଉଚିତ)\s*$/u,
+]);
+
 const PLAIN_LETTERS = /^[\p{L}\p{M}\p{N}\u200c\u200d' \-/()]+$/u;
-const NEGATED = /\b(?:not|no|never|without|except|unless|limitations?|contraindicated|avoid)\b/i;
+const LATIN = /\p{Script=Latin}/u;
+/** Its only digits are part of a word, as in B12. */
+const NAME_LETTERS = /^(?:(?<=\p{L})\p{N}{1,2}(?!\p{N})|[\p{L}\p{M}\u200c\u200d'’ .+&,/()-])+$/u;
+
+/** When and how it is to be taken, as doctors write it beside a name. */
+const SCHEDULE =
+  /\b(?:od|bd|bid|tds|tid|qid|qds|hs|sos|prn|stat|ac|pc|x|half|quarter|at|for|if|when|before|after|morning|noon|evening|night|bedtime|breakfast|lunch|dinner|food|meals?|milk|water|increas\w*|reduc\w*|decreas\w*)\b/i;
+const saysWhen = (text: string) =>
+  SCHEDULE.test(text) || foodTiming(text) !== null || languageSchema.options.some((language) => timesOfDayIn(text, language).some(Boolean));
 
 const COUNTED_IN: readonly Language[] = ["en-IN", "hi-IN", "ta-IN"];
 const numbersIn = (text: string, languages = COUNTED_IN) =>
@@ -69,34 +105,23 @@ const namesADoseUnit = (text: string) => matches(text.normalize("NFC"), DOSE_UNI
 /** A number, in digits or words, along with something a dose is counted in. */
 export const holdsDose = (text: string) => namesADoseUnit(text) && numbersIn(text.normalize("NFC")).length > 0;
 
-/** Whether an English phrase does no more than name a condition or an effect. */
-export function isPlainPhrase(phrase: string): boolean {
-  return phrase.length <= MAX_CHARACTERS && phrase.split(" ").length <= MAX_WORDS &&
-    NAMES_A_CONDITION.test(phrase) && !NOT_A_PLAIN_NAME.test(phrase) && !namesADoseUnit(phrase) &&
-    numbersIn(phrase.replace(NUMBER_IN_A_NAME, " ")).length === 0;
-}
+const instructs = (text: string) => INSTRUCTION.test(text) || matches(text, TELLS_THE_PATIENT);
+
+/** Whether what the paper has as a name is no more than that. "Metformin 2 tablets daily" is not. */
+export const isPlainName = (name: string): boolean =>
+  name.length > 0 && name.length <= MAX_NAME_CHARACTERS && NAME_LETTERS.test(name) &&
+  !namesADoseUnit(name) && !instructs(name) && !saysWhen(name) &&
+  numbersIn(name.replace(/(?<=\p{L})\p{N}{1,2}/gu, "")).length === 0;
 
 /** Marathi and Hindi are written in one script, which is told apart as Hindi. */
 const scriptOf = (language: Language): Language => (language === "mr-IN" ? "hi-IN" : language);
 
-/** Whether a translation still does no more than that. A number has to be one the English has. */
-export function isPlainTranslation(phrase: string, translated: string, language: Language): boolean {
+/** Whether the translation of a listed term is itself no more than a name. A number has to be one the English has. */
+export function isPlainTranslation(term: string, translated: string, language: Language): boolean {
   const text = translated.normalize("NFC");
-  const known = new Set(numbersIn(phrase, ["en-IN"]));
-  return text.length <= MAX_TRANSLATED_CHARACTERS && PLAIN_LETTERS.test(text) &&
-    detectScriptLanguage(text) === scriptOf(language) &&
-    !namesADoseUnit(text) && !NOT_A_PLAIN_NAME.test(text) && !matches(text, TELLS_THE_PATIENT) && !asksToChange(text) &&
+  const known = new Set(numbersIn(term, ["en-IN"]));
+  return text.length <= MAX_TRANSLATED_CHARACTERS && text.split(/\s+/u).length <= MAX_TRANSLATED_WORDS &&
+    PLAIN_LETTERS.test(text) && !LATIN.test(text) && detectScriptLanguage(text) === scriptOf(language) &&
+    !namesADoseUnit(text) && !instructs(text) && !matches(text, MORE_THAN_A_NAME) &&
     numbersIn(text, ["en-IN", language]).every((number) => known.has(number));
-}
-
-export const sentencesOf = (text: string): string[] => text.split(/(?<=\.)\s+/u);
-
-/**
- * Whether the label says this of the medicine: in these words, in a sentence that
- * denies nothing. "Not for type 1 diabetes" names no use.
- */
-export function isStatedIn(label: string, phrase: string): boolean {
-  const written = phrase.replace(/[-/]/g, "\\$&").replace(/ /g, "\\s+");
-  const whole = new RegExp(`(?<![a-z0-9])${written}(?![a-z0-9])`, "i");
-  return sentencesOf(label).some((sentence) => whole.test(sentence) && !NEGATED.test(sentence));
 }
