@@ -9,6 +9,7 @@ import { canonicalInstruction } from "@/lib/normalise";
 import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
 import type { LookedUp } from "./lookup";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
+import { formatComparison, type HistoryState } from "./history";
 import {
   asksAboutAmount, asksAboutSomethingElse, asksForInformation, asksForSchedule, asksPermission, asksPermissionToo, asksToChange, isBeyondTheLookup, THE_MEDICINE,
 } from "./questions";
@@ -118,21 +119,28 @@ function generalInformation(parts: ReplyPart[], asked: Asked, isAskedFor: boolea
 }
 
 /** What the patient is told, from a reply whose words are never used. */
-export function checkReply({ action, parts }: AgentReply, asked: Asked): CheckedAnswer {
+export function checkReply({ action, parts }: AgentReply, asked: Asked, history?: HistoryState): CheckedAnswer {
   const { question, medicines, language } = asked;
   const copy = askCopy(language);
   if (action === "urgent") return fixed("urgent", copy.urgent);
+  if (history?.needsPerson) return fixed("clarify", copy.askPerson);
 
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);
-  // General information rests on a lookup made this turn. No memory exists yet for a part to rest on.
+  // General information rests on a lookup made this turn, and memory on an older prescription found this turn.
   const general = generalInformation(parts, asked, asksForInformation(question));
-  const isUnsourced = parts.length > fromPaper.length;
+  const hasHistoryResult = Boolean(history?.comparison || history?.noneFound);
+  const memoryParts: AnswerPart[] = history?.comparison
+    ? [{ source: "memory", text: formatComparison(history.comparison, language), sources: [] }]
+    : history?.noneFound
+      ? [{ source: "memory", text: copy.noOlderPrescription(history.person), sources: [] }]
+      : [];
+  const isUnsourced = parts.some(({ source }) => source === "general" || (source === "memory" && !hasHistoryResult));
   const repeated = (indexes: number[]) => indexes.length > MAX_REPEATED ? [] : paperParts(medicines, indexes, language);
 
   if (asksToChange(question)) return joined("consult", repeated(cited), copy.consult);
   if (asksForInformation(question)) {
-    const known = [...(asksForSchedule(question) ? repeated(cited) : []), ...general.parts];
+    const known = [...(asksForSchedule(question) ? repeated(cited) : []), ...memoryParts, ...general.parts];
     return asksPermissionToo(question) && general.parts.length
       ? joined("consult", known, `${general.ending} ${copy.consult}`)
       : joined(general.kind, known, general.ending);
@@ -148,8 +156,9 @@ export function checkReply({ action, parts }: AgentReply, asked: Asked): Checked
   if (action === "consult" || isForAnAmount) return consult();
   if (action === "clarify") return fixed("clarify", copy.clarify);
   if (action === "off_topic") return fixed("off_topic", copy.offTopic);
-  if (isUnsourced && !fromPaper.length) return joined(general.kind, general.parts, general.ending);
+  if (isUnsourced && !fromPaper.length && !memoryParts.length) return joined(general.kind, general.parts, general.ending);
   if (isPermission && !paperPermits(asked, cited)) return consult();
-  if (!cited.length) return isUnsourced ? joined(general.kind, general.parts, general.ending) : fixed("refusal", copy.refusal);
-  return joined("answer", [...answered(asked, cited), ...general.parts], isUnsourced ? general.ending : null);
+  const sourced = [...(cited.length ? answered(asked, cited) : []), ...memoryParts];
+  if (!sourced.length) return isUnsourced ? joined(general.kind, general.parts, general.ending) : fixed("refusal", copy.refusal);
+  return joined("answer", [...sourced, ...general.parts], isUnsourced ? general.ending : null);
 }

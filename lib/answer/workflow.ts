@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { answerWithAgent, isAgentEnabled } from "@/lib/agent/answer";
 import type { ContextInput } from "@/lib/agent/context";
+import { extractPersonLabel } from "@/lib/agent/history";
 import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
@@ -9,7 +10,7 @@ import type { UploadFile, SpeakRequest } from "@/lib/services/types";
 import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type PaperLine, type SavedPrescription } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
-import { askCopy } from "./copy";
+import { askCopy, isAskPersonPrompt } from "./copy";
 import { isGrounded } from "./grounded";
 import { hasUnsupportedNumber, modelSource, questionMedicineIndexes, sourceLines } from "./grounding";
 import { asksForAdvice, isUrgent } from "./patterns";
@@ -109,7 +110,10 @@ async function includeSpeech(result: WrittenResult): Promise<AskResult> {
 }
 
 /** The prescription asked about. No id when only the phone still has it. */
-type Asked = Pick<SavedPrescription, "language" | "medicines" | "person" | "conversationId"> & { id: string | null };
+type Asked = Pick<SavedPrescription, "language" | "medicines" | "person" | "conversationId"> & {
+  id: string | null;
+  createdAt?: string;
+};
 
 async function authorizedPrescription(
   id: string,
@@ -264,19 +268,42 @@ export async function answerQuestion(
   if (!text) throw new AskWorkflowError("invalid_audio");
   const language = answerLanguage ?? (await detectQuestionLanguage(text)) ?? prescription.language;
 
+  const database = getServices().database;
+  let person = prescription.person;
+  let questionForAgent = text;
+
+  if (isAgentEnabled() && prescription.id !== null && person === null && userId && !isUrgent(text)) {
+    const turns = await database.listScanTurns(prescription.id);
+    const lastTurn = turns.at(-1);
+    const chosenPerson = lastTurn && isAskPersonPrompt(lastTurn.answerText) ? extractPersonLabel(text) : null;
+    if (lastTurn && chosenPerson) {
+      const saved = await database.setPerson(prescription.id, userId, chosenPerson, new Date());
+      if (saved === "saved") {
+        person = chosenPerson;
+        questionForAgent = lastTurn.questionText;
+      }
+    }
+  }
+
   const written = isUrgent(text)
     ? fixedResult("urgent", askCopy(language).urgent, language)
     : await writtenAnswer({
-        question: text,
+        question: questionForAgent,
         language,
         medicines: prescription.medicines,
-        person: prescription.person,
-        scan: prescription.id === null ? null : { id: prescription.id, conversationId: prescription.conversationId ?? null },
+        person,
+        scan:
+          prescription.id === null
+            ? null
+            : {
+                id: prescription.id,
+                conversationId: prescription.conversationId ?? null,
+                createdAt: prescription.createdAt,
+              },
         userId: userId ?? null,
       }, onProgress);
   const result = await includeSpeech(written);
 
-  const database = getServices().database;
   const persisted = await database.findPrescription(id);
   if (!persisted) return result;
 

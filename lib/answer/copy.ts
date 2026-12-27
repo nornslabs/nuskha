@@ -72,10 +72,25 @@ const COPY: Record<Language, AskCopy> = {
   },
 };
 
+type CompareFieldCopy = { name: string; strength: string; dose: string; frequency: string; days: string };
+
+export type CompareCopy = {
+  same: string;
+  added: (names: string) => string;
+  notOnNewPaper: (names: string) => string;
+  changed: (details: string) => string;
+  unclear: (details: string) => string;
+  to: string;
+  fields: CompareFieldCopy;
+};
+
 type AgentCopy = {
   consult: string;
   noInfo: string;
   offTopic: string;
+  askPerson: string;
+  noOlderPrescription: (person: string | null) => string;
+  compare: CompareCopy;
   /** Said when an answer is about all of them, and there are at least two. */
   count: (medicines: number) => string;
   /** Morning, noon and night. */
@@ -89,6 +104,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "I can't advise on that. Please consult your pharmacist.",
     noInfo: "I don't have reliable information about this medicine. Please consult your pharmacist.",
     offTopic: "I can only help with your medicines.",
+    askPerson: "Who is this prescription for? Please tell me (for example, Mom, Dad, or Me) so I can check their older prescriptions.",
+    noOlderPrescription: (person) =>
+      person
+        ? `I don't have an older prescription for ${person} to compare with.`
+        : "I don't have an older prescription to compare with.",
+    compare: {
+      same: "It has the same medicines and doses as the older prescription.",
+      added: (names) => `Added: ${names}.`,
+      notOnNewPaper: (names) => `Not on the new paper: ${names}.`,
+      changed: (details) => `Changed: ${details}.`,
+      unclear: (details) => `Unclear on the paper (not compared): ${details}.`,
+      to: "to",
+      fields: { name: "name", strength: "strength", dose: "dose", frequency: "how often", days: "days" },
+    },
     count: (n) => `Your prescription has ${n} medicines.`,
     timesOfDay: ["morning", "noon", "night"],
   },
@@ -96,6 +125,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "मैं इस बारे में सलाह नहीं दे सकता। कृपया अपने फार्मासिस्ट से सलाह लें।",
     noInfo: "मेरे पास इस दवा के बारे में भरोसेमंद जानकारी नहीं है। कृपया अपने फार्मासिस्ट से सलाह लें।",
     offTopic: "मैं सिर्फ़ आपकी दवाओं के बारे में मदद कर सकता हूँ।",
+    askPerson: "यह पर्चा किसके लिए है? कृपया बताएं (जैसे मम्मी, पापा, या मेरे लिए) ताकि मैं उनके पुराने पर्चे देख सकूँ।",
+    noOlderPrescription: (person) =>
+      person
+        ? `तुलना करने के लिए मेरे पास ${person} का कोई पुराना पर्चा नहीं है।`
+        : "तुलना करने के लिए मेरे पास कोई पुराना पर्चा नहीं है।",
+    compare: {
+      same: "इसमें पुराने पर्चे जैसी ही दवाएँ और खुराक हैं।",
+      added: (names) => `नयी दवाएँ: ${names}।`,
+      notOnNewPaper: (names) => `नए पर्चे में नहीं है: ${names}।`,
+      changed: (details) => `बदलाव: ${details}।`,
+      unclear: (details) => `पर्चे में स्पष्ट नहीं है (तुलना नहीं की गई): ${details}।`,
+      to: "से",
+      fields: { name: "नाम", strength: "ताकत", dose: "खुराक", frequency: "कितनी बार", days: "दिन" },
+    },
     count: (n) => `आपके पर्चे में ${n} दवाएँ हैं।`,
     timesOfDay: ["सुबह", "दोपहर", "रात"],
   },
@@ -103,6 +146,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "இதைப் பற்றி என்னால் ஆலோசனை கூற முடியாது. தயவுசெய்து உங்கள் மருந்தாளரை அணுகவும்.",
     noInfo: "இந்த மருந்தைப் பற்றி என்னிடம் நம்பகமான தகவல் இல்லை. தயவுசெய்து உங்கள் மருந்தாளரை அணுகவும்.",
     offTopic: "உங்கள் மருந்துகளைப் பற்றி மட்டுமே என்னால் உதவ முடியும்.",
+    askPerson: "இந்த மருந்துச் சீட்டு யாருக்கானது? பழைய மருந்துச் சீட்டுகளைப் பார்க்க, தயவுசெய்து சொல்லுங்கள் (எடுத்துக்காட்டாக, அம்மா, அப்பா, அல்லது நான்).",
+    noOlderPrescription: (person) =>
+      person
+        ? `ஒப்பிடுவதற்கு ${person}-ன் பழைய மருந்துச் சீட்டு என்னிடம் இல்லை.`
+        : "ஒப்பிடுவதற்கு பழைய மருந்துச் சீட்டு என்னிடம் இல்லை.",
+    compare: {
+      same: "இதில் பழைய மருந்துச் சீட்டில் உள்ள அதே மருந்துகளும் அளவுகளும் உள்ளன.",
+      added: (names) => `புதிதாக சேர்க்கப்பட்டவை: ${names}.`,
+      notOnNewPaper: (names) => `புதிய மருந்துச் சீட்டில் இல்லை: ${names}.`,
+      changed: (details) => `மாற்றங்கள்: ${details}.`,
+      unclear: (details) => `மருந்துச் சீட்டில் தெளிவாக இல்லை (ஒப்பிடப்படவில்லை): ${details}.`,
+      to: "முதல்",
+      fields: { name: "பெயர்", strength: "அளவு", dose: "மருந்தளவு", frequency: "எத்தனை முறை", days: "நாட்கள்" },
+    },
     count: (n) => `உங்கள் மருந்துச் சீட்டில் ${n} மருந்துகள் உள்ளன.`,
     timesOfDay: ["காலை", "மதியம்", "இரவு"],
   },
@@ -110,6 +167,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "আমি এ বিষয়ে পরামর্শ দিতে পারি না। অনুগ্রহ করে আপনার ফার্মাসিস্টের পরামর্শ নিন।",
     noInfo: "এই ওষুধ সম্পর্কে আমার কাছে নির্ভরযোগ্য তথ্য নেই। অনুগ্রহ করে আপনার ফার্মাসিস্টের পরামর্শ নিন।",
     offTopic: "আমি শুধু আপনার ওষুধের বিষয়ে সাহায্য করতে পারি।",
+    askPerson: "এই প্রেসক্রিপশনটি কার জন্য? অনুগ্রহ করে বলুন (যেমন মা, বাবা, বা আমার) যাতে আমি পুরোনো প্রেসক্রিপশন দেখতে পারি।",
+    noOlderPrescription: (person) =>
+      person
+        ? `তুলনা করার জন্য আমার কাছে ${person}-এর কোনো পুরোনো প্রেসক্রিপশন নেই।`
+        : "তুলনা করার জন্য আমার কাছে কোনো পুরোনো প্রেসক্রিপশন নেই।",
+    compare: {
+      same: "এতে পুরোনো প্রেসক্রিপশনের মতোই ওষুধ ও মাত্রা আছে।",
+      added: (names) => `নতুন যোগ হয়েছে: ${names}।`,
+      notOnNewPaper: (names) => `নতুন কাগজে নেই: ${names}।`,
+      changed: (details) => `পরিবর্তন: ${details}।`,
+      unclear: (details) => `কাগজে স্পষ্ট নয় (তুলনা করা হয়নি): ${details}।`,
+      to: "থেকে",
+      fields: { name: "নাম", strength: "শক্তি", dose: "মাত্রা", frequency: "কতবার", days: "দিন" },
+    },
     count: (n) => `আপনার প্রেসক্রিপশনে ${n}টি ওষুধ আছে।`,
     timesOfDay: ["সকাল", "দুপুর", "রাত"],
   },
@@ -117,6 +188,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "मी याबद्दल सल्ला देऊ शकत नाही. कृपया तुमच्या फार्मासिस्टचा सल्ला घ्या.",
     noInfo: "या औषधाबद्दल माझ्याकडे खात्रीशीर माहिती नाही. कृपया तुमच्या फार्मासिस्टचा सल्ला घ्या.",
     offTopic: "मी फक्त तुमच्या औषधांबद्दल मदत करू शकतो.",
+    askPerson: "हे प्रिस्क्रिप्शन कोणासाठी आहे? कृपया सांगा (जसे आई, बाबा, किंवा माझ्यासाठी) म्हणजे मी जुनी प्रिस्क्रिप्शन्स पाहू शकेन.",
+    noOlderPrescription: (person) =>
+      person
+        ? `तुलना करण्यासाठी माझ्याकडे ${person} चे जुने प्रिस्क्रिप्शन नाही.`
+        : "तुलना करण्यासाठी माझ्याकडे जुने प्रिस्क्रिप्शन नाही.",
+    compare: {
+      same: "यामध्ये जुन्या प्रिस्क्रिप्शनसारखीच औषधे आणि मात्रा आहेत.",
+      added: (names) => `नवीन जोडलेली: ${names}.`,
+      notOnNewPaper: (names) => `नवीन कागदावर नाही: ${names}.`,
+      changed: (details) => `बदल: ${details}.`,
+      unclear: (details) => `कागदावर स्पष्ट नाही (तुलना केली नाही): ${details}.`,
+      to: "पासून",
+      fields: { name: "नाव", strength: "ताकद", dose: "डोस", frequency: "किती वेळा", days: "दिवस" },
+    },
     count: (n) => `तुमच्या प्रिस्क्रिप्शनमध्ये ${n} औषधे आहेत.`,
     timesOfDay: ["सकाळी", "दुपारी", "रात्री"],
   },
@@ -124,6 +209,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "దీని గురించి నేను సలహా ఇవ్వలేను. దయచేసి మీ ఫార్మసిస్ట్‌ను సంప్రదించండి.",
     noInfo: "ఈ మందు గురించి నా దగ్గర నమ్మదగిన సమాచారం లేదు. దయచేసి మీ ఫార్మసిస్ట్‌ను సంప్రదించండి.",
     offTopic: "నేను మీ మందుల గురించి మాత్రమే సహాయం చేయగలను.",
+    askPerson: "ఈ ప్రిస్క్రిప్షన్ ఎవరి కోసం? దయచేసి చెప్పండి (ఉదాహరణకు, అమ్మ, నాన్న, లేదా నాకు) అప్పుడు పాత ప్రిస్క్రిప్షన్‌లు చూడగలను.",
+    noOlderPrescription: (person) =>
+      person
+        ? `పోల్చడానికి నా దగ్గర ${person} పాత ప్రిస్క్రిప్షన్ లేదు.`
+        : "పోల్చడానికి నా దగ్గర పాత ప్రిస్క్రిప్షన్ లేదు.",
+    compare: {
+      same: "ఇందులో పాత ప్రిస్క్రిప్షన్‌లో ఉన్న మందులు మరియు మోతాదులే ఉన్నాయి.",
+      added: (names) => `కొత్తగా చేర్చబడినవి: ${names}.`,
+      notOnNewPaper: (names) => `కొత్త కాగితంపై లేదు: ${names}.`,
+      changed: (details) => `మార్పులు: ${details}.`,
+      unclear: (details) => `కాగితంపై స్పష్టంగా లేదు (పోల్చలేదు): ${details}.`,
+      to: "నుండి",
+      fields: { name: "పేరు", strength: "బలం", dose: "మోతాదు", frequency: "ఎన్నిసార్లు", days: "రోజులు" },
+    },
     count: (n) => `మీ ప్రిస్క్రిప్షన్‌లో ${n} మందులు ఉన్నాయి.`,
     timesOfDay: ["ఉదయం", "మధ్యాహ్నం", "రాత్రి"],
   },
@@ -131,6 +230,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "ಇದರ ಬಗ್ಗೆ ನಾನು ಸಲಹೆ ನೀಡಲಾರೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಔಷಧಿಕಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
     noInfo: "ಈ ಔಷಧದ ಬಗ್ಗೆ ನನ್ನ ಬಳಿ ನಂಬಲರ್ಹ ಮಾಹಿತಿ ಇಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಔಷಧಿಕಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
     offTopic: "ನಿಮ್ಮ ಔಷಧಗಳ ಬಗ್ಗೆ ಮಾತ್ರ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ.",
+    askPerson: "ಈ ಔಷಧ ಚೀಟಿ ಯಾರಿಗಾಗಿ? ದಯವಿಟ್ಟು ತಿಳಿಸಿ (ಉದಾಹರಣೆಗೆ, ಅಮ್ಮ, ಅಪ್ಪ, ಅಥವಾ ನನಗೆ) ಆಗ ಹಳೆಯ ಚೀಟಿಗಳನ್ನು ನೋಡಬಹುದು.",
+    noOlderPrescription: (person) =>
+      person
+        ? `ಹೋಲಿಸಲು ನನ್ನ ಬಳಿ ${person} ಅವರ ಹಳೆಯ ಔಷಧ ಚೀಟಿ ಇಲ್ಲ.`
+        : "ಹೋಲಿಸಲು ನನ್ನ ಬಳಿ ಹಳೆಯ ಔಷಧ ಚೀಟಿ ಇಲ್ಲ.",
+    compare: {
+      same: "ಇದರಲ್ಲಿ ಹಳೆಯ ಔಷಧ ಚೀಟಿಯಲ್ಲಿರುವ ಅದೇ ಔಷಧಗಳು ಮತ್ತು ಪ್ರಮಾಣಗಳಿವೆ.",
+      added: (names) => `ಹೊಸದಾಗಿ ಸೇರಿಸಲಾಗಿದೆ: ${names}.`,
+      notOnNewPaper: (names) => `ಹೊಸ ಚೀಟಿಯಲ್ಲಿ ಇಲ್ಲ: ${names}.`,
+      changed: (details) => `ಬದಲಾವಣೆಗಳು: ${details}.`,
+      unclear: (details) => `ಚೀಟಿಯಲ್ಲಿ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ (ಹೋಲಿಸಲಾಗಿಲ್ಲ): ${details}.`,
+      to: "ನಿಂದ",
+      fields: { name: "ಹೆಸರು", strength: "ಶಕ್ತಿ", dose: "ಪ್ರಮಾಣ", frequency: "ಎಷ್ಟು ಬಾರಿ", days: "ದಿನಗಳು" },
+    },
     count: (n) => `ನಿಮ್ಮ ಔಷಧ ಚೀಟಿಯಲ್ಲಿ ${n} ಔಷಧಗಳಿವೆ.`,
     timesOfDay: ["ಬೆಳಿಗ್ಗೆ", "ಮಧ್ಯಾಹ್ನ", "ರಾತ್ರಿ"],
   },
@@ -138,13 +251,41 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "હું આ વિશે સલાહ આપી શકતો નથી. કૃપા કરીને તમારા ફાર્માસિસ્ટની સલાહ લો.",
     noInfo: "આ દવા વિશે મારી પાસે ભરોસાપાત્ર માહિતી નથી. કૃપા કરીને તમારા ફાર્માસિસ્ટની સલાહ લો.",
     offTopic: "હું ફક્ત તમારી દવાઓ વિશે મદદ કરી શકું છું.",
+    askPerson: "આ પ્રિસ્ક્રિપ્શન કોના માટે છે? કૃપા કરીને જણાવો (જેમ કે મમ્મી, પપ્પા, અથવા મારા માટે) જેથી હું જૂના પ્રિસ્ક્રિપ્શન જોઈ શકું.",
+    noOlderPrescription: (person) =>
+      person
+        ? `સરખાવવા માટે મારી પાસે ${person} નું કોઈ જૂનું પ્રિસ્ક્રિપ્શન નથી.`
+        : "સરખાવવા માટે મારી પાસે કોઈ જૂનું પ્રિસ્ક્રિપ્શન નથી.",
+    compare: {
+      same: "આમાં જૂના પ્રિસ્ક્રિપ્શન જેવી જ દવાઓ અને માત્રા છે.",
+      added: (names) => `નવું ઉમેરાયેલ: ${names}.`,
+      notOnNewPaper: (names) => `નવા કાગળ પર નથી: ${names}.`,
+      changed: (details) => `ફેરફાર: ${details}.`,
+      unclear: (details) => `કાગળ પર સ્પષ્ટ નથી (સરખાવ્યું નથી): ${details}.`,
+      to: "થી",
+      fields: { name: "નામ", strength: "શક્તિ", dose: "ડોઝ", frequency: "કેટલી વાર", days: "દિવસ" },
+    },
     count: (n) => `તમારી પ્રિસ્ક્રિપ્શનમાં ${n} દવાઓ છે.`,
     timesOfDay: ["સવારે", "બપોરે", "રાત્રે"],
   },
   "pa-IN": {
-    consult: "ਮੈਂ ਇਸ ਬਾਰੇ ਸਲਾਹ ਨਹੀਂ ਦੇ ਸਕਦਾ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਫਾਰਮਾਸਿਸਟ ਦੀ ਸਲਾਹ ਲਓ।",
+    consult: "ਮੈਂ ਇਸ ਬਾਰੇ ਸਲਾਹ ਨਹੀਂ ਦੇ ਸਕਦਾ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਫਾਰਮਾसिस्ट ਦੀ ਸਲਾਹ ਲਓ।",
     noInfo: "ਮੇਰੇ ਕੋਲ ਇਸ ਦਵਾਈ ਬਾਰੇ ਭਰੋਸੇਯੋਗ ਜਾਣਕਾਰੀ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਫਾਰਮਾਸਿਸਟ ਦੀ ਸਲਾਹ ਲਓ।",
     offTopic: "ਮੈਂ ਸਿਰਫ਼ ਤੁਹਾਡੀਆਂ ਦਵਾਈਆਂ ਬਾਰੇ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।",
+    askPerson: "ਇਹ ਪਰਚੀ ਕਿਸ ਲਈ ਹੈ? ਕਿਰਪਾ ਕਰਕੇ ਦੱਸੋ (ਜਿਵੇਂ ਮੰਮੀ, ਪਾਪਾ, ਜਾਂ ਮੇਰੇ ਲਈ) ਤਾਂ ਜੋ ਮੈਂ ਪੁਰਾਣੀ ਪਰਚੀ ਦੇਖ ਸਕਾਂ।",
+    noOlderPrescription: (person) =>
+      person
+        ? `ਤੁਲਨਾ ਕਰਨ ਲਈ ਮੇਰੇ ਕੋਲ ${person} ਦੀ ਕੋਈ ਪੁਰਾਣੀ ਪਰਚੀ ਨਹੀਂ ਹੈ।`
+        : "ਤੁਲਨਾ ਕਰਨ ਲਈ ਮੇਰੇ ਕੋਲ ਕੋਈ ਪੁਰਾਣੀ ਪਰਚੀ ਨਹੀਂ ਹੈ।",
+    compare: {
+      same: "ਇਸ ਵਿੱਚ ਪੁਰਾਣੀ ਪਰਚੀ ਵਰਗੀਆਂ ਹੀ ਦਵਾਈਆਂ ਅਤੇ ਖੁਰਾਕਾਂ ਹਨ।",
+      added: (names) => `ਨਵੀਂ ਸ਼ਾਮਲ: ${names}।`,
+      notOnNewPaper: (names) => `ਨਵੇਂ ਕਾਗਜ਼ ਉੱਤੇ ਨਹੀਂ ਹੈ: ${names}।`,
+      changed: (details) => `ਬਦਲਾਅ: ${details}।`,
+      unclear: (details) => `ਕਾਗਜ਼ ਉੱਤੇ ਸਪੱਸ਼ਟ ਨਹੀਂ ਹੈ (ਤੁਲਨਾ ਨਹੀਂ ਕੀਤੀ): ${details}।`,
+      to: "ਤੋਂ",
+      fields: { name: "ਨਾਮ", strength: "ਤਾਕਤ", dose: "ਖੁਰਾਕ", frequency: "ਕਿੰਨੀ ਵਾਰ", days: "ਦਿਨ" },
+    },
     count: (n) => `ਤੁਹਾਡੀ ਪਰਚੀ ਉੱਤੇ ${n} ਦਵਾਈਆਂ ਹਨ।`,
     timesOfDay: ["ਸਵੇਰੇ", "ਦੁਪਹਿਰ", "ਰਾਤ"],
   },
@@ -152,6 +293,20 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "ഇതിനെക്കുറിച്ച് എനിക്ക് ഉപദേശം നൽകാൻ കഴിയില്ല. ദയവായി നിങ്ങളുടെ ഫാർമസിസ്റ്റിനെ സമീപിക്കുക.",
     noInfo: "ഈ മരുന്നിനെക്കുറിച്ച് എന്റെ പക്കൽ വിശ്വസനീയമായ വിവരങ്ങളില്ല. ദയവായി നിങ്ങളുടെ ഫാർമസിസ്റ്റിനെ സമീപിക്കുക.",
     offTopic: "നിങ്ങളുടെ മരുന്നുകളെക്കുറിച്ച് മാത്രമേ എനിക്ക് സഹായിക്കാൻ കഴിയൂ.",
+    askPerson: "ഈ കുറിപ്പടി ആർക്കുള്ളതാണ്? പഴയ കുറിപ്പടികൾ പരിശോധിക്കാൻ ദയവായി പറയുക (ഉദാഹരണത്തിന്, അമ്മ, അച്ഛൻ, അല്ലെങ്കിൽ എനിക്ക്).",
+    noOlderPrescription: (person) =>
+      person
+        ? `താരതമ്യം ചെയ്യാൻ എന്റെ പക്കൽ ${person}-ന്റെ പഴയ കുറിപ്പടി ഇല്ല.`
+        : "താരതമ്യം ചെയ്യാൻ എന്റെ പക്കൽ പഴയ കുറിപ്പടി ഇല്ല.",
+    compare: {
+      same: "ഇതിൽ പഴയ കുറിപ്പടിയിലെ അതേ മരുന്നുകളും അളവുകളുമാണ് ഉള്ളത്.",
+      added: (names) => `പുതുതായി ചേർത്തവ: ${names}.`,
+      notOnNewPaper: (names) => `പുതിയ പേപ്പറിൽ ഇല്ല: ${names}.`,
+      changed: (details) => `മാറ്റങ്ങൾ: ${details}.`,
+      unclear: (details) => `പേപ്പറിൽ വ്യക്തമല്ല (താരതമ്യം ചെയ്തില്ല): ${details}.`,
+      to: "മുതൽ",
+      fields: { name: "പേര്", strength: "ശക്തി", dose: "അളവ്", frequency: "എത്ര തവണ", days: "ദിവസം" },
+    },
     count: (n) => `നിങ്ങളുടെ കുറിപ്പടിയിൽ ${n} മരുന്നുകളുണ്ട്.`,
     timesOfDay: ["രാവിലെ", "ഉച്ചയ്ക്ക്", "രാത്രി"],
   },
@@ -159,10 +314,27 @@ const AGENT_COPY: Record<Language, AgentCopy> = {
     consult: "ମୁଁ ଏ ବିଷୟରେ ପରାମର୍ଶ ଦେଇପାରିବି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ଫାର୍ମାସିଷ୍ଟଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ।",
     noInfo: "ଏହି ଔଷଧ ବିଷୟରେ ମୋ ପାଖରେ ନିର୍ଭରଯୋଗ୍ୟ ସୂଚନା ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ଫାର୍ମାସିଷ୍ଟଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ।",
     offTopic: "ମୁଁ କେବଳ ଆପଣଙ୍କ ଔଷଧ ବିଷୟରେ ସାହାଯ୍ୟ କରିପାରିବି।",
+    askPerson: "ଏହି ପ୍ରେସକ୍ରିପ୍ସନ୍ କାହା ପାଇଁ? ଦୟାକରି କୁହନ୍ତୁ (ଯେପରିକି ମାଆ, ବାପା, କିମ୍ବା ମୋ ପାଇଁ) ଯେପରି ମୁଁ ପୁରୁଣା ପ୍ରେସକ୍ରିପ୍ସନ୍ ଦେଖିପାରିବି।",
+    noOlderPrescription: (person) =>
+      person
+        ? `ତୁଳନା କରିବା ପାଇଁ ମୋ ପାଖରେ ${person}ଙ୍କର କୌଣସି ପୁରୁଣା ପ୍ରେସକ୍ରିପ୍ସନ୍ ନାହିଁ।`
+        : "ତୁଳନା କରିବା ପାଇଁ ମୋ ପାଖରେ କୌଣସି ପୁରୁଣା ପ୍ରେସକ୍ରିପ୍ସନ୍ ନାହିଁ।",
+    compare: {
+      same: "ଏଥିରେ ପୁରୁଣା ପ୍ରେସକ୍ରିପ୍ସନ୍ ପରି ସମାନ ଔଷଧ ଏବଂ ମାତ୍ରା ଅଛି।",
+      added: (names) => `ନୂଆ ଯୋଡ଼ାଯାଇଛି: ${names}।`,
+      notOnNewPaper: (names) => `ନୂଆ କାଗଜରେ ନାହିଁ: ${names}।`,
+      changed: (details) => `ପରିବର୍ତ୍ତନ: ${details}।`,
+      unclear: (details) => `କାଗଜରେ ସ୍ପଷ୍ଟ ନୁହେँ (ତୁଳନା କରାଯାଇନାହିଁ): ${details}।`,
+      to: "ରୁ",
+      fields: { name: "ନାମ", strength: "ଶକ୍ତି", dose: "ମାତ୍ରା", frequency: "କେତେଥର", days: "ଦିନ" },
+    },
     count: (n) => `ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପ୍ସନରେ ${n}ଟି ଔଷଧ ଅଛି।`,
     timesOfDay: ["ସକାଳ", "ମଧ୍ୟାହ୍ନ", "ରାତି"],
   },
 };
+
+export const isAskPersonPrompt = (text: string): boolean =>
+  Object.values(AGENT_COPY).some((entry) => entry.askPerson === text);
 
 export function askCopy(language: Language): AskCopy & AgentCopy {
   return { ...COPY[language], ...AGENT_COPY[language] };

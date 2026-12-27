@@ -7,7 +7,7 @@ import { lookupCopy } from "@/lib/medicine-info/copy";
 import { languageSchema, type Language } from "@/lib/records";
 import { absent, ask, hear, line, medicine, METFORMIN, METFORMIN_SAID, ok, PANTOPRAZOLE, seed, USER } from "./asking";
 import {
-  chats, FORBIDDEN_FIELDS, fromPaper, general, generalAbout, lookingUp, METFORMIN_LABEL, picking, replying, watchLogs,
+  calling, chats, FORBIDDEN_FIELDS, fromPaper, general, generalAbout, lookingUp, METFORMIN_LABEL, picking, replying, watchLogs,
 } from "./scripted";
 
 const USES = "Metformin is commonly used for type 2 diabetes mellitus.";
@@ -64,6 +64,21 @@ describe("what a medicine is for", () => {
     looksUp(1);
 
     expect((await ask(id, "And what does the second one do?")).text).toBe(`${USES} ${DISCLAIMER}`);
+  });
+
+  test("a comparison with an older prescription is kept beside it, each with its own label", async () => {
+    await seed({ person: "Mom", createdAt: "2026-11-01T10:00:00.000Z", medicines: [METFORMIN, PANTOPRAZOLE] });
+    const id = await seed({ person: "Mom", createdAt: "2026-12-01T10:00:00.000Z", medicines: [METFORMIN] });
+    fakes.sarvamChatResponse(
+      lookingUp(0), PICKED, calling(["get_prescription", {}]), calling(["compare_prescriptions", {}]),
+      replying("answer", [{ source: "memory", text: "", medicineIndexes: [] }, generalAbout(0)]),
+    );
+
+    const body = await ask(id, "What does Metformin do, and is my prescription the same as last time?");
+
+    expect(body.parts.map(({ source }: { source: string | null }) => source)).toEqual(["memory", "general", null]);
+    expect(body.text).toContain("Not on the new paper: Pantoprazole");
+    expect(body.text).toContain(USES);
   });
 
   test("the paper and general information each keep their own label", async () => {
@@ -141,7 +156,7 @@ describe("which medicine is looked up", () => {
     const body = await ask(randomUUID(), "What does it do?", { language: "en-IN", medicines: [METFORMIN] });
 
     expect(body.kind).toBe("no_info");
-    expect(chats()[0].tools?.map((tool) => tool.function.name)).toEqual(["reply"]);
+    expect(chats()[0].tools?.map((tool) => tool.function.name)).not.toContain("lookup_medicine");
   });
 });
 

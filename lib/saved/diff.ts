@@ -10,6 +10,28 @@ export type DuplicateWarning = {
   warning: string;
 };
 
+export type ComparisonField = "name" | "strength" | "dose" | "frequency" | "days";
+
+export type ComparisonChange = {
+  medicine: string;
+  field: ComparisonField;
+  previous: string;
+  current: string;
+};
+
+export type ComparisonUnclear = {
+  medicine: string;
+  fields: ComparisonField[];
+};
+
+export type PrescriptionComparison = {
+  added: string[];
+  notOnNewPaper: string[];
+  changed: { medicine: string; changes: ComparisonChange[] }[];
+  unclear: ComparisonUnclear[];
+  duplicates: DuplicateWarning[];
+};
+
 export type PrescriptionDiff = {
   added: string[];
   stopped: string[];
@@ -41,49 +63,54 @@ function displayLabel(medicine: Medicine): string {
   return medicine.name.value?.trim() || medicine.genericName.value?.trim() || "Unknown medicine";
 }
 
-function describeChanges(curr: Medicine, prev: Medicine): string[] {
-  const diffs: string[] = [];
-  if (
-    curr.strength.state === "ok" &&
-    prev.strength.state === "ok" &&
-    curr.strength.value &&
-    prev.strength.value &&
-    curr.strength.value.toLowerCase() !== prev.strength.value.toLowerCase()
-  ) {
-    diffs.push(`strength ${prev.strength.value} -> ${curr.strength.value}`);
+function compareFields(
+  medicine: string,
+  curr: Medicine,
+  prev: Medicine,
+): { changes: ComparisonChange[]; unclear: ComparisonField[] } {
+  const changes: ComparisonChange[] = [];
+  const unclear: ComparisonField[] = [];
+
+  const textFields: readonly ("strength" | "dose" | "frequency")[] = ["strength", "dose", "frequency"];
+  for (const field of textFields) {
+    const c = curr[field];
+    const p = prev[field];
+    if (c.state === "check" || p.state === "check") {
+      unclear.push(field);
+      continue;
+    }
+    if (c.state === "ok" && p.state === "ok" && c.value && p.value && c.value.toLowerCase() !== p.value.toLowerCase()) {
+      changes.push({ medicine, field, previous: p.value, current: c.value });
+    }
   }
-  if (
-    curr.frequency.state === "ok" &&
-    prev.frequency.state === "ok" &&
-    curr.frequency.value &&
-    prev.frequency.value &&
-    curr.frequency.value.toLowerCase() !== prev.frequency.value.toLowerCase()
-  ) {
-    diffs.push(`frequency ${prev.frequency.value} -> ${curr.frequency.value}`);
-  }
-  if (
+
+  if (curr.days.state === "check" || prev.days.state === "check") {
+    unclear.push("days");
+  } else if (
     curr.days.state === "ok" &&
     prev.days.state === "ok" &&
     curr.days.value !== null &&
     prev.days.value !== null &&
     curr.days.value !== prev.days.value
   ) {
-    diffs.push(`days ${prev.days.value} -> ${curr.days.value}`);
+    changes.push({ medicine, field: "days", previous: String(prev.days.value), current: String(curr.days.value) });
   }
-  return diffs;
+
+  return { changes, unclear };
 }
 
 /**
- * Compare two saved prescriptions (current vs previous) to report added, stopped,
- * changed medicines and duplicate-medicine warnings directed to the pharmacist (S3).
+ * Compare two prescriptions (current vs previous) with structured changes,
+ * unclear fields (never reported as a change), and missing medicines as `notOnNewPaper` (R12.14).
  */
-export function diffPrescriptions(
+export function compareTwoPrescriptions(
   current: Pick<SavedPrescription, "medicines">,
   previous: Pick<SavedPrescription, "medicines">,
-): PrescriptionDiff {
+): PrescriptionComparison {
   const added: string[] = [];
-  const stopped: string[] = [];
-  const changed: DiffChange[] = [];
+  const notOnNewPaper: string[] = [];
+  const changed: { medicine: string; changes: ComparisonChange[] }[] = [];
+  const unclear: ComparisonUnclear[] = [];
   const duplicates: DuplicateWarning[] = [];
   const seenDuplicates = new Set<string>();
 
@@ -126,20 +153,45 @@ export function diffPrescriptions(
       duplicates.push({ medicine: currLabel, warning: DUPLICATE_WARNING });
     }
 
-    const fieldDiffs = describeChanges(currMed, prevMed);
-    if (currLabel.toLowerCase() !== prevLabel.toLowerCase() && fieldDiffs.length === 0) {
-      changed.push({ medicine: currLabel, details: `${prevLabel} -> ${currLabel}` });
-    } else if (fieldDiffs.length > 0) {
-      changed.push({ medicine: currLabel, details: fieldDiffs.join(", ") });
+    const { changes, unclear: unclearFields } = compareFields(currLabel, currMed, prevMed);
+    if (currMed.name.state === "check" || prevMed.name.state === "check") {
+      unclearFields.unshift("name");
+    } else if (currLabel.toLowerCase() !== prevLabel.toLowerCase() && changes.length === 0) {
+      changes.push({ medicine: currLabel, field: "name", previous: prevLabel, current: currLabel });
     }
+
+    if (changes.length > 0) changed.push({ medicine: currLabel, changes });
+    if (unclearFields.length > 0) unclear.push({ medicine: currLabel, fields: unclearFields });
   }
 
   previous.medicines.forEach((prevMed, idx) => {
     if (!prevMatched.has(idx)) {
       const label = displayLabel(prevMed);
-      if (label !== "Unknown medicine") stopped.push(label);
+      if (label !== "Unknown medicine") notOnNewPaper.push(label);
     }
   });
 
-  return { added, stopped, changed, duplicates };
+  return { added, notOnNewPaper, changed, unclear, duplicates };
+}
+
+/**
+ * Compare two saved prescriptions (current vs previous) to report added, stopped,
+ * changed medicines and duplicate-medicine warnings directed to the pharmacist (S3).
+ */
+export function diffPrescriptions(
+  current: Pick<SavedPrescription, "medicines">,
+  previous: Pick<SavedPrescription, "medicines">,
+): PrescriptionDiff {
+  const { added, notOnNewPaper, changed, duplicates } = compareTwoPrescriptions(current, previous);
+  return {
+    added,
+    stopped: notOnNewPaper,
+    changed: changed.map(({ medicine, changes }) => ({
+      medicine,
+      details: changes
+        .map((c) => (c.field === "name" ? `${c.previous} -> ${c.current}` : `${c.field} ${c.previous} -> ${c.current}`))
+        .join(", "),
+    })),
+    duplicates,
+  };
 }
