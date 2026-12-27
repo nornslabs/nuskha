@@ -35,14 +35,27 @@ function fromServerPrescription(rx: SavedPrescription): DeviceSavedPrescription 
   };
 }
 
+let conversationsInFlight: { at: number; promise: Promise<{ prescriptions?: SavedPrescription[] } | null> } | null = null;
+
+function fetchSavedConversations() {
+  const now = Date.now();
+  if (conversationsInFlight && now - conversationsInFlight.at < 5_000) {
+    return conversationsInFlight.promise;
+  }
+  const promise = fetch("/api/conversations")
+    .then((res) => (res.ok ? (res.json() as Promise<{ prescriptions?: SavedPrescription[] }>) : null))
+    .catch(() => null);
+  conversationsInFlight = { at: now, promise };
+  return promise;
+}
+
 /** The list, newest first, hydrated from the database. */
 export function useSavedItems() {
   const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/conversations")
-      .then((res) => (res.ok ? (res.json() as Promise<{ prescriptions?: SavedPrescription[] }>) : null))
+    void fetchSavedConversations()
       .then((data) => {
         if (!active || !data?.prescriptions) return;
         const fromDb = data.prescriptions.map(fromServerPrescription);

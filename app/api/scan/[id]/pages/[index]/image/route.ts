@@ -35,7 +35,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return new Response(file.body, {
       headers: {
         "Content-Type": file.contentType,
-        "Cache-Control": "private, no-store",
+        "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
       },
     });
