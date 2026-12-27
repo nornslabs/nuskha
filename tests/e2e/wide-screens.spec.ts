@@ -102,7 +102,7 @@ test("Privacy keeps the promises and Delete all in a card, with the safety line 
     await expectWideHeader(page, size.width);
 
     const card = page.locator("[data-card]");
-    await expect(card.getByRole("listitem")).toHaveCount(4);
+    await expect(card.getByRole("listitem")).toHaveCount(5);
     await expect(card.getByRole("button", { name: TEXT.privacy.deleteAll })).toBeVisible();
     const found = await box(card);
     expect(found.width).toBeLessThanOrEqual(562);
