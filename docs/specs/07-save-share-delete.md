@@ -40,7 +40,7 @@ Save on the device, send one audio file to family through the phone's share shee
 
 **Link:** **R7.16** random, 22+ characters, no name. **R7.17** player, safety line, expiry only. **R7.18** after 48 h "This link has expired" and the file is gone. **R7.19** no indexing.
 
-**Delete:** **R7.20** one or all, confirmed. **R7.21** removes device copy, server copy, photo, clips and links together. **R7.22** offline handling. **R7.23** daily cleanup job. A photo is not shown once 24 h old, and its file goes at the next run. What could not be deleted is tried again on the next run.
+**Delete:** **R7.20** one or all, confirmed. **R7.21** removes device copy, server copy, photo, clips and links together. Deleting all removes every prescription the user has on the server, in any status and on any device, with its conversations (R12.46). **R7.22** offline handling. A "delete everything" that is waiting survives a reload, runs only for the account that asked, and keeps what was added after it. Until it is done, the list says that some are still on the server. **R7.23** daily cleanup job. A photo is not shown once 24 h old, and its file goes at the next run. What could not be deleted is tried again on the next run.
 
 Access to read or delete needs the id and the device secret (P3).
 
