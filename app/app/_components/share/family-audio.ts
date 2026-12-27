@@ -1,4 +1,5 @@
 // The share API as the phone calls it. Every call carries the device secret.
+import { encodePerson, PERSON_HEADER } from "@/lib/share/person-header";
 import type { Scan } from "../scan-api";
 
 export type AudioClip = { label: string; blob: Blob };
@@ -36,8 +37,7 @@ function decode({ label, audioBase64, contentType }: NonNullable<SeparateRespons
 
 /** Has the server build the audio, and brings it to the phone. `person` "" is nobody yet. */
 export async function buildAudio(scan: Scan, person: string): Promise<FamilyAudio> {
-  // In a header, not the address: servers log addresses, and a name must not be in a log (P4).
-  const headers = { "x-prescription-person": encodeURIComponent(JSON.stringify(person)) };
+  const headers = { [PERSON_HEADER]: encodePerson(person) };
   const response = await share(scan, "?download=1", { headers });
   if (response.headers.get("content-type")?.startsWith("audio/")) {
     return { person, clips: [{ label: "Prescription", blob: await response.blob() }], combined: true };

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GET as listRoute } from "@/app/api/conversations/route";
 import { PUT as labelRoute } from "@/app/api/scan/[id]/person/route";
-import { GET as shareRoute } from "@/app/api/scan/[id]/share/route";
+import { GET as shareRoute, POST as linkRoute } from "@/app/api/scan/[id]/share/route";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { aMedicine, aMessage, aPrescription } from "../contract/records";
 
@@ -23,6 +23,16 @@ const share = (id: string, person: string) =>
   shareRoute(
     new Request(`http://localhost/api/scan/${id}/share`, {
       headers: { "x-real-ip": "203.0.113.60", "x-test-user-id": OWNER, "x-prescription-person": encodeURIComponent(JSON.stringify(person)) },
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+
+const makeLink = (id: string, person: string | null) =>
+  linkRoute(
+    new Request(`http://localhost/api/scan/${id}/share`, {
+      method: "POST",
+      headers: { "x-real-ip": "203.0.113.60", "x-test-user-id": OWNER, "content-type": "application/json" },
+      body: JSON.stringify({ person }),
     }),
     { params: Promise.resolve({ id }) },
   );
@@ -166,9 +176,16 @@ describe("family audio and the label", () => {
     expect((await (await share(id, "அம்மா")).json()).person).toBe("அம்மா");
   });
 
-  test("a name the label route would refuse is refused", async () => {
+  test.each(["a".repeat(41), "Mom\nDad", "Mom\u0000"])("%j, which the label route would refuse, is refused", async (person) => {
     const { id } = await saved();
 
-    expect((await share(id, "a".repeat(41))).status).toBe(400);
+    expect((await share(id, person)).status).toBe(400);
+    expect((await makeLink(id, person)).status).toBe(400);
+  });
+
+  test.each(["", null])("a link can be made for nobody, sent as %j", async (person) => {
+    const { id } = await saved("Mom");
+
+    expect((await makeLink(id, person)).status).toBe(200);
   });
 });

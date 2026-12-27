@@ -5,6 +5,7 @@ import { personLabelSchema } from "@/lib/records";
 import { runWithSarvamContext } from "@/lib/sarvam/attempt";
 import { SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { getServices } from "@/lib/services";
+import { decodePerson, PERSON_HEADER } from "@/lib/share/person-header";
 import {
   createShareLink,
   prepareFamilyAudio,
@@ -14,20 +15,16 @@ import { refuseVisitor } from "@/lib/visitor-limit";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** In a header, because servers log addresses and a name must not be in a log (P4). */
-const PERSON_HEADER = "x-prescription-person";
+/** Who the audio is for: a name, or null, which "" also means, for nobody. */
+const audioPersonSchema = z.union([z.literal("").transform(() => null), z.null(), personLabelSchema]);
 
-/** Undefined for the saved name, null for nobody. Throws on what is not a name. JSON, so that nobody is not an empty header. */
+/** Undefined for the saved name. Throws on what is not a name. */
 function wantedPerson(headers: Headers): string | null | undefined {
   const sent = headers.get(PERSON_HEADER);
-  if (sent === null) return undefined;
-  const person: unknown = JSON.parse(decodeURIComponent(sent));
-  return person === "" ? null : personLabelSchema.parse(person);
+  return sent === null ? undefined : audioPersonSchema.parse(decodePerson(sent));
 }
 
-const shareBodySchema = z.strictObject({
-  person: z.string().trim().max(40).nullable().optional(),
-});
+const shareBodySchema = z.strictObject({ person: audioPersonSchema.optional() });
 
 function errorStatus(error: unknown): number {
   if (error instanceof ShareWorkflowError) {
