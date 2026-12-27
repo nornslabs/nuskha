@@ -68,3 +68,22 @@ The printed tables and the `Wrong:` and `failed` lines hold counts, positions an
 ## Adding a table
 
 Add an `EvalSection` (`section.ts`) to `SECTIONS` in `command.ts`. `scanPhoto` in `scan.ts` takes a photo through the app's scan.
+
+## Choosing the agent's model
+
+A separate command, because it needs no test photos and touches no account but Sarvam. It answers two questions for the V2 agent (issue 201): which model picks the right tool, and how long a spoken answer takes.
+
+```bash
+pnpm eval:agent tools                                    # right tool, per model and language
+pnpm eval:agent timing sarvam-105b-conversations off 5   # V1 beside the agent: model, reasoning, repeats
+```
+
+It needs only `SARVAM_API_KEY`. The questions, the tools they should lead to and the prescriptions are in `eval/agent/`, and all of them are made up. Raw replies go to `.cache/eval/agent/`, or to the folder in `EVAL_OUTPUT_DIR`.
+
+The plan, fixed before the first live run:
+
+- Both models get the same prompt, tools and settings, with reasoning off. `sarvam-105b` is also run with low reasoning, as an extra row, since `sarvam-105b-conversations` cannot reason.
+- Every question is asked three times. Only the first tool call counts. An API error, a malformed call, a reply with no call and a wrong tool are four different counts.
+- The model with the most right tools is chosen. If two are within 5 of 90, the faster is. The extra row is chosen only if it wins by more than 5.
+- V1 and the agent are timed on the same questions, turn about, from the question's text reaching the answer code to the whole spoken answer (WAV) being back on the computer that asked. Recording, transcription, the phone's download, playing the sound and the database are not in it.
+- The medicine lookup is canned and takes no time, so openFDA's time comes on top.
