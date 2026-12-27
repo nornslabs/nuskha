@@ -19,7 +19,7 @@ function errorResponse(error: unknown): Response {
     }
     return Response.json({ error: error.code }, { status: 400 });
   }
-  console.error(`scan: create failed (${errorCode(error)})`);
+  console.error(`scan: create failed (${errorCode(error)}): ${error instanceof Error ? error.message : String(error)}`);
   return Response.json({ error: "unavailable" }, { status: inputErrorStatus(error) });
 }
 
