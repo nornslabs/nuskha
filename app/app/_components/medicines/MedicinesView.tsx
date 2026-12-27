@@ -298,6 +298,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
               medicines={shown.medicines}
               lang={lang}
               playingKey={heard}
+              showPageLabels={flow.pages.length > 1}
               onOpen={(medicine) => {
                 setSheetMedicines(null);
                 sheet.show({ medicine });
