@@ -4,12 +4,14 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
-import { ADD, LOCK, SLIDERS } from "@/components/design/icons";
+import { ADD, LOCK, SLIDERS, TRASH } from "@/components/design/icons";
+import type { SavedPrescription } from "@/lib/records";
 import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
 import { goToStart, navigate } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useApp } from "./app-context";
+import { DeleteConfirm } from "./DeleteConfirm";
 import { savedInitial, savedName } from "./saved/SavedRow";
 import { useSavedList } from "./saved/use-saved-list";
 
@@ -21,7 +23,8 @@ const ITEM = "flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text
 function SavedPrescriptions() {
   const { entry, flow } = useApp();
   const [now] = useState(() => new Date());
-  const { list, open } = useSavedList(now);
+  const { list, open, remove } = useSavedList(now);
+  const [confirmDelete, setConfirmDelete] = useState<SavedPrescription | null>(null);
   const titleId = useId();
   const shownId = ABOUT_ONE.includes(entry.screen) ? (entry.data.prescription?.id ?? flow.scan?.id) : undefined;
   const newestFirst = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -35,7 +38,7 @@ function SavedPrescriptions() {
         {newestFirst.map((prescription) => {
           const name = savedName(prescription.person);
           return (
-            <li key={prescription.id}>
+            <li key={prescription.id} className="group flex items-center gap-1">
               <button
                 type="button"
                 className={ITEM}
@@ -52,10 +55,33 @@ function SavedPrescriptions() {
                   </span>
                 </span>
               </button>
+              <button
+                type="button"
+                aria-label={`${TEXT.saved.delete} ${name}`}
+                onClick={() => setConfirmDelete(prescription)}
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-card hover:text-ink"
+              >
+                <Icon d={TRASH} />
+              </button>
             </li>
           );
         })}
       </ul>
+      <DeleteConfirm
+        open={confirmDelete !== null}
+        title={TEXT.saved.deleteOneTitle}
+        sentence={
+          confirmDelete
+            ? TEXT.saved.deleteOneHint(savedName(confirmDelete.person), TEXT.medicines.count(confirmDelete.medicines.length))
+            : ""
+        }
+        keep={TEXT.saved.keepOne}
+        onKeep={() => setConfirmDelete(null)}
+        onDelete={() => {
+          if (confirmDelete) remove(confirmDelete);
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   );
 }

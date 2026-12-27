@@ -45,12 +45,20 @@ export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
             {TEXT.auth.signOut}
           </button>
         ) : (
-          <Link
-            href="/login?next=/app"
-            className="rounded-full bg-ink text-page px-4 py-1.5 text-label"
-          >
-            {TEXT.auth.signIn}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/login?next=/app"
+              className="rounded-full border border-hairline bg-card px-4 py-1.5 text-label text-ink-secondary"
+            >
+              {TEXT.auth.signIn}
+            </Link>
+            <Link
+              href="/login?next=/app"
+              className="rounded-full bg-ink text-page px-4 py-1.5 text-label"
+            >
+              {TEXT.auth.signUp}
+            </Link>
+          </div>
         )}
       </div>
     </header>

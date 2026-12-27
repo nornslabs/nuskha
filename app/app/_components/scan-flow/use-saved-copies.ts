@@ -50,11 +50,13 @@ type ServerList = {
 let conversationsInFlight: { at: number; account: string | null; promise: Promise<ServerList | null> } | null = null;
 
 async function askForList(account: string | null): Promise<ServerList | null> {
+  if (!account) return null;
   // First what is to be deleted, so that it is not listed again.
   await flushDeletes(account);
   const askedAt = Date.now();
   const [waiting, isGoing] = await Promise.all([waitingLabels(account), whatIsGoing(account)]);
   const response = await fetch("/api/conversations");
+  if (response.status === 401) return null;
   if (!response.ok) throw Object.assign(new Error("list unavailable"), { code: response.status });
   const { prescriptions } = (await response.json()) as { prescriptions?: SavedPrescription[] };
   return prescriptions ? { prescriptions, waiting, askedAt, isGoing } : null;
@@ -119,6 +121,7 @@ export function useSavedItems(account: string | null) {
   const [savedItems, setSavedItems] = useState<DeviceSavedPrescription[]>([]);
 
   useEffect(() => {
+    if (!account) return;
     let active = true;
     void fetchSavedConversations(account)
       .then((data) => {

@@ -17,5 +17,7 @@ export const auth = {
   newScan: "New scan",
   noConversations: "No conversations yet. Start a new scan to explain a prescription.",
   signIn: "Sign in",
+  signUp: "Sign up",
   signOut: "Sign out",
+  notSignedInNotice: "You're not signed in. Sign up or sign in to save prescriptions and memory.",
 } as const;
