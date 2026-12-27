@@ -117,6 +117,9 @@ export type AnswerPart = {
   sources: PaperLine[];
 };
 
+export const offeredActionSchema = z.enum(["send_to_family", "set_reminder"]);
+export type OfferedAction = z.infer<typeof offeredActionSchema>;
+
 export const shareLinkSchema = z.object({
   token: z.string(),
   prescriptionId: z.string(),

@@ -7,7 +7,7 @@ import { errorCode } from "@/lib/errors";
 import { speechText } from "@/lib/explain/speech";
 import { getServices } from "@/lib/services";
 import type { UploadFile, SpeakRequest } from "@/lib/services/types";
-import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type PaperLine, type SavedPrescription } from "@/lib/records";
+import { languageSchema, type AnswerKind, type AnswerPart, type Language, type Medicine, type OfferedAction, type PaperLine, type SavedPrescription } from "@/lib/records";
 import { detectScriptLanguage } from "@/lib/scan/detect-language";
 import { TEXT } from "@/lib/text";
 import { askCopy, isAskPersonPrompt } from "./copy";
@@ -50,6 +50,7 @@ export type AskResult = {
   audio: string | null;
   /** Only from the agent: each part with where it came from. */
   parts?: AnswerPart[];
+  offeredAction?: OfferedAction;
 };
 type WrittenResult = Omit<AskResult, "audio">;
 

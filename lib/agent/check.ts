@@ -4,7 +4,8 @@ import { askCopy } from "@/lib/answer/copy";
 import { hasUnsupportedNumber, questionMedicineIndexes, withoutMedicineNames } from "@/lib/answer/grounding";
 import { foodTiming } from "@/lib/food-words";
 import { canonicalInstruction } from "@/lib/normalise";
-import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language, Medicine, OfferedAction, PaperLine } from "@/lib/records";
+import type { ActionState } from "./actions";
 import { generalInformation } from "./general";
 import type { LookedUp } from "./lookup";
 import { paperParts, sayMedicines, scheduleOf, timesNamed } from "./paper";
@@ -14,7 +15,13 @@ import {
 } from "./questions";
 import type { AgentReply, ReplyPart } from "./tools";
 
-export type CheckedAnswer = { kind: AnswerKind; text: string; sources: PaperLine[]; parts: AnswerPart[] };
+export type CheckedAnswer = {
+  kind: AnswerKind;
+  text: string;
+  sources: PaperLine[];
+  parts: AnswerPart[];
+  offeredAction?: OfferedAction;
+};
 type Asked = {
   question: string;
   medicines: Medicine[];
@@ -75,11 +82,20 @@ function answered({ medicines, language }: Asked, cited: number[]): AnswerPart[]
 }
 
 /** What the patient is told, from a reply whose words are never used. */
-export function checkReply({ action, parts }: AgentReply, asked: Asked, history?: HistoryState): CheckedAnswer {
+export function checkReply(
+  { action, parts }: AgentReply,
+  asked: Asked,
+  history?: HistoryState,
+  actions?: ActionState,
+): CheckedAnswer {
   const { question, medicines, language } = asked;
   const copy = askCopy(language);
   if (action === "urgent") return fixed("urgent", copy.urgent);
   if (history?.needsPerson) return fixed("clarify", copy.askPerson);
+  if (actions?.offeredAction) {
+    const offerText = actions.offeredAction === "send_to_family" ? copy.offerSend : copy.offerReminder;
+    return { ...fixed("answer", offerText), offeredAction: actions.offeredAction };
+  }
 
   const fromPaper = parts.filter(({ source }) => source === "prescription");
   const cited = [...new Set(fromPaper.flatMap((part) => supportedBy(part, asked)))].sort((a, b) => a - b);

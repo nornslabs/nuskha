@@ -1,6 +1,6 @@
 // Asking about a prescription: a typed question, or a recording to put into words.
 import { ASK_STREAM_TYPE, readProgress, type AskProgress } from "@/lib/answer/progress";
-import type { AnswerKind, AnswerPart, Language, Medicine, PaperLine } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language, Medicine, OfferedAction, PaperLine } from "@/lib/records";
 import { TEXT } from "@/lib/text";
 import type { Scan } from "./scan-api";
 
@@ -14,6 +14,8 @@ export type Answer = {
   audio: string | null;
   /** Each part with where it came from. Only from the agent. */
   parts?: readonly AnswerPart[];
+  /** Action button offered by the agent for the patient to tap. */
+  offeredAction?: OfferedAction;
 };
 
 /** What the phone has, sent with a question in case the server's copy has expired (R7.6). */

@@ -4,7 +4,7 @@
 // so that moving between screens does not lose them; never saved to the phone.
 import { useSyncExternalStore } from "react";
 import type { AskProgress } from "@/lib/answer/progress";
-import type { AnswerKind, AnswerPart, Language, PaperLine } from "@/lib/records";
+import type { AnswerKind, AnswerPart, Language, OfferedAction, PaperLine } from "@/lib/records";
 import type { ScanTurnRecord } from "@/lib/services/types";
 import { TEXT } from "@/lib/text";
 import type { Clip } from "../_audio/use-clip-player";
@@ -24,6 +24,8 @@ export type Reply = {
   kind?: AnswerKind;
   /** The answer in labelled parts. None in what V1 saved. */
   parts?: readonly AnswerPart[];
+  /** Action button offered by the agent for the patient to tap. */
+  offeredAction?: OfferedAction;
   /** Optional photo preview (client-only, e.g. a medicine strip check). */
   imageUrl?: string | null;
   imageAlt?: string;

@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import { AudioRow } from "@/components/design/AudioRow";
+import { Button } from "@/components/design/Button";
+import { Icon } from "@/components/design/Icon";
+import { SEND_PLANE } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
+import { useSheet } from "../../_nav/navigation";
 import { useApp } from "../app-context";
 import { useAnswerMode } from "../../_store/answer-mode";
 import type { Turn } from "../../_store/conversation";
@@ -12,6 +16,8 @@ const PAPER = "font-paper text-paper text-ink-secondary wrap-anywhere";
 
 /** One question, or one answer with Play and the line of the paper it rests on. */
 function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
+  const shareSheet = useSheet("share");
+  const toolsSheet = useSheet("tools");
   const { load } = turn;
   const parts = turn.parts ?? [];
   // A part has its own lines under it.
@@ -65,6 +71,17 @@ function ChatTurn({ turn, chat }: { turn: Turn; chat: Conversation }) {
       {others.map((line, index) => (
         <p key={index} className={PAPER}>{line}</p>
       ))}
+      {turn.offeredAction === "send_to_family" && (
+        <Button variant="white" className="min-h-12 w-fit border border-line" onClick={() => shareSheet.show()}>
+          <Icon d={SEND_PLANE} />
+          {TEXT.medicines.sendToFamily}
+        </Button>
+      )}
+      {turn.offeredAction === "set_reminder" && (
+        <Button variant="white" className="min-h-12 w-fit border border-line" onClick={() => toolsSheet.show()}>
+          {TEXT.chat.setReminder}
+        </Button>
+      )}
     </div>
   );
 }

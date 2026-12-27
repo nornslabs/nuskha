@@ -18,7 +18,7 @@ export async function answerFor(
   onProgress?: (progress: AskProgress) => void,
 ): Promise<Reply> {
   if (!shown.scan) return { ...sampleAnswer(shown.medicines, shown.language, question), load: silentClip };
-  const { turnId, kind, text, language, sources, audio, parts } = await askQuestion(shown.scan, question, shown, answerLanguage, onProgress);
+  const { turnId, kind, text, language, sources, audio, parts, offeredAction } = await askQuestion(shown.scan, question, shown, answerLanguage, onProgress);
   return {
     turnId,
     text,
@@ -26,6 +26,7 @@ export async function answerFor(
     sources,
     kind,
     parts,
+    offeredAction,
     grounded: isGrounded({ kind, parts }),
     load: audio ? () => Promise.resolve(wav(audio)) : null,
   };
