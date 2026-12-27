@@ -38,13 +38,14 @@ test("shows every kind of outcome for each model and language, with a total", ()
     record({ outcome: "api_error", rightInput: false, ms: 90_000, calls: 0 }),
     record({ language: "ta-IN", outcome: "malformed", rightInput: false }),
     record({ language: "ta-IN", outcome: "no_call", rightInput: false, calls: 0 }),
+    record({ language: "ta-IN", outcome: "cut_off", rightInput: false, calls: 0 }),
   ]);
   expect(table).toContain(
-    "| Model | Language | Asked | Right tool | Right tool, first pass | Wrong tool | Malformed | No call | API error | Right input too | More than one call | Median call |",
+    "| Model | Language | Asked | Right tool | Right tool, first pass | Wrong tool | Malformed | No call | Cut off | API error | Right input too | More than one call | Median call |",
   );
-  expect(table).toContain("| model-a | en-IN | 4 | 2 | 2/3 | 1 | 0 | 0 | 1 | 1 | 1 | 1.0 s |");
-  expect(table).toContain("| model-a | ta-IN | 2 | 0 | 0/2 | 0 | 1 | 1 | 0 | 0 | 0 | 1.0 s |");
-  expect(table).toContain("| model-a | all | 6 | 2 | 2/5 | 1 | 1 | 1 | 1 | 1 | 1 | 1.0 s |");
+  expect(table).toContain("| model-a | en-IN | 4 | 2 | 2/3 | 1 | 0 | 0 | 0 | 1 | 1 | 1 | 1.0 s |");
+  expect(table).toContain("| model-a | ta-IN | 3 | 0 | 0/3 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 1.0 s |");
+  expect(table).toContain("| model-a | all | 7 | 2 | 2/6 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1.0 s |");
 });
 
 test("shows median, worst, count and what went over the limit", () => {

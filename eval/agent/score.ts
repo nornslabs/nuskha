@@ -1,7 +1,7 @@
 import type { ParsedReply } from "./parse";
 import type { EvalLanguage, ToolQuestion } from "./questions";
 
-export type Outcome = "right" | "wrong" | "malformed" | "no_call" | "api_error";
+export type Outcome = "right" | "wrong" | "malformed" | "no_call" | "cut_off" | "api_error";
 
 export type ToolRecord = {
   /** The model and its reasoning setting. */
@@ -71,15 +71,15 @@ export function toolTable(records: readonly ToolRecord[]): string {
     return row([
       name, language, members.length, count("right"),
       `${first.filter(({ outcome }) => outcome === "right").length}/${first.length}`,
-      count("wrong"), count("malformed"), count("no_call"), count("api_error"),
+      count("wrong"), count("malformed"), count("no_call"), count("cut_off"), count("api_error"),
       members.filter(({ rightInput }) => rightInput).length,
       members.filter(({ calls }) => calls > 1).length,
       seconds(summarize(answered.map(({ ms }) => ms))?.median),
     ]);
   });
   return [
-    "| Model | Language | Asked | Right tool | Right tool, first pass | Wrong tool | Malformed | No call | API error | Right input too | More than one call | Median call |",
-    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| Model | Language | Asked | Right tool | Right tool, first pass | Wrong tool | Malformed | No call | Cut off | API error | Right input too | More than one call | Median call |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...rows,
   ].join("\n");
 }

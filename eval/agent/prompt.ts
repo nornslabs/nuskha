@@ -41,5 +41,4 @@ export function firstMessages(question: string, language: EvalLanguage): Message
 export const SETTINGS = {
   tools: TOOL_DEFINITIONS,
   temperature: 0,
-  max_tokens: 2_048,
 } satisfies Partial<ChatRequest>;

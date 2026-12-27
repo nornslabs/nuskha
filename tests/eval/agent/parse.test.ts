@@ -37,3 +37,7 @@ test("tells an answer in plain text from a call", () => {
   expect(parseToolReply({ choices: [{ message: { content: "After food." } }] })).toEqual({ kind: "no_call" });
   expect(parseToolReply({ choices: [] })).toEqual({ kind: "no_call" });
 });
+
+test("tells a reply that ran out of tokens from one that chose not to call", () => {
+  expect(parseToolReply({ choices: [{ finish_reason: "length", message: { content: null } }] })).toEqual({ kind: "cut_off" });
+});

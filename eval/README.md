@@ -74,8 +74,10 @@ Add an `EvalSection` (`section.ts`) to `SECTIONS` in `command.ts`. `scanPhoto` i
 A separate command, because it needs no test photos and touches no account but Sarvam. It answers two questions for the V2 agent (issue 201): which model picks the right tool, and how long a spoken answer takes.
 
 ```bash
-pnpm eval:agent tools required   # right tool, per model and language: required or auto
-pnpm eval:agent timing sarvam-105b off auto 5   # V1 beside the agent: model, reasoning, tool choice, repeats
+# Right tool, per model and language: tool choice, most tokens in a reply
+pnpm eval:agent tools auto 4096
+# V1 beside the agent: model, reasoning, tool choice, most tokens, repeats
+pnpm eval:agent timing sarvam-105b low auto 4096 5
 ```
 
 It needs only `SARVAM_API_KEY`. The questions, the tools they should lead to and the prescriptions are in `eval/agent/`, and all of them are made up. Raw replies go to `.cache/eval/agent/`, or to the folder in `EVAL_OUTPUT_DIR`.
@@ -83,8 +85,9 @@ It needs only `SARVAM_API_KEY`. The questions, the tools they should lead to and
 The plan, fixed before the first live run:
 
 - Both models get the same prompt, tools and settings, with reasoning off. `sarvam-105b` is also run with low reasoning, as an extra row, since `sarvam-105b-conversations` cannot reason.
-- Every question is asked three times. Only the first tool call counts. An API error, a malformed call, a reply with no call and a wrong tool are four different counts.
+- Every question is asked three times. Only the first tool call counts. An API error, a malformed call, a reply with no call and a wrong tool are different counts.
 - The model with the most right tools is chosen. If two are within 5 of 90, the faster is. The extra row is chosen only if it wins by more than 5.
 - V1 and the agent are timed on the same questions, turn about, from the question's text reaching the answer code to the whole spoken answer (WAV) being back on the computer that asked. Recording, transcription, the phone's download, playing the sound and the database are not in it.
 - **Added after the first run:** that run forced a tool call (`tool_choice: "required"`), and Sarvam then did no reasoning at all, even on the row with low reasoning. So the same questions, unchanged, are asked again with `"auto"`, Sarvam's default. The same rule picks between all the rows of both runs.
+- **Added after the second run:** with low reasoning, some replies used all 2,048 tokens on reasoning and never called a tool. They now have their own count, "Cut off", and the `"auto"` run and the timing are repeated with 4,096 tokens. V1 is also timed on a question it answers, because it refuses the lookup questions in one short sentence.
 - The medicine lookup is canned and takes no time, so openFDA's time comes on top.

@@ -4,7 +4,7 @@ import { nameOf, type Setup } from "./ask-model";
 import { answerWithAgent } from "./loop";
 import { writeRaw } from "./output";
 import { CURRENT } from "./prescriptions";
-import { TIMING_QUESTIONS } from "./questions";
+import { TIMING_QUESTIONS, TOOL_QUESTIONS } from "./questions";
 import { timingTable, type TimingRecord } from "./score";
 import { EVAL_USER, takeSteps, type SarvamStep } from "./services";
 
@@ -21,6 +21,9 @@ type RawRecord = TimingRecord & {
   steps: readonly SarvamStep[];
 };
 type Asked = (typeof TIMING_QUESTIONS)[number];
+
+/** V1 refuses the lookup questions in one short sentence, so it is also timed on one it answers. */
+const V1_CAN_ANSWER: readonly Asked[] = TOOL_QUESTIONS.filter(({ id }) => id === "when");
 
 async function v1({ question, language }: Asked): Promise<Spoken> {
   const result = await answerQuestion(CURRENT.id, null, question, undefined, language, EVAL_USER);
@@ -76,7 +79,10 @@ export async function runTiming(setup: Setup, repeats: number): Promise<string> 
       const second = await time(`Agent (${nameOf(setup)})`, asked, repeat, () => agent(asked, setup));
       records = [...records, first, second];
     }
-    await writeRaw(`timing-${setup.model}-${setup.reasoning}-${setup.toolChoice}.json`, records);
+    for (const asked of V1_CAN_ANSWER) {
+      records = [...records, await time("V1, a question it answers", asked, repeat, () => v1(asked))];
+    }
+    await writeRaw(`timing-${setup.model}-${setup.reasoning}-${setup.toolChoice}-${setup.maxTokens}.json`, records);
   }
   const notInLanguage = records.filter(({ inLanguage, total }) => total !== null && !inLanguage).length;
   return [

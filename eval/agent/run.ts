@@ -1,30 +1,41 @@
 // Which model runs the V2 agent, and how fast: `pnpm eval:agent`. Spends Sarvam credits. See eval/README.md.
-import { MODELS, type Setup, type ToolChoice } from "./ask-model";
+import { MODELS, type Setup } from "./ask-model";
 import { onlySarvamIsReal } from "./services";
 import { runTiming } from "./timing";
 import { runToolChoice } from "./tool-choice";
 
-const USAGE = "Usage: pnpm eval:agent tools <required|auto> | timing <model> <off|low> <required|auto> <repeats>";
+const USAGE = [
+  "Usage: pnpm eval:agent tools <required|auto> <max tokens>",
+  "       pnpm eval:agent timing <model> <off|low> <required|auto> <max tokens> <repeats>",
+].join("\n");
 
-const isToolChoice = (value: string | undefined): value is ToolChoice => value === "required" || value === "auto";
+function readCount(value: string | undefined): number {
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1) throw new Error(USAGE);
+  return count;
+}
 
-function readSetup([model, reasoning, toolChoice]: string[]): Setup {
+function readShared([toolChoice, maxTokens]: string[]): Pick<Setup, "toolChoice" | "maxTokens"> {
+  if (toolChoice !== "required" && toolChoice !== "auto") throw new Error(USAGE);
+  return { toolChoice, maxTokens: readCount(maxTokens) };
+}
+
+function readSetup([model, reasoning, ...shared]: string[]): Setup {
   const known = MODELS.find((each) => each === model);
-  if (!known || (reasoning !== "off" && reasoning !== "low") || !isToolChoice(toolChoice)) throw new Error(USAGE);
-  return { model: known, reasoning, toolChoice };
+  if (!known || (reasoning !== "off" && reasoning !== "low")) throw new Error(USAGE);
+  return { model: known, reasoning, ...readShared(shared) };
 }
 
 async function main([command, ...rest]: string[]): Promise<string> {
   if (!process.env.SARVAM_API_KEY) throw new Error("SARVAM_API_KEY is not set");
   if (command === "tools") {
-    const [toolChoice] = rest;
-    if (!isToolChoice(toolChoice)) throw new Error(USAGE);
+    const shared = readShared(rest);
     await onlySarvamIsReal();
-    return runToolChoice(toolChoice);
+    return runToolChoice(shared);
   }
-  const repeats = Number(rest[3]);
-  if (command !== "timing" || !Number.isInteger(repeats) || repeats < 1) throw new Error(USAGE);
+  if (command !== "timing") throw new Error(USAGE);
   const setup = readSetup(rest);
+  const repeats = readCount(rest[4]);
   await onlySarvamIsReal();
   return runTiming(setup, repeats);
 }

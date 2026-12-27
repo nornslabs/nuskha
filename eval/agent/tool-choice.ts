@@ -1,12 +1,12 @@
 import { SarvamError } from "@/lib/sarvam/calls";
-import { askModel, nameOf, type Setup, type ToolChoice } from "./ask-model";
+import { askModel, nameOf, type Setup } from "./ask-model";
 import { writeRaw } from "./output";
 import { parseToolReply } from "./parse";
 import { firstMessages } from "./prompt";
 import { TOOL_QUESTIONS, type ToolQuestion } from "./questions";
 import { judge, toolTable, type ToolRecord } from "./score";
 
-const MODEL_SETUPS: readonly Omit<Setup, "toolChoice">[] = [
+const MODEL_SETUPS: readonly Pick<Setup, "model" | "reasoning">[] = [
   { model: "sarvam-105b", reasoning: "off" },
   { model: "sarvam-105b-conversations", reasoning: "off" },
   { model: "sarvam-105b", reasoning: "low" },
@@ -39,17 +39,17 @@ async function ask(setup: Setup, asked: ToolQuestion, pass: number): Promise<Raw
   }
 }
 
-export async function runToolChoice(toolChoice: ToolChoice): Promise<string> {
+export async function runToolChoice(shared: Pick<Setup, "toolChoice" | "maxTokens">): Promise<string> {
   let records: readonly RawRecord[] = [];
   for (let pass = 1; pass <= PASSES; pass += 1) {
     for (const asked of TOOL_QUESTIONS) {
       // Turn about, so a slow minute at Sarvam falls on every model.
       for (const setup of MODEL_SETUPS) {
-        const [record] = await Promise.all([ask({ ...setup, toolChoice }, asked, pass), wait(MIN_GAP_MS)]);
+        const [record] = await Promise.all([ask({ ...setup, ...shared }, asked, pass), wait(MIN_GAP_MS)]);
         records = [...records, record];
       }
     }
-    await writeRaw(`tool-choice-${toolChoice}.json`, records);
+    await writeRaw(`tool-choice-${shared.toolChoice}-${shared.maxTokens}.json`, records);
   }
   const missed = records.filter(({ outcome, rightInput }) => outcome !== "right" || !rightInput);
   return [
