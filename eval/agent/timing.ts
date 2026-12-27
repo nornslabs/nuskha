@@ -76,7 +76,7 @@ export async function runTiming(setup: Setup, repeats: number): Promise<string> 
       const second = await time(`Agent (${nameOf(setup)})`, asked, repeat, () => agent(asked, setup));
       records = [...records, first, second];
     }
-    await writeRaw(`timing-${setup.model}-${setup.reasoning}.json`, records);
+    await writeRaw(`timing-${setup.model}-${setup.reasoning}-${setup.toolChoice}.json`, records);
   }
   const notInLanguage = records.filter(({ inLanguage, total }) => total !== null && !inLanguage).length;
   return [

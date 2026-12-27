@@ -37,11 +37,9 @@ export function firstMessages(question: string, language: EvalLanguage): Message
   ];
 }
 
-/** Everything but the model and the reasoning setting: the same for every model. */
+/** What every request shares, whatever the model and its setup. */
 export const SETTINGS = {
   tools: TOOL_DEFINITIONS,
-  // The agent always finishes through `reply`, so plain text is never wanted (R12.11).
-  tool_choice: "required",
   temperature: 0,
   max_tokens: 2_048,
 } satisfies Partial<ChatRequest>;

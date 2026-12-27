@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { answerWithAgent } from "@/eval/agent/loop";
 import { fakes } from "@/lib/fakes";
 
-const setup = { model: "sarvam-105b", reasoning: "off" } as const;
+const setup = { model: "sarvam-105b", reasoning: "off", toolChoice: "auto" } as const;
 const calling = (name: string, input: unknown) => ({
   choices: [{ message: { tool_calls: [{ id: "call-1", type: "function", function: { name, arguments: JSON.stringify(input) } }] } }],
 });
