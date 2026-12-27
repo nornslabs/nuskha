@@ -86,6 +86,7 @@ export const supabaseDatabase: DatabaseService = {
         p_prescription: omit(toRow(prescription), "medicines", "messages"),
         p_medicines: medicines.map((medicine, position) => ({
           ...toRow(medicine),
+          conflict: Boolean(medicine.conflict),
           prescription_id: prescription.id,
           position,
         })),
