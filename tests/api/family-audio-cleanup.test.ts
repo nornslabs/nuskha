@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { DELETE as deleteRoute } from "@/app/api/scan/[id]/route";
 import { hashSecret } from "@/lib/access";
 import { explainPrescription } from "@/lib/explain/workflow";
+import { speakPrescriptionClip } from "@/lib/explain/speech";
+import { runRetentionCleanup } from "@/lib/retention/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
 import { createShareLink, prepareFamilyAudio, resolveShareLink } from "@/lib/share/workflow";
@@ -132,13 +134,52 @@ test("opening an expired link leaves the audio of a newer link to the same perso
   expect(state.files.has(path)).toBe(false);
 });
 
+test.each(["cleaned up", "opened"])("a link made while an expired one is %s keeps its audio", async (how) => {
+  const id = await explained();
+  // With an owner, or the cleanup would delete it whole.
+  state.prescriptions.set(id, { ...state.prescriptions.get(id)!, userId: "patient" });
+  const { audioPath } = (await prepareFamilyAudio(id, secret, "Mom"))!;
+  await fakeServices.storage.save(audioPath, new Uint8Array([1, 2]), "audio/mp4");
+  const old = (await createShareLink(id, secret, "Mom"))!;
+  state.shareLinks.set(old.token, { ...state.shareLinks.get(old.token)!, expiresAt: "2020-01-01T00:00:00.000Z" });
+  const isShared = fakeServices.database.isAudioShared;
+  let made: Awaited<ReturnType<typeof createShareLink>> = null;
+  vi.spyOn(fakeServices.database, "isAudioShared").mockImplementationOnce(async (...asked) => {
+    const shared = await isShared(...asked);
+    made = await createShareLink(id, secret, "Mom");
+    return shared;
+  });
+
+  await (how === "opened" ? resolveShareLink(old.token) : runRetentionCleanup());
+
+  const link = await resolveShareLink(made!.token);
+  expect(link.status).toBe("active");
+  expect(state.files.has(state.shareLinks.get(made!.token)!.audioPath)).toBe(true);
+});
+
+test.each(["speech", "family audio"])("%s made while its prescription is being deleted does not stay", async (kind) => {
+  const id = await explained();
+  const speak = fakeServices.sarvam.speak;
+  let deleted: Promise<Response> | null = null;
+  vi.spyOn(fakeServices.sarvam, "speak").mockImplementation(async (...asked) => {
+    await (deleted ??= deletePrescription(id));
+    return speak(...asked);
+  });
+
+  if (kind === "speech") await speakPrescriptionClip({ id, secret, clip: { kind: "summary" }, pace: 1 });
+  else await prepareFamilyAudio(id, secret, "Mom");
+
+  expect((await deleted!).status).toBe(200);
+  expect([...state.files.keys()].filter((path) => path.startsWith(`prescriptions/${id}/`))).toEqual([]);
+});
+
 test("a new link to audio made earlier keeps that audio for its own 48 hours", async () => {
   const id = await explained();
   const path = (await prepareFamilyAudio(id, secret, "Mom"))!.audioPath;
   await fakeServices.storage.save(path, new Uint8Array([1, 2]), "audio/mp4");
   const save = vi.spyOn(fakeServices.storage, "save");
 
-  await createShareLink(id, secret, "Mom");
+  const { token } = (await createShareLink(id, secret, "Mom"))!;
 
-  expect(save).toHaveBeenCalledWith(path, new Uint8Array([1, 2]), "audio/mp4", { ttlDays: 2 });
+  expect(save).toHaveBeenCalledWith(state.shareLinks.get(token)!.audioPath, new Uint8Array([1, 2]), "audio/mp4", { ttlDays: 2 });
 });

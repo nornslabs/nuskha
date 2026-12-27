@@ -3,6 +3,7 @@ import type { SpeakRequest } from "@/lib/services/types";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { errorCode } from "@/lib/errors";
 import { getServices } from "@/lib/services";
+import { saveForPrescription } from "@/lib/services/files";
 import { speak, SarvamBusyError, SarvamError } from "@/lib/sarvam/calls";
 import { VOICE_BY_LANGUAGE } from "@/lib/voices";
 
@@ -118,7 +119,8 @@ export async function speakPrescriptionClip(input: {
     const encoded = output.audios[0];
     if (!encoded) throw new SpeechRequestError("speech_unavailable");
     const bytes = binary(Buffer.from(encoded, "base64"));
-    await services.storage.save(path, bytes, "audio/wav");
+    if (owner) await saveForPrescription(owner, path, bytes, "audio/wav");
+    else await services.storage.save(path, bytes, "audio/wav");
     await services.database.completeSpeechCache(key, leaseToken);
     return audioResponse(new Blob([bytes]).stream());
   } catch (error) {

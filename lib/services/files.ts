@@ -24,6 +24,22 @@ export async function deleteFiles(paths: Iterable<string>): Promise<string[]> {
   return gone.flat();
 }
 
+/**
+ * Saves a file made for a prescription. One that was deleted meanwhile keeps
+ * nothing: its folder has been emptied already, so the file goes again.
+ */
+export async function saveForPrescription(
+  id: string,
+  path: string,
+  data: Uint8Array<ArrayBuffer>,
+  contentType: string,
+  options?: { ttlDays?: number },
+): Promise<void> {
+  const { database, storage } = getServices();
+  await storage.save(path, data, contentType, options);
+  if (!(await database.isKept(id))) await storage.delete(path);
+}
+
 /** What is saved under a prescription's folder, or nothing when storage cannot say. */
 export async function listFiles(prefix: string): Promise<string[]> {
   return getServices().storage.list(prefix).catch((error) => {

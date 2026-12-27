@@ -83,7 +83,7 @@ async function deletePhotos(prescriptionId: string, paths: string[]): Promise<De
   return { deletedPhotos: deleted.length, deletedFiles: deleted.length };
 }
 
-/** Links to the same audio share one file, which goes with the last of them. */
+/** Links made before each had its own audio may share one file, which goes with the last of them. */
 async function deleteSharedAudio(audioPath: string, links: readonly ShareLink[], now: Date): Promise<Deleted> {
   const { database } = getServices();
   const deleted = (await database.isAudioShared(audioPath, now)) ? null : await deleteFiles([audioPath]);
