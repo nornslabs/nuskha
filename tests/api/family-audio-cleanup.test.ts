@@ -4,7 +4,7 @@ import { hashSecret } from "@/lib/access";
 import { explainPrescription } from "@/lib/explain/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
 import { state } from "@/lib/fakes/state";
-import { prepareFamilyAudio } from "@/lib/share/workflow";
+import { createShareLink, prepareFamilyAudio, resolveShareLink } from "@/lib/share/workflow";
 import { aMedicine, aPrescription } from "../contract/records";
 
 const secret = "patient-device-secret";
@@ -92,4 +92,31 @@ test("a file that cannot be removed is logged by id and error code only", async 
   const lines = logged.mock.calls.map((call) => call.join(" "));
   expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) expect(line).toBe(`storage: delete failed id=${id} (storage_down)`);
+});
+
+test("opening an expired link leaves the audio of a newer link to the same person", async () => {
+  const id = await explained();
+  const first = (await createShareLink(id, secret, "Mom"))!;
+  const second = (await createShareLink(id, secret, "Mom"))!;
+  const path = state.shareLinks.get(first.token)!.audioPath;
+  await fakeServices.storage.save(path, new Uint8Array([1]), "audio/mp4");
+  state.shareLinks.set(first.token, { ...state.shareLinks.get(first.token)!, expiresAt: "2020-01-01T00:00:00.000Z" });
+
+  expect(await resolveShareLink(first.token)).toEqual({ status: "expired" });
+  expect(state.files.has(path)).toBe(true);
+
+  await fakeServices.database.deleteShareLink(second.token);
+  await resolveShareLink(first.token);
+  expect(state.files.has(path)).toBe(false);
+});
+
+test("a new link to audio made earlier keeps that audio for its own 48 hours", async () => {
+  const id = await explained();
+  const path = (await prepareFamilyAudio(id, secret, "Mom"))!.audioPath;
+  await fakeServices.storage.save(path, new Uint8Array([1, 2]), "audio/mp4");
+  const save = vi.spyOn(fakeServices.storage, "save");
+
+  await createShareLink(id, secret, "Mom");
+
+  expect(save).toHaveBeenCalledWith(path, new Uint8Array([1, 2]), "audio/mp4", { ttlDays: 2 });
 });

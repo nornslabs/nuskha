@@ -2,6 +2,8 @@ import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { realServices } from "@/lib/services/real";
+import { fakeServices, fakes } from "@/lib/fakes";
+import { cleanupContract } from "../contract/cleanup";
 import { databaseContract } from "../contract/database";
 import { aMedicine, aMessage, aPrescription, aShareLink } from "../contract/records";
 
@@ -34,6 +36,17 @@ describe.skipIf(!POSTGREST)("Supabase database", () => {
   });
 
   databaseContract(() => realServices.database, OWNER, process.env.NUSKHA_TEST_SESSION_ID);
+
+  describe("with files held in memory", () => {
+    beforeEach(() => {
+      fakes.reset();
+      for (const operation of ["save", "delete", "list"] as const) {
+        vi.spyOn(realServices.storage, operation).mockImplementation(fakeServices.storage[operation] as never);
+      }
+    });
+
+    cleanupContract(() => realServices, { userId: OWNER.userId!, conversationId: null });
+  });
 
   test("answers the health check", async () => {
     await expect(realServices.database.ping()).resolves.toBeUndefined();

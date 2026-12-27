@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAuthorizedPrescription } from "@/lib/access";
 import { getSessionUser, unauthorizedResponse } from "@/lib/auth/session";
-import { ensurePrescriptionReminders } from "@/lib/calls/workflow";
+import { ensurePrescriptionReminders, reminderPeriod } from "@/lib/calls/workflow";
 import { getServices } from "@/lib/services";
 import { refuseVisitor } from "@/lib/visitor-limit";
 
@@ -66,6 +66,7 @@ export async function PUT(request: Request, context: RouteContext): Promise<Resp
       scanId: id,
       timeOfDay: parsed.data.timeOfDay,
       timezone: parsed.data.timezone ?? "Asia/Kolkata",
+      ...reminderPeriod(prescription),
       enabled: parsed.data.enabled,
     });
     const reminders = await database.getRemindersForScan(id, user.id);

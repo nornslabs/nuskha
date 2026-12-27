@@ -4,6 +4,7 @@ import type { CallAttemptRecord, CallConsentRecord, ReminderRecord } from "@/lib
 import { createAdminClient } from "@/lib/db";
 import { savedPrescriptionSchema, shareLinkSchema, type Prescription, type SavedPrescription } from "@/lib/records";
 import { scanWorkflowStateSchema, type ScanPageRecord, type ScanPageSummary, type ScanWorkflowRecord } from "@/lib/scan/types";
+import { isPhotoGone } from "@/lib/retention/limits";
 import { PING_TIMEOUT_MS } from "./timeouts";
 import type { ConversationRecord, DatabaseService, NewScanTurn, ScanTurnRecord, UserPrefsRecord } from "./types";
 
@@ -43,6 +44,24 @@ function parse<T extends z.ZodType>(operation: string, schema: T, data: unknown)
   const result = schema.safeParse(data);
   if (result.success) return result.data;
   throw Object.assign(new Error(`database ${operation} failed`), { code: "unexpected_shape" });
+}
+
+// Supabase gives at most 1,000 rows a request, however many there are.
+const ROWS_PER_REQUEST = 500;
+
+/** Every row of an ordered query, however many requests that takes. */
+async function allRows(
+  operation: string,
+  request: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: { code?: string } | null; status: number }>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  while (true) {
+    const result = await request(rows.length, rows.length + ROWS_PER_REQUEST - 1);
+    check(operation, result);
+    const page = result.data ?? [];
+    rows.push(...page);
+    if (page.length < ROWS_PER_REQUEST) return rows;
+  }
 }
 
 // Milliseconds until a rate limit slot frees up; 0 means one was taken.
@@ -236,62 +255,81 @@ export const supabaseDatabase: DatabaseService = {
     return (result.data ?? []).map((row) => row.audio_path as string);
   },
 
-  async purgeExpired(now = new Date()) {
+  async listScansToDelete(before) {
+    const rows = await allRows("list scans to delete", (from, to) =>
+      createAdminClient()
+        .from("prescriptions")
+        .select("id")
+        .lte("created_at", before.toISOString())
+        .or("status.neq.ready,user_id.is.null")
+        .order("id")
+        .range(from, to),
+    );
+    return rows.map((row) => row.id as string);
+  },
+
+  async listPhotos(before) {
+    const [first, pages] = await Promise.all([
+      allRows("list photos", (from, to) =>
+        createAdminClient()
+          .from("prescriptions")
+          .select("id, photo_path")
+          .lte("created_at", before.toISOString())
+          .not("photo_path", "is", null)
+          .order("id")
+          .range(from, to),
+      ),
+      allRows("list page photos", (from, to) =>
+        createAdminClient()
+          .from("scan_pages")
+          .select("scan_id, image_url, prescriptions!inner(created_at)")
+          .lte("prescriptions.created_at", before.toISOString())
+          .not("image_url", "is", null)
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
+    return [
+      ...first.map((row) => ({ prescriptionId: row.id as string, path: row.photo_path as string })),
+      ...pages.map((row) => ({ prescriptionId: row.scan_id as string, path: row.image_url as string })),
+    ];
+  },
+
+  async forgetPhotos(prescriptionId, paths) {
     const client = createAdminClient();
-    const prescriptionCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const shareCutoff = now.toISOString();
-    const storagePaths = new Set<string>();
+    const [prescription, pages] = await Promise.all([
+      client.from("prescriptions").update({ photo_path: null }).eq("id", prescriptionId).in("photo_path", paths),
+      client.from("scan_pages").update({ image_url: null }).eq("scan_id", prescriptionId).in("image_url", paths),
+    ]);
+    check("forget photo", prescription);
+    check("forget page photos", pages);
+  },
 
-    const expiredPrescriptions = await client
-      .from("prescriptions")
-      .select("id, photo_path, medicines, messages(clip_path), share_links(audio_path)")
-      .lte("created_at", prescriptionCutoff);
-    check("list expired prescriptions", expiredPrescriptions);
+  async listExpiredShareLinks(now) {
+    const rows = await allRows("list expired share links", (from, to) =>
+      createAdminClient()
+        .from("share_links")
+        .select("*")
+        .lte("expires_at", now.toISOString())
+        .order("token")
+        .range(from, to),
+    );
+    return rows.map((row) => parse("list expired share links", shareLinkSchema, camelKeys(row)));
+  },
 
-    const prescriptionIds: string[] = [];
-    for (const row of expiredPrescriptions.data ?? []) {
-      prescriptionIds.push(row.id as string);
-      if (typeof row.photo_path === "string") storagePaths.add(row.photo_path);
-      if (Array.isArray(row.medicines)) {
-        for (const med of row.medicines as Array<{ clipPath?: string | null }>) {
-          if (med?.clipPath) storagePaths.add(med.clipPath);
-        }
-      }
-      if (Array.isArray(row.messages)) {
-        for (const msg of row.messages as Array<{ clip_path?: string | null }>) {
-          if (msg?.clip_path) storagePaths.add(msg.clip_path);
-        }
-      }
-      if (Array.isArray(row.share_links)) {
-        for (const link of row.share_links as Array<{ audio_path?: string | null }>) {
-          if (link?.audio_path) storagePaths.add(link.audio_path);
-        }
-      }
-    }
+  async deleteShareLink(token) {
+    check("delete share link", await createAdminClient().from("share_links").delete().eq("token", token));
+  },
 
-    if (prescriptionIds.length > 0) {
-      check("delete expired prescriptions", await client.from("prescriptions").delete().in("id", prescriptionIds));
-    }
-
-    const expiredLinks = await client
+  async isAudioShared(audioPath, now) {
+    const result = await createAdminClient()
       .from("share_links")
-      .select("token, audio_path")
-      .lte("expires_at", shareCutoff);
-    check("list expired share links", expiredLinks);
-
-    const linkTokens = (expiredLinks.data ?? []).map((row) => {
-      if (typeof row.audio_path === "string") storagePaths.add(row.audio_path);
-      return row.token as string;
-    });
-    if (linkTokens.length > 0) {
-      check("delete expired share links", await client.from("share_links").delete().in("token", linkTokens));
-    }
-
-    return {
-      deletedPrescriptions: prescriptionIds.length,
-      deletedShareLinks: linkTokens.length,
-      storagePaths: [...storagePaths],
-    };
+      .select("token")
+      .eq("audio_path", audioPath)
+      .gt("expires_at", now.toISOString())
+      .limit(1);
+    check("find open share link", result);
+    return (result.data ?? []).length > 0;
   },
 
   async saveCallConsent(consent) {
@@ -472,8 +510,8 @@ export const supabaseDatabase: DatabaseService = {
       scan_id: input.scanId,
       time_of_day: input.timeOfDay,
       timezone: input.timezone ?? "Asia/Kolkata",
-      days: input.days ?? null,
-      ends_at: input.endsAt ?? null,
+      ...(input.days == null ? {} : { days: input.days }),
+      ...(input.endsAt == null ? {} : { ends_at: input.endsAt }),
       enabled: input.enabled,
     };
     const result = await createAdminClient()
@@ -657,7 +695,7 @@ export const supabaseDatabase: DatabaseService = {
     if (validIds.length === 0) return {};
     const result = await createAdminClient()
       .from("scan_pages")
-      .select("scan_id, page_index, status, doc_type, error")
+      .select("scan_id, page_index, status, doc_type, error, image_url, created_at")
       .in("scan_id", validIds)
       .order("page_index", { ascending: true });
     if (result.error && isMissingSchemaError({ code: result.error.code || result.status })) return {};
@@ -669,6 +707,8 @@ export const supabaseDatabase: DatabaseService = {
       status: ScanPageSummary["status"];
       doc_type: string | null;
       error: string | null;
+      image_url: string | null;
+      created_at: string;
     }>) {
       const list = out[row.scan_id] ?? [];
       list.push({
@@ -676,6 +716,7 @@ export const supabaseDatabase: DatabaseService = {
         status: row.status,
         doc_type: row.doc_type,
         error: row.error,
+        ...(isPhotoGone({ imageUrl: row.image_url, createdAt: row.created_at }) ? { photo_deleted: true } : {}),
       });
       out[row.scan_id] = list;
     }

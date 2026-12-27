@@ -3,7 +3,7 @@
 import { Button } from "@/components/design/Button";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
-import { CROSS, LOCK, SEND_PLANE, TICK } from "@/components/design/icons";
+import { CROSS, LOCK, SEND_PLANE, TICK, TRASH } from "@/components/design/icons";
 import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
 import { useDeleteEverything } from "../_components/use-delete-everything";
@@ -12,6 +12,7 @@ const words = TEXT.privacy;
 
 const PROMISES = [
   { icon: LOCK, ...words.promises.photo },
+  { icon: TRASH, ...words.promises.kept },
   { icon: SEND_PLANE, ...words.promises.audio },
   { icon: TICK, ...words.promises.written },
   { icon: CROSS, ...words.promises.dose },
