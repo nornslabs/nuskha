@@ -74,8 +74,7 @@ describe("voice agent medicine info enrichment", () => {
     expect(vars.medicines).toContain("nausea");
     expect(vars.medicines).toContain("high blood pressure");
     expect(vars.medicines).toContain("dizziness");
-    expect(vars.medicine_info).toContain("fever, pain");
-    expect(vars.medicine_info).toContain("high blood pressure");
+    expect("medicine_info" in vars).toBe(false);
     spy.mockRestore();
   });
 

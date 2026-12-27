@@ -278,7 +278,7 @@ export async function placePatientCall(
     throw new CallWorkflowError("no_consent");
   }
 
-  const { medicinesText, medicineInfoText } = await enrichMedicinesForCall(
+  const { medicinesText } = await enrichMedicinesForCall(
     prescription.medicines,
     prescription.language,
   );
@@ -296,7 +296,6 @@ export async function placePatientCall(
       patient_name: prescription.person ?? "Patient",
       person: prescription.person ?? "Patient",
       medicines: medicinesText,
-      ...(medicineInfoText ? { medicine_info: medicineInfoText } : {}),
       family_relation: prescription.person ?? "Patient",
       escalation_armed: familyArmed ? "true" : "false",
       safety_line: safetyLine,
