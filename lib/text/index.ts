@@ -11,6 +11,7 @@ import { errors } from "./errors";
 import { health } from "./health";
 import { header, home } from "./home";
 import { install } from "./install";
+import { landing } from "./landing";
 import { language } from "./language";
 import { explanation, medicine, medicines, panel } from "./medicines";
 import { notPrescription, notPrescriptionStatus } from "./not-prescription";
@@ -39,6 +40,7 @@ export const TEXT = {
   health,
   home,
   install,
+  landing,
   language,
   medicine,
   medicines,

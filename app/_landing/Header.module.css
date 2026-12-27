@@ -1,0 +1,52 @@
+.header {
+  display: flex;
+  align-items: center;
+  height: calc(76px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+/* The two ends take equal space, so the links sit in the middle. */
+.end {
+  flex: 1;
+  display: flex;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.links {
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.signIn {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-left: auto;
+  padding-inline: 20px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--color-card) 80%, transparent);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+@media (width < 45rem) {
+  .links {
+    display: none;
+  }
+}

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { classNames } from "@/lib/design/class-names";
-import { doseUnit, formatAmount, shownBoxes } from "@/lib/design/medicine-lines";
+import { doseLabel, doseUnit, formatAmount, shownBoxes } from "@/lib/design/medicine-lines";
 import { useReducedMotion } from "@/lib/design/motion";
 import { usePageHidden } from "@/lib/design/page-hidden";
 import { setTextSize, TEXT_SIZES, useTextSize } from "@/lib/design/text-size";
@@ -23,6 +23,15 @@ describe("amounts and units", () => {
   test.each([["Tab.", "tablet"], ["tablets", "tablet"], ["CAP", "capsule"], ["Syrup", "dose"]])(
     "names the form %s as %s",
     (form, unit) => expect(doseUnit({ form: ok(form) } as Medicine)).toBe(unit),
+  );
+
+  test.each([
+    ["morning", 1, "tablet", "Morning, 1 tablet"],
+    ["night", 2, "capsule", "Night, 2 capsules"],
+    ["morning", 0.5, "tablet", "Morning, ½ tablet"],
+    ["noon", 0, "dose", "Noon, none"],
+  ] as const)("reads out %s with %s %s as %s", (time, amount, unit, label) =>
+    expect(doseLabel(time, amount, unit)).toBe(label),
   );
 
   test("does not name a form it is not sure of", () => {

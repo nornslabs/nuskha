@@ -49,7 +49,7 @@ pnpm db:migrate      # apply pending Supabase migrations
 ## Project layout
 
 ```text
-app/            Next.js App Router pages (/app, /conversations, /login, /s/[token], /health) and API routes
+app/            Next.js App Router pages (/, /app, /conversations, /login, /s/[token], /health) and API routes
 lib/sarvam/     Sarvam AI clients (gate, extract, explain, ask, TTS, STT, Voice Agents)
 lib/services/   Supabase Postgres + Vercel Blob service implementations and types
 lib/fakes/      In-memory fakes for tests and local offline development

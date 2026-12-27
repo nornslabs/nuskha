@@ -21,7 +21,7 @@ Each spec mirrors a GitHub issue: phase N is issue #N+1, and the product rules a
 | 8 | [All screens and install](08-responsive-and-pwa.md) | Tablet and large-screen layouts, installable, works offline | 3, 7 | Dec 28 |
 | 9 | [Calling](09-calling.md) (stretch) | A phone call that reads the medicines and alerts family | 5, 7 | Dec 28 |
 | 10 | [Quality and launch](10-quality-and-launch.md) | Measured accuracy, safety tests, demo and submission | 3–7 | Starts Dec 26, ends Dec 30 |
-| 11 | [Landing page](11-landing-page.md) | Brief only. The design comes next | 2, 10 | After the product |
+| 11 | [Landing page](11-landing-page.md) | A public page at `/` that explains Nuskha and leads to the app. Design approved: `docs/design/landing` | 2, 8 | After the product |
 | 12 | [Agent and memory (V2)](12-agent-and-memory.md) | Tool-using chat agent, openFDA lookup, history comparison, and opt-in memory | 5–7 | Dec 27–28 |
 
 **Two people:** one takes 4, 5, 6 and 9. The other takes 2, 3, 7 and 8. Phases 3 and 4 run side by side because phase 3 uses sample data.

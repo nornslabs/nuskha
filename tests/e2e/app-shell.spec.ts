@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("a visitor opening / lands on the app home", async ({ page }) => {
-  await page.goto("/");
+test("/app opens the app home", async ({ page }) => {
+  // A returning patient: without a chosen language the app asks for one first.
+  await page.request.put("/api/prefs", { data: { language: "en-IN" } });
+  await page.goto("/app");
 
   await expect(page).toHaveURL("/app");
   await expect(page).toHaveTitle("Nuskha");

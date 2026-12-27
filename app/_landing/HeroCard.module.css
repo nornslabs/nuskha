@@ -1,0 +1,113 @@
+.card {
+  width: 362px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-card);
+  box-shadow:
+    0 0 0 1px var(--color-hairline),
+    0 2px 4px color-mix(in srgb, var(--shadow) 6%, transparent),
+    0 40px 70px -28px color-mix(in srgb, var(--shadow) 42%, transparent);
+}
+.paper {
+  container-type: inline-size;
+  padding: 17px 20px 16px;
+  /* Between the page and a white card. */
+  background: color-mix(in srgb, var(--color-card), var(--color-page));
+}
+.onPaper {
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--color-ink-secondary);
+}
+.handwriting {
+  font-family: var(--font-paper);
+  font-size: 23px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+/* Narrower than the approved phone: the longest sample line, Pantoprazole's, just fits inside the padding. */
+@media (width < 390px) {
+  .handwriting {
+    font-size: 7.15cqi;
+  }
+}
+.part {
+  padding: 16px 20px 15px;
+  border-top: 1px solid var(--color-hairline);
+}
+.meaning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+}
+.strength {
+  font-weight: 400;
+  color: var(--color-ink-secondary);
+}
+.how {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-ink-secondary);
+}
+.days {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.times {
+  display: flex;
+  gap: 9px;
+}
+.time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--color-ink-secondary);
+}
+.dot {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--color-dot-empty);
+}
+.dot[data-dot="filled"] {
+  background: var(--color-coral);
+}
+/* Kept for the dotted voice wave (#227). */
+.wave {
+  height: 42px;
+}
+.spoken {
+  min-height: 40px;
+  margin-top: 7px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 13px 17px;
+  font-size: 14px;
+  line-height: 17px;
+}
+.question {
+  align-self: flex-end;
+  padding: 7px 13px;
+  border-radius: 15px;
+  background: var(--color-tint);
+  font-size: 13.5px;
+}
+.answer {
+  font-weight: 500;
+}

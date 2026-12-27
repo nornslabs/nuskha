@@ -31,7 +31,8 @@
    * and `large:` from 1100. Under 720 is the phone. A CSS module or a script
    * cannot read these, so change them together with:
    * app/app/_components/use-min-width.ts, components/design/Haze.module.css,
-   * components/design/Sheet.module.css.
+   * components/design/Sheet.module.css, app/_landing/*.module.css.
+   * The landing page has one more of its own, at 960 (60rem).
    */
   --breakpoint-tablet: 45rem;
   --breakpoint-large: 68.75rem;

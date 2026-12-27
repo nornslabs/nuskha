@@ -1,0 +1,70 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  min-height: 590px;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.headline {
+  font-size: clamp(40px, 4.1vw, 58px);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.text {
+  max-width: 380px;
+  font-size: 17px;
+  line-height: 1.5;
+  /* On the glow, so darker than other text. */
+  color: color-mix(in srgb, var(--color-ink) 82%, var(--color-page));
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.seeExample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 46px;
+  padding-inline: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.note {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+/* Tall enough for the open card, so the card can fold without moving the page. */
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 590px;
+}
+
+@media (width < 60rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 44px;
+  }
+  .stage {
+    height: 560px;
+  }
+}
+@media (width < 45rem) {
+  .hero {
+    padding-top: 28px;
+  }
+  .stage {
+    height: 520px;
+  }
+}
