@@ -11,6 +11,13 @@ export const saved = {
   kept: "Prescriptions stay in your account until you delete them. Clearing phone or browser storage does not remove them.",
   settings: "Settings",
   privacy: "Privacy",
+  rename: "Rename",
+  renameOne: (name: string) => `Rename ${name}`,
+  renameTitle: "Rename prescription",
+  renameLabel: "Name",
+  renamePlaceholder: "e.g. Mom's BP tablets",
+  renameSave: "Save",
+  renameCancel: "Cancel",
   // Deleting, which is always asked about first (R3.9).
   delete: "Delete",
   deleteOne: (name: string, when: string) => `Delete ${name}, ${when}`,

@@ -2,15 +2,16 @@
 
 // What the screens about one prescription share: its header, the safety line and
 // the message box, and which prescription they show.
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { IconButton } from "@/components/design/IconButton";
-import { CHEVRON_LEFT, SLIDERS } from "@/components/design/icons";
+import { CHEVRON_LEFT, PENCIL, SLIDERS } from "@/components/design/icons";
 import { goToStart, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
+import { RenamePrescriptionSheet } from "../saved/RenamePrescriptionSheet";
 import { useLanguageChange } from "../use-language-change";
 import { useText } from "../use-text";
 import { CallCards } from "./CallCards";
@@ -34,6 +35,8 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
   const tools = useSheet("tools");
   const change = useLanguageChange();
   const currentLanguage = entry.data.prescription?.language ?? flow.language;
+  const [renameOpen, setRenameOpen] = useState(false);
+  const canRename = Boolean(shown.scan && !entry.data.prescription);
 
   return (
     <>
@@ -41,11 +44,31 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         <IconButton variant="text" className="size-12!" label={t.back} onClick={onBack}>
           <Icon d={CHEVRON_LEFT} />
         </IconButton>
-        <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? t.appName}</span>
+        {canRename ? (
+          <button
+            type="button"
+            onClick={() => setRenameOpen(true)}
+            aria-label={t.saved.renameOne(shown.person ?? t.saved.unnamed)}
+            className="flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 py-1 text-center text-medicine hover:bg-card"
+          >
+            <span className="truncate">{shown.person ?? t.appName}</span>
+            <Icon d={PENCIL} className="size-4 shrink-0 text-ink-secondary" />
+          </button>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? t.appName}</span>
+        )}
         <IconButton variant="text" className="size-12!" label={t.medicines.tools} onClick={() => tools.show()}>
           <Icon d={SLIDERS} />
         </IconButton>
       </header>
+      <RenamePrescriptionSheet
+        open={renameOpen}
+        initialName={shown.person ?? ""}
+        onClose={() => setRenameOpen(false)}
+        onSave={(nextName) => {
+          if (shown.scan) flow.renameSaved(shown.scan.id, nextName, true);
+        }}
+      />
       <ToolsSheet
         open={tools.open}
         onClose={tools.close}
@@ -56,9 +79,7 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         safetyLine={shown.safetyLine || t.safetyLine}
         language={currentLanguage}
         onLanguageChange={(next) => {
-          // useLanguageChange closes the sheet via closeSheetThen when re-explaining.
-          // Only close here when no re-explain sheet transition happens.
-          if (!flow.explanation || entry.data.prescription) tools.close();
+          tools.close();
           change(next);
         }}
       />

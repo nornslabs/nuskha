@@ -4,13 +4,14 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/design/Button";
 import { Icon } from "@/components/design/Icon";
-import { ADD, CLOCK, LOCK, SLIDERS, TRASH } from "@/components/design/icons";
+import { ADD, CLOCK, LOCK, PENCIL, SLIDERS, TRASH } from "@/components/design/icons";
 import type { SavedPrescription } from "@/lib/records";
 import { classNames } from "@/lib/design/class-names";
 import { goToStart, navigate } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useApp } from "./app-context";
 import { DeleteConfirm } from "./DeleteConfirm";
+import { RenamePrescriptionSheet } from "./saved/RenamePrescriptionSheet";
 import { savedName } from "./saved/SavedRow";
 import { useSavedList } from "./saved/use-saved-list";
 import { useText } from "./use-text";
@@ -37,6 +38,7 @@ function SavedPrescriptions() {
   const [now] = useState(() => new Date());
   const { list, open, remove } = useSavedList(now);
   const [confirmDelete, setConfirmDelete] = useState<SavedPrescription | null>(null);
+  const [renaming, setRenaming] = useState<SavedPrescription | null>(null);
   const titleId = useId();
   const shownId = ABOUT_ONE.includes(entry.screen) ? (entry.data.prescription?.id ?? flow.scan?.id) : undefined;
   const newestFirst = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -73,6 +75,14 @@ function SavedPrescriptions() {
               </button>
               <button
                 type="button"
+                aria-label={t.saved.renameOne(name)}
+                onClick={() => setRenaming(prescription)}
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-card hover:text-ink"
+              >
+                <Icon d={PENCIL} />
+              </button>
+              <button
+                type="button"
                 aria-label={`${t.saved.delete} ${name}`}
                 onClick={() => setConfirmDelete(prescription)}
                 className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-card hover:text-ink"
@@ -83,6 +93,14 @@ function SavedPrescriptions() {
           );
         })}
       </ul>
+      <RenamePrescriptionSheet
+        open={renaming !== null}
+        initialName={renaming?.person ?? ""}
+        onClose={() => setRenaming(null)}
+        onSave={(nextName) => {
+          if (renaming) flow.renameSaved(renaming.id, nextName, true);
+        }}
+      />
       <DeleteConfirm
         open={confirmDelete !== null}
         title={t.saved.deleteOneTitle}
