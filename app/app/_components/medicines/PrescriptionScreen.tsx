@@ -7,12 +7,12 @@ import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { IconButton } from "@/components/design/IconButton";
 import { CHEVRON_LEFT, SLIDERS } from "@/components/design/icons";
-import { TEXT } from "@/lib/text";
 import { goToStart, useSheet } from "../../_nav/navigation";
 import Home from "../../_screens/home";
 import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
 import { useLanguageChange } from "../use-language-change";
+import { useText } from "../use-text";
 import { CallCards } from "./CallCards";
 import { CareActivityCard } from "./CareActivityCard";
 import { fromReal, fromSample, type Shown } from "./shown";
@@ -30,6 +30,7 @@ type FrameProps = {
 
 function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
   const { entry, flow } = useApp();
+  const t = useText();
   const tools = useSheet("tools");
   const change = useLanguageChange();
   const currentLanguage = entry.data.prescription?.language ?? flow.language;
@@ -37,11 +38,11 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
   return (
     <>
       <header className="sticky top-0 z-20 flex items-center bg-page px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1">
-        <IconButton variant="text" className="size-12!" label={TEXT.back} onClick={onBack}>
+        <IconButton variant="text" className="size-12!" label={t.back} onClick={onBack}>
           <Icon d={CHEVRON_LEFT} />
         </IconButton>
-        <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? TEXT.appName}</span>
-        <IconButton variant="text" className="size-12!" label={TEXT.medicines.tools} onClick={() => tools.show()}>
+        <span className="min-w-0 flex-1 truncate text-center text-medicine">{shown.person ?? t.appName}</span>
+        <IconButton variant="text" className="size-12!" label={t.medicines.tools} onClick={() => tools.show()}>
           <Icon d={SLIDERS} />
         </IconButton>
       </header>
@@ -52,10 +53,12 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         conversationKey={shown.conversation}
         medicines={shown.medicines}
         person={shown.person}
-        safetyLine={shown.safetyLine || TEXT.safetyLine}
+        safetyLine={shown.safetyLine || t.safetyLine}
         language={currentLanguage}
         onLanguageChange={(next) => {
-          if (!entry.data.prescription) tools.close();
+          // useLanguageChange closes the sheet via closeSheetThen when re-explaining.
+          // Only close here when no re-explain sheet transition happens.
+          if (!flow.explanation || entry.data.prescription) tools.close();
           change(next);
         }}
       />
