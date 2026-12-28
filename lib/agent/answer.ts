@@ -11,6 +11,7 @@ import { lookupTool } from "./lookup";
 import { AGENT_BUDGET_MS, runAgent } from "./loop";
 import { createMemoryTools, loadMemoryContext, type MemoryState } from "./memory";
 import { asksForInformation, asksForSchedule } from "./questions";
+import { answerTimeOfDay } from "./time-of-day";
 import type { AgentReply } from "./tools";
 
 /** With it off, the V1 path answers every question. */
@@ -44,6 +45,8 @@ export async function answerWithAgent(
   onProgress: (progress: AskProgress) => void = () => {},
 ): Promise<CheckedAnswer | null> {
   if (isDirectLlmEnabled()) return answerWithLlm(input);
+  const directSchedule = answerTimeOfDay(input.question, input.medicines, input.language);
+  if (directSchedule) return directSchedule;
   let isLookingUp = false;
   let isOver = false;
   const tell = (progress: AskProgress) => {
