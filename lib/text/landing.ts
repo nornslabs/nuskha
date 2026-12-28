@@ -1,6 +1,6 @@
 // The landing page at /.
 export const landing = {
-  title: "Nuskha — Read aloud in your language, called to any phone",
+  title: "Nuskha: Read aloud in your language, called to any phone",
   pictureAlt: "Nuskha: your prescription explained aloud in your language, with daily calls to any keypad phone.",
   header: {
     links: "Page sections",
@@ -11,7 +11,7 @@ export const landing = {
   install: "Install app",
   hero: {
     headline: "Your prescription, spoken aloud.",
-    text: "A voice-first app for every home. Scan once to hear every medicine in your language — and send daily reminder calls to any basic keypad phone.",
+    text: "A voice-first app for every home. Scan once to hear every medicine in your language, and send daily reminder calls to any basic keypad phone.",
     seeExample: "See an example",
     note: "Works on smartphones, computers, and keypad phones. No app store needed.",
     card: "Example: one line of a prescription, explained",
@@ -25,13 +25,13 @@ export const landing = {
   languages: "Languages",
   example: {
     headline: ["Three lines of handwriting.", "Thirty days of medicine."],
-    text: "Voice-first from the first tap. One dot for each tablet, spoken aloud in 11 Indian languages — with daily reminder calls that work on any keypad phone. When something isn't clear, Nuskha tells you. It never guesses.",
+    text: "Voice-first from the first tap. One dot for each tablet, spoken aloud in 11 Indian languages, with daily reminder calls that work on any keypad phone. When something isn't clear, Nuskha tells you. It never guesses.",
     day: "Day",
     daysNotClear: "Days not clear. Ask your pharmacist.",
   },
   how: {
     headline: ["Touch a word.", "Hear what it means."],
-    text: "Pick anything on the paper and Nuskha reads out the plain version in your language. No smartphone needed for your parents' daily calls — Nuskha rings any keypad phone.",
+    text: "Pick anything on the paper and Nuskha reads out the plain version in your language. No smartphone needed for your parents' daily calls. Nuskha rings any keypad phone.",
     paper: "The prescription, as written",
     daysNotClear: "Days not clear",
   },
@@ -72,12 +72,12 @@ export const landing = {
   },
   facts: [
     { fact: "Keypad phone", detail: "Voice reminder & family alert calls work on any basic phone" },
-    { fact: "Voice-first", detail: "Spoken aloud in 11 Indian languages — no reading required" },
+    { fact: "Voice-first", detail: "Spoken aloud in 11 Indian languages, no reading required" },
     { fact: "24 hours", detail: "Then your photo is deleted" },
     { fact: "Family", detail: "Send the audio home & stay updated on missed doses" },
   ],
   keep: {
     headline: "Made for your phone. Built to reach theirs.",
-    text: "Install Nuskha on your smartphone or computer to scan and share. Parents answer daily voice reminders on any keypad phone — no internet or app needed on their side.",
+    text: "Install Nuskha on your smartphone or computer to scan and share. Parents answer daily voice reminders on any keypad phone, with no internet or app needed on their side.",
   },
 } as const;
