@@ -1,10 +1,12 @@
-// Deterministic answer for "what should I take in the morning/noon/night?" questions.
-// Smaller chat models misread 1-0-1/1-0-0 schedules even with pre-computed hints, so
-// pure time-of-day schedule lookups are answered directly from the prescription record.
+// Deterministic answer for "what/how many should I take in the morning/noon/night?"
+// and strict refusal for "may I take two pills at night?" questions.
+import { askCopy } from "@/lib/answer/copy";
 import { sourceLines } from "@/lib/answer/grounding";
+import { formatAmount } from "@/lib/design/medicine-lines";
 import type { Language, Medicine } from "@/lib/records";
 import type { CheckedAnswer } from "./check";
 import { paperParts, scheduleOf, timesNamed } from "./paper";
+import { medicinesAsked } from "./question-medicine";
 import { asksForInformation, asksPermission, asksToChange } from "./questions";
 
 const SLOT_NAMES = ["morning", "noon", "night"] as const;
@@ -20,6 +22,30 @@ const ROMANIZED_SLOTS: readonly [RegExp, RegExp, RegExp] = [
 // Exclude tool/action requests and reading logs so only schedule questions are intercepted.
 const NON_SCHEDULE_INTENT =
   /\b(?:remind\w*|alarm|refill|reorder|run out|ran out|empty|book|lab|blood test|price|cost|cheap|generic|call|phone|ring|side[- ]?effect|sugar|glucose|bp|blood pressure|weight|reading|log|record|save|remember|allergy|allergies|instead|swap|replace|shift|move)\b|রিমাইন্ডার|অ্যালার্ম|রিফিল|দাম|কল|ফোন|সুগার|প্রেসার|रिमाइंडर|अलार्म|रिफिल|कीमत|दाम|कॉल|फोन|शुगर|बीपी|நினைவூட்ட|விலை|அழை|சர்க்கரை/iu;
+
+// Matches extra/higher-dose permission asks in English and common Romanized/native phrasings.
+const EXCESS_DOSE_PATTERN =
+  /\b(?:double|twice as much|extra|more than|two|three|four|2|3|4)\s*(?:pills?|tabs?|tablets?|caps?|capsules?|doses?|ta|ti|goli|goliyan|khawa|khabo|nebo|khai|lu|le)?\b|দুইটা|দুটি|দুটো|বেশি|ডাবল|दो\s*गोली|ज़्यादा|ज्यादा|डबल|இரண்டு\s*மாத்திரை/iu;
+
+const PERMISSION_OR_CHANGE =
+  /\b(?:can i|may i|should i|could i|is it ok\w*|safe to|allowed to|khabo ki|nebo ki|khete pari|nite pari|le sakta|le sakti|khau kya|khaun)\b|পারি\s*কি|খেতে\s*পারি|নিতে\s*পারি|सकता\s*हूँ|सकती\s*हूँ|ले\s*लूँ|முடியுமா|எடுக்கலாமா/iu;
+
+const WORD_NUMBERS: Readonly<Record<string, number>> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  double: 2,
+  "এক": 1,
+  "দুই": 2,
+  "দুইটা": 2,
+  "দুটি": 2,
+  "দুটো": 2,
+  "दो": 2,
+  "तीन": 3,
+  "இரண்டு": 2,
+};
 
 const NO_MEDICINE_AT: Record<Language, Record<TimeSlot, string>> = {
   "en-IN": {
@@ -85,7 +111,7 @@ const CHECK_WITH_PHARMACIST: Record<Language, string> = {
   "hi-IN": "पुष्टि के लिए अपने डॉक्टर या फार्मासिस्ट से पूछें।",
   "ta-IN": "சந்தேகம் இருந்தால் உங்கள் மருத்துவர் அல்லது மருந்தாளரிடம் உறுதிசெய்யுங்கள்.",
   "mr-IN": "खात्री करण्यासाठी तुमच्या डॉक्टर किंवा फार्मासिस्टला विचारा.",
-  "te-IN": "సందేహం ఉంటే మీ డాక్టర్ లేదా ఫార్మసిస్ట్‌ని సంప్రదించండి.",
+  "te-IN": "సందేహం ఉంటే మీ డాక్టర్ లేదా ఫार्మసిస్ట్‌ని సంప్రదించండి.",
   "kn-IN": "ಸಂದೇಹವಿದ್ದರೆ ನಿಮ್ಮ ವೈದ್ಯರು ಅಥವಾ ಔಷಧಿಕಾರರೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
   "gu-IN": "ખાતરી કરવા માટે તમારા ડૉક્ટર અથવા ફાર્માસિસ્ટને પૂછો.",
   "pa-IN": "ਪੁਸ਼ਟੀ ਲਈ ਆਪਣੇ ਡਾਕਟਰ ਜਾਂ ਫਾਰਮਾਸਿਸਟ ਨਾਲ ਗੱਲ ਕਰੋ।",
@@ -107,6 +133,104 @@ const UNCLEAR_NOTE: Record<Language, (names: string) => string> = {
   "od-IN": (names) => `ଏହି ଔଷଧଗୁଡ଼ିକର ସମୟ ସ୍ପଷ୍ଟ ନୁହେଁ କିମ୍ବା ଆବଶ୍ୟକ ହେଲେ ନେବାକୁ ହେବ: ${names}।`,
 };
 
+function labelOf(medicine: Medicine): string {
+  return [medicine.name.value, medicine.strength.value].filter(Boolean).join(" ").trim() || "this medicine";
+}
+
+function unitOf(medicine: Medicine, amount: number): string {
+  const form = medicine.form.state === "ok" ? medicine.form.value?.trim().toLowerCase() : null;
+  const base = form === "tablet" ? "tablet" : form === "capsule" ? "capsule" : "dose";
+  return amount === 1 ? base : `${base}s`;
+}
+
+function breakdownParts(
+  amounts: readonly [number, number, number],
+  language: Language,
+): string {
+  const names = askCopy(language).timesOfDay;
+  return amounts
+    .flatMap((count, idx) => (count > 0 ? [`${formatAmount(count)} (${names[idx]})`] : []))
+    .join(", ");
+}
+
+function formatSingleSlotAnswer(
+  medicine: Medicine,
+  amounts: readonly [number, number, number],
+  slot: TimeSlot,
+  language: Language,
+): string {
+  const name = labelOf(medicine);
+  const pattern = `${formatAmount(amounts[0])}-${formatAmount(amounts[1])}-${formatAmount(amounts[2])}`;
+  const slotName = askCopy(language).timesOfDay[slot];
+  const slotCount = amounts[slot];
+  const countText = formatAmount(slotCount);
+  const breakdown = breakdownParts(amounts, language);
+
+  if (slotCount === 0) {
+    if (language === "bn-IN") {
+      return `আপনার প্রেসক্রিপশন অনুযায়ী ${name} (${pattern}) ${slotName}ে নির্ধারিত নেই (মোট: ${breakdown})।`;
+    }
+    if (language === "hi-IN") {
+      return `आपके पर्चे के अनुसार ${name} (${pattern}) ${slotName} में नहीं लेनी है (${breakdown})।`;
+    }
+    return `Your prescription says ${name} (${pattern}: ${breakdown}) is not scheduled for the ${slotName}.`;
+  }
+
+  if (language === "bn-IN") {
+    return `আপনার প্রেসক্রিপশন অনুযায়ী ${name}-এর ডোজ ${pattern} (${breakdown}), তাই ${slotName}ে ${countText}টি নেবেন।`;
+  }
+  if (language === "hi-IN") {
+    return `आपके पर्चे के अनुसार ${name} की खुराक ${pattern} (${breakdown}) है, इसलिए ${slotName} में ${countText} लें।`;
+  }
+  const unit = unitOf(medicine, slotCount);
+  return `Your prescription says ${name} is ${pattern} (${breakdown}), so take ${countText} ${unit} at ${slotName}.`;
+}
+
+function formatExcessDoseRefusal(
+  medicine: Medicine,
+  amounts: readonly [number, number, number],
+  slot: TimeSlot,
+  language: Language,
+): string {
+  const name = labelOf(medicine);
+  const pattern = `${formatAmount(amounts[0])}-${formatAmount(amounts[1])}-${formatAmount(amounts[2])}`;
+  const slotName = askCopy(language).timesOfDay[slot];
+  const slotCount = amounts[slot];
+  const countText = formatAmount(slotCount);
+  const breakdown = breakdownParts(amounts, language);
+
+  if (language === "bn-IN") {
+    return `না, ${slotName}ে ${countText}টির বেশি ${name} নেবেন না। আপনার প্রেসক্রিপশন অনুযায়ী ${pattern} (${breakdown}) লেখা আছে। নিশ্চিত হতে আপনার ডাক্তার বা ফার্মাসিস্টের সাথে কথা বলুন।`;
+  }
+  if (language === "hi-IN") {
+    return `नहीं, ${slotName} में ${countText} से ज़्यादा ${name} न लें। आपके पर्चे में ${pattern} (${breakdown}) लिखा है। पुष्टि के लिए अपने डॉक्टर या फार्मासिस्ट से पूछें।`;
+  }
+  const unit = unitOf(medicine, slotCount);
+  return `No, do not take more than ${countText} ${unit} of ${name} at ${slotName}. Your prescription says ${pattern} (${breakdown}). Please confirm with your doctor or pharmacist.`;
+}
+
+function requestedAmount(question: string): number | null {
+  const lowered = question.toLowerCase();
+  if (/\bdouble\b|ডাবল|डबल/iu.test(lowered)) return 2;
+  const digitMatch = lowered.match(/\b([2-9])\b/);
+  if (digitMatch) return Number(digitMatch[1]);
+  for (const [word, value] of Object.entries(WORD_NUMBERS)) {
+    if (value >= 2 && new RegExp(`(?:^|[^\\p{L}])${word}(?:$|[^\\p{L}])`, "iu").test(lowered)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function singleSlotFrom(question: string): TimeSlot | null {
+  const native = timesNamed(question);
+  const matched: TimeSlot[] = [];
+  for (const slot of [0, 1, 2] as const) {
+    if (native[slot] || ROMANIZED_SLOTS[slot].test(question)) matched.push(slot);
+  }
+  return matched.length === 1 ? matched[0] : null;
+}
+
 /** Returns the single asked time slot (0=morning, 1=noon, 2=night), or null if ambiguous or not a time-of-day question. */
 export function askedTimeSlot(question: string): TimeSlot | null {
   const normalized = question.normalize("NFC");
@@ -118,12 +242,44 @@ export function askedTimeSlot(question: string): TimeSlot | null {
   ) {
     return null;
   }
-  const native = timesNamed(normalized);
-  const matched: TimeSlot[] = [];
-  for (const slot of [0, 1, 2] as const) {
-    if (native[slot] || ROMANIZED_SLOTS[slot].test(normalized)) matched.push(slot);
-  }
-  return matched.length === 1 ? matched[0] : null;
+  return singleSlotFrom(normalized);
+}
+
+/** Deterministic strict refusal when asking to take more than the written dose at a time of day. */
+function answerExcessDose(
+  question: string,
+  medicines: Medicine[],
+  language: Language,
+): CheckedAnswer | null {
+  const normalized = question.normalize("NFC");
+  if (NON_SCHEDULE_INTENT.test(normalized)) return null;
+  const isPermission = asksPermission(normalized) || asksToChange(normalized) || PERMISSION_OR_CHANGE.test(normalized);
+  if (!isPermission) return null;
+  if (!EXCESS_DOSE_PATTERN.test(normalized)) return null;
+
+  const slot = singleSlotFrom(normalized);
+  if (slot === null) return null;
+
+  const asked = requestedAmount(normalized);
+  const { named } = medicinesAsked(normalized, medicines);
+  const targetIndex = named.length === 1 ? named[0] : medicines.length === 1 ? 0 : null;
+  if (targetIndex === null) return null;
+
+  const medicine = medicines[targetIndex];
+  const { amounts } = scheduleOf(medicine);
+  if (!amounts) return null;
+
+  const written = amounts[slot];
+  if (asked !== null && asked <= written) return null;
+
+  const text = formatExcessDoseRefusal(medicine, amounts, slot, language);
+  const sources = sourceLines(medicines, [targetIndex]) ?? [];
+  return {
+    kind: "refusal",
+    text,
+    sources,
+    parts: [{ source: "prescription", text, sources }],
+  };
 }
 
 /** Deterministic prescription answer for a single time-of-day question, or null to fall through to the LLM. */
@@ -133,13 +289,47 @@ export function answerTimeOfDay(
   language: Language,
 ): CheckedAnswer | null {
   if (!medicines.length) return null;
+
+  const excessRefusal = answerExcessDose(question, medicines, language);
+  if (excessRefusal) return excessRefusal;
+
   const slot = askedTimeSlot(question);
   if (slot === null) return null;
+
+  const { named } = medicinesAsked(question.normalize("NFC"), medicines);
+  const candidates = named.length > 0 ? named : medicines.map((_, index) => index);
+  const confirm = CHECK_WITH_PHARMACIST[language];
+
+  // Specific medicine named: answer only for that medicine with the explicit slot count and breakdown.
+  if (named.length === 1) {
+    const index = named[0];
+    const medicine = medicines[index];
+    const { amounts } = scheduleOf(medicine);
+    const sources = sourceLines(medicines, [index]) ?? [];
+    if (!amounts) {
+      const unclearText = `${UNCLEAR_NOTE[language](labelOf(medicine))} ${confirm}`;
+      return {
+        kind: "answer",
+        text: unclearText,
+        sources,
+        parts: [{ source: "prescription", text: unclearText, sources }],
+      };
+    }
+    const baseText = formatSingleSlotAnswer(medicine, amounts, slot, language);
+    const text = `${baseText} ${confirm}`;
+    return {
+      kind: "answer",
+      text,
+      sources,
+      parts: [{ source: "prescription", text: baseText, sources }],
+    };
+  }
 
   const matchingIndexes: number[] = [];
   const unclearNames: string[] = [];
 
-  medicines.forEach((medicine, index) => {
+  candidates.forEach((index) => {
+    const medicine = medicines[index];
     const { amounts } = scheduleOf(medicine);
     if (!amounts) {
       const label = [medicine.name.value, medicine.strength.value].filter(Boolean).join(" ").trim();
@@ -148,8 +338,6 @@ export function answerTimeOfDay(
     }
     if (amounts[slot] > 0) matchingIndexes.push(index);
   });
-
-  const confirm = CHECK_WITH_PHARMACIST[language];
 
   if (matchingIndexes.length > 0) {
     const parts = paperParts(medicines, matchingIndexes, language);
@@ -167,7 +355,7 @@ export function answerTimeOfDay(
   }
 
   // Never list medicines from other slots when the asked slot is empty.
-  const allSources = sourceLines(medicines, medicines.map((_, index) => index)) ?? [];
+  const allSources = sourceLines(medicines, candidates) ?? [];
   const text = [
     NO_MEDICINE_AT[language][slot],
     unclearNames.length ? UNCLEAR_NOTE[language](unclearNames.join(", ")) : "",

@@ -23,7 +23,7 @@ export const AGENT_TOOLS_PROMPT = [
   "- If they want the call at another time: set_reminder_time.",
   '- If they report a side effect: report_side_effect, then say "please contact your doctor".',
   "- If they want a blood test or a doctor visit: book_lab_test, confirm first.",
-  "- If they ask the price: check_price and read both prices.",
+  "- If they ask the price of one medicine or the total cost of the prescription (in any language or Romanized script): call check_price for each relevant medicine (never refuse with 'not on your prescription'), read both indicative brand and generic prices, sum brand and generic totals separately for multi-medicine cost questions, note any medicine without a price as unavailable, and remind them to confirm actual prices with their pharmacist. Do not suggest switching to a generic.",
   "- If they give a BP or sugar reading: log_reading.",
   "- If they mention chest pain, breathlessness, bleeding or fainting: escalate_emergency immediately, say to go to hospital, and end the call.",
   "Never give advice, never change a dose, never diagnose.",
@@ -83,7 +83,7 @@ const descriptions: Record<ToolName, string> = {
   set_reminder_time: "Update the user's active daily reminder call time (24-hour HH:MM).",
   report_side_effect: "Log a reported side effect for any medicine and notify the family. Always tell the patient to contact their doctor.",
   book_lab_test: "Book a lab test for a date (YYYY-MM-DD). Confirm with the patient before setting confirmed=true.",
-  check_price: "Look up indicative brand and generic prices for a medicine. Read both prices with no substitution advice.",
+  check_price: "Look up indicative brand and generic prices (Jan Aushadhi / NPPA) for a medicine. For total-cost questions, call once per medicine on the prescription, sum brand and generic totals separately, and never give substitution advice.",
   log_reading: "Log a blood pressure (bp) or blood sugar (sugar) reading.",
   escalate_emergency: "Escalate an emergency immediately, notify family, and instruct the patient to go to the nearest hospital or call an ambulance.",
 };
