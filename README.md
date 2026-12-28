@@ -1,192 +1,137 @@
 # Nuskha
 
-**Your prescription, said out loud in your language.**
+Read a prescription photo or PDF and hear what each medicine says in 11 Indian languages, with grounded follow-up Q&A, family audio sharing, and keypad-phone reminder calls.
 
-Point your phone at a prescription. Nuskha checks that it is a real prescription, reads it, and explains what to take, when, and for how many days, in text and voice, in the language you speak at home. Ask follow-up questions by voice or text, share the same audio with family, and schedule daily reminder calls.
-
-Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026.
-
----
+- Demo video: TODO (add link after recording)
+- Live URL: TODO (add deployed Vercel URL)
 
 ## The problem
 
-In India, a consultation ends with a piece of paper. It is written in English, the dose is in shorthand (`1-0-1`, `BD`, `TDS`, `SOS`), and it is in handwriting a pharmacist decodes in seconds and a patient cannot decode at all.
+In India, prescriptions are usually written in English using shorthand such as `1-0-1`, `BD`, `TDS`, `HS`, and `SOS`, often in handwriting that patients cannot read. According to the 2011 Census figure cited in this repository's design notes, about 128 million Indians (10.6%) report speaking English, which leaves most patients trying to follow written English dosage instructions without reading them clearly.
 
-The 2011 Census recorded about 128 million Indians who report English, roughly 10.6% of the country. That is the count for *speaking* it, not for reading a handwritten prescription at a pharmacy counter. The other nine in ten are handed an instruction in a language they do not read.
+When an instruction is misread, common mistakes follow: an antibiotic course ends early, a twice-daily tablet is taken once, or an `SOS` tablet is taken daily. Nuskha treats this as a language and format problem rather than a medical knowledge problem, reading only what is printed on the paper and speaking it alongside the text.
 
-What goes wrong when the instruction is not understood is quiet and ordinary: an antibiotic course stops on day three because the fever broke; a twice-daily tablet is taken once; an `SOS` tablet is taken every day because it sits on the same list as the rest.
+## What it does
 
-None of this is a knowledge problem. The instruction already exists on the paper in the patient's hand. It is a language and format problem. Everything in Nuskha is spoken first, with text alongside it from the exact same sentence.
+- **Gate and multi-page read (`lib/scan/workflow.ts`, `lib/scan/gate.ts`, `lib/scan/merge.ts`):** Classifies each uploaded page with Document AI before extraction, skips non-prescription and mixed pages, deduplicates identical pages by SHA-256 hash (`MAX_PAGES = 5`), and extracts structured medicines with per-field confidence (`ok`, `check`, `missing`).
+- **Explain and speak (`lib/explain/workflow.ts`, `lib/voices.ts`, `lib/text/`):** Turns dosage shorthand into plain sentences and per-medicine audio clips across 11 Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`), with UI copy localized across the same 11 languages.
+- **Grounded Q&A and optional agent (`app/api/ask/route.ts`, `lib/answer/`, `lib/agent/`):** Answers spoken (`saaras:v4`) or typed (`app/app/_components/medicines/Composer.tsx`) questions from the prescription only, refusing unwritten dosage advice. With `NUSKHA_AGENT=1`, adds openFDA general medicine lookup (`lib/medicine-info/`), history comparison (`lib/agent/history.ts`), and memory APIs (`lib/agent/memory.ts`, `app/api/memory/`). With `NUSKHA_LLM_DIRECT=1`, enables a bounded tool loop (`lib/agent/llm-answer.ts`).
+- **Family audio share (`lib/share/workflow.ts`, `app/s/[token]/route.ts`):** Concatenates the intro, every medicine clip, and the safety line into one downloadable audio file behind a random token link that expires after 48 hours and serves audio only.
+- **Reminder calls and voice agent tools (`lib/calls/workflow.ts`, `lib/sarvam/voiceAgent.ts`, `lib/tools/registry.ts`):** Schedules daily reminder calls via `GET /api/cron/reminders` (every 5 minutes in `vercel.json`), places outbound patient and family escalation calls for basic keypad phones, and exposes 8 tool routes under `app/api/tools/` (`request_refill`, `record_purchase`, `set_reminder_time`, `report_side_effect`, `book_lab_test`, `check_price`, `log_reading`, `escalate_emergency`).
+- **Strip check, refill diff, and Care Hub (`lib/strip-check/workflow.ts`, `lib/scan/compare.ts`, `app/api/care/`):** Matches a blister strip photo against the current prescription, compares medicines across prescriptions in a conversation, and tracks schedule, call outcomes, side effects, and BP or blood sugar readings.
 
----
-
-## Architecture
-
-One Next.js App Router application. The browser handles camera/PDF capture, microphone recording, audio playback, and the mobile share sheet. Route handlers authenticate via Supabase Auth, orchestrate Sarvam APIs, and store state in Supabase Postgres (with RLS) and private Vercel Blob storage.
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph CLIENT["Client · Next.js App + PWA"]
-        C1["Photo or PDF<br/>1600 px long side"]
-        C2["Hold to talk<br/>or type"]
-        C3["Cards, audio<br/>and follow-up turns"]
-        C4["Phone share sheet<br/>+ reminder schedule"]
+    subgraph CLIENT["Client (Next.js App Router)"]
+        C1["Photo or PDF (up to 5 pages)"]
+        C2["Voice or text follow-up"]
+        C3["Medicine cards, audio, Care Hub"]
+        C4["Share sheet and reminder controls"]
     end
 
-    subgraph SERVER["Next.js Route Handlers · Node runtime"]
-        AUTH["Supabase Auth<br/>@supabase/ssr"]
-        G["Gate"]
-        E["Read · schema"]
-        N["Tidy + confidence<br/>ok · check · missing"]
-        X["Explain + check"]
-        V["Speak"]
-        ASK["Ask<br/>listen → answer → check → speak"]
-        SHR["Share<br/>join clips → m4a"]
-        CALL["Reminders + Calls<br/>cron · webhook · family alert"]
-        G --> E --> N --> X --> V
-        G -. "not a prescription" .-> R["stop<br/>nothing is read"]
+    subgraph SERVER["Next.js Route Handlers"]
+        AUTH["Supabase Auth (@supabase/ssr)"]
+        SCAN["POST /api/scan: gate, hash, extract, merge"]
+        EXP["Explain and speak per medicine"]
+        ASK["POST /api/ask: STT, answer, TTS"]
+        SHR["POST /api/scan/:id/share -> /s/:token"]
+        CALL["Cron, outbound calls, webhook, 8 tool routes"]
+        SCAN --> EXP
     end
 
-    subgraph MODELS["Sarvam APIs"]
-        M1["Document AI classify<br/>sarvam-vision-v1 extract"]
-        M2["sarvam-105b<br/>sarvam-105b-conversations"]
+    subgraph SARVAM["Sarvam APIs (lib/sarvam/)"]
+        M1["Document AI classify and sarvam-vision-v1 extract"]
+        M2["sarvam-105b and sarvam-105b-conversations"]
         M3["bulbul:v4-flash"]
         M4["saaras:v4"]
         M5["mayura:v1"]
-        M6["Sarvam Voice Agents<br/>patient & family calls"]
+        M6["Sarvam Voice Agents"]
     end
 
-    subgraph DATA["Data"]
-        D1[("Supabase Postgres (RLS)<br/>conversations · prescriptions · medicines<br/>scan_turns · share_links · reminders · call_attempts · prefs")]
-        D2[("Vercel Blob, private<br/>photo · clips · family audio")]
+    subgraph DATA["Storage"]
+        D1["Supabase Postgres with RLS"]
+        D2["Vercel Blob (private)"]
     end
 
-    CLIENT -->|"HTTPS"| SERVER
-    SERVER --> MODELS
+    CLIENT --> SERVER
+    SERVER --> SARVAM
     SERVER --> DATA
 ```
 
-### Scan and ask flow
+When a user uploads up to 5 images or PDFs to `POST /api/scan`, the server hashes each page to drop duplicates, runs Document AI classify to stop non-prescriptions or mixed pages, extracts medicines with `sarvam-vision-v1` against `config/extract-schema.json`, normalises fields with confidence flags (`lib/normalise.ts`, `lib/confidence.ts`), generates plain-language explanations with `sarvam-105b`, and synthesises one `bulbul:v4-flash` clip per medicine. Follow-up questions hit `POST /api/ask` (transcribed with `saaras:v4` when spoken), answered with `sarvam-105b-conversations` (or `sarvam-105b` when `NUSKHA_AGENT=1`), and spoken back from the same text. All data is scoped per user via Supabase Auth and Row-Level Security (`proxy.ts`, `supabase/migrations/20261231000000_auth_rls.sql`).
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant U as Patient
-    participant W as Web app
-    participant S as Route handlers
-    participant V as Sarvam APIs
-    participant D as Supabase / Blob
+## Built with Sarvam
 
-    U->>W: photograph prescription
-    W->>S: POST /api/scan (image, language, conversationId)
-    S->>D: save photo and prescription
-    S-->>W: scan id
-    loop every 2 s while queued/extracting
-        W->>S: GET /api/scan/:id
-        S->>V: gate, read, explain or speak
-        S->>D: save progress and clips
-        S-->>W: status and ready fields
-    end
-    W-->>U: cards, text first then audio
-    U->>W: tap to record, or type
-    W->>S: POST /api/ask
-    opt spoken question
-        S->>V: saaras:v4 (keyterms include medicine names)
-    end
-    S->>V: sarvam-105b-conversations (prescription medicines only)
-    S->>V: bulbul
-    S->>D: save turn in scan_turns
-    S-->>W: text + audio
-    W-->>U: answer or grounded refusal
-```
+Model IDs come from `lib/sarvam/calls.ts` and outbound call integration from `lib/sarvam/voiceAgent.ts`.
 
----
+| Product / operation | Model ID | Code location | Used for |
+|---|---|---|---|
+| Document AI classify | none sent (API takes no model param) | `lib/sarvam/calls.ts` (`startGate`) | Rejects pharmacy bills, lab reports, mixed, and non-prescription pages |
+| Document AI extract | `sarvam-vision-v1` | `lib/sarvam/calls.ts` (`startRead`), `lib/strip-check/workflow.ts` | Structured prescription extraction and strip-photo matching |
+| Chat (explain and agent) | `sarvam-105b` | `lib/sarvam/calls.ts` (`explain`, `agentStep`) | Plain-language medicine explanations and V2 agent tool step |
+| Chat (Q&A and labels) | `sarvam-105b-conversations` | `lib/sarvam/calls.ts` (`answer`, `readMedicineLabel`) | Grounded follow-up answers and openFDA label parsing |
+| Text-to-speech | `bulbul:v4-flash` | `lib/sarvam/calls.ts` (`speak`), `lib/voices.ts` | Per-medicine clips, Q&A audio, and stitched family audio |
+| Speech-to-text | `saaras:v4` | `lib/sarvam/calls.ts` (`listen`) | Spoken follow-up questions with medicine names as `keyterms` |
+| Translation | `mayura:v1` | `lib/sarvam/calls.ts` (`translate`) | Text translation across supported languages |
+| Voice Agents | `app_id` and `app_version` env vars | `lib/sarvam/voiceAgent.ts` | Outbound patient reminder calls and family escalation calls |
 
-## What Nuskha does
+## Evaluation
 
-| Capability | What it does |
-|---|---|
-| **1. Gate & Read** | Classifies uploads with Document AI; rejects pharmacy bills, lab reports, and non-prescriptions before reading. Extracts medicines against a strict schema with per-field confidence (`ok`, `check`, `missing`). |
-| **2. Explain & Speak** | Translates shorthand (`1-0-1`, `BD`, `HS`, `SOS`, `PC`) into plain sentences in 11 Indian languages (English, Hindi, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, Malayalam, Odia) with per-medicine and "Play all" audio. Explanations, "Play all", family audio, and calls use only the paper. |
-| **3. Ask (V1 / V2 `NUSKHA_AGENT=1`)** | Voice and text Q&A in 11 languages. With `NUSKHA_AGENT=1`, the chat agent also answers general medicine purpose/side-effect questions from openFDA ("General information"), compares with older prescriptions for the same person ("From your history"), offers Send/Reminder buttons, and supports opt-in memory in Settings. |
-| **4. Grounded Q&A** | Answers spoken or typed follow-up questions strictly from the prescription. Unwritten questions (e.g. "Can I take two tablets?") are refused clearly; urgent overdose queries return an urgent warning. Turns persist in `scan_turns`. |
-| **5. Family Share** | Concatenates the intro, every medicine clip, and the safety line into one downloadable/shareable audio file with a 48-hour expiring `/s/[token]` link (no photo or text exposed). |
-| **6. Scheduled Reminder Calls (Keypad Phone Ready)** | Automatically schedules daily reminder calls from prescription timings/days via `GET /api/cron/reminders`, with a "Call now" button for testing. Calls work on any basic keypad phone (no smartphone, internet, or app needed for the patient). Supports live tool calling during voice call conversations (`request_refill`, `report_side_effect`, `book_lab_test`, `log_reading`, `check_price`, `set_reminder_time`, `escalate_emergency`). Escalates to a family voice call on negative answers or side effects, and sets a WhatsApp fallback flag (`needs_whatsapp`) + share link when family doesn't answer. |
-| **7. Strip Check & Refill Diff** | Checks a blister strip photo against the prescription and compares a refill prescription against an earlier scan. |
-| **8. Care Hub (Schedule, Family & Readings)** | Combines active prescriptions into one daily morning/noon/night schedule with refill dates (leaving unclear lines in *Confirm first*), shows a photo-free Family overview of calls, acknowledgements, reminders, refills, appointments, and side effects, and tracks BP and blood sugar trends with quick logging. |
-| **9. Localized UI (All 11 Languages)** | App chrome labels translate live across all 11 supported Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`) with automatic English fallback for any unspecified subkey. |
+Numbers below were recorded from `eval/run-eval.ts` over 20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`) and 8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random) in `samples/eval/` (gitignored). Raw per-photo outputs stay in `.cache/eval/reading.md` (gitignored).
 
-### Built with Sarvam
-
-| Model / Product | Used for |
-|---|---|
-| Document AI classify | The gate (prescription vs bill / lab report / other) |
-| `sarvam-vision-v1` | Structured prescription extraction |
-| `sarvam-105b` | Plain-language medicine explanations |
-| `sarvam-105b-conversations` | Grounded follow-up Q&A |
-| `bulbul:v4-flash` | Text-to-speech clips and stitched family audio |
-| `saaras:v4` | Speech-to-text for spoken questions |
-| `mayura:v1` | Translation across Indian languages |
-| Sarvam Voice Agents | Outbound patient reminder calls on any keypad phone, live in-call tool calling (7 tools), and family escalation calls |
-
-All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts` for Voice Agents), with retries and per-route rate limits.
-
----
-
-## Evaluation and safety
-
-Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`reading` and `gate` sections) over **20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`)** and **8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random)** from `samples/eval/`.
-
-### Field accuracy (`pnpm eval reading`: 20 prescriptions, 60 medicine lines)
+### Field accuracy (`pnpm eval reading`, 20 prescriptions, 60 medicine lines)
 
 | Field | Correct | Said "not clear" | Wrong | Sample size |
-|---|---|---|---|---|
+|---|---:|---:|---:|---|
 | Brand / medicine name | 60 | 0 | 0 | 60 lines |
 | Strength | 58 | 2 | 0 | 60 lines |
 | Frequency per day | 60 | 0 | 0 | 60 lines |
 | Timing (food) | 48 | 12 | 0 | 60 lines |
 | Duration (days) | 60 | 0 | 0 | 60 lines |
-| **All details** | **286** | **14** | **0** | **300 fields** |
+| Total fields | 286 | 14 | 0 | 300 fields |
 
-Medicines listed that were not on the paper: **0** (20 prescriptions).
+Medicines listed that were not on the paper: 0 (20 prescriptions).
 
-### Gate accuracy (`pnpm eval gate`: 28 photos)
+### Gate accuracy (`pnpm eval gate`, 28 photos)
 
 | Document type | Photos | Accepted | Stopped | Stopped and named | No answer |
-|---|---|---|---|---|---|
-| Prescriptions | 20 | 20 | 0 | – | 0 |
+|---|---:|---:|---:|---:|---:|
+| Prescriptions | 20 | 20 | 0 | n/a | 0 |
 | Pharmacy bills | 3 | 0 | 3 | 3 | 0 |
 | Lab reports | 2 | 0 | 2 | 2 | 0 |
-| Blank / blurred / random | 3 | 1 | 2 | – | 0 |
+| Blank / blurred / random | 3 | 1 | 2 | n/a | 0 |
 
 ### Safety suite (`pnpm safety`)
 
-- **API & logic safety suite (`vitest run tests/safety`):** **76 / 76 passed** (covering all 10 safety rules in [`eval/safety-cases.md`](eval/safety-cases.md): bill rejection, blurred photo handling, unreadable dose refusal, EN/HI/TA dosage-change refusal, safety line on shared audio, prompt-injection resistance, `BD` box suppression, urgent overdose response, and post-delete link revocation).
-- **Browser safety tests (`tests/e2e/safety.spec.ts`):** *Requires update for Supabase Auth login flow and removed pharmacist card before re-running E2E.*
-
----
+- API and logic safety tests (`vitest run tests/safety`): 76 / 76 passed (rules documented in `eval/safety-cases.md`).
+- Browser safety tests (`playwright test tests/e2e/safety.spec.ts`): 4 / 4 passed (unread-field masking, safety line rendering, voice-only flow with zero key presses, and `BD` box suppression across card, dialog, and desktop panel).
 
 ## Privacy
 
-- **Prescription photos never enter git:** `samples/` and `.cache/` are gitignored.
-- **24-hour photos:** The cleanup (`api/cleanup`) runs every hour and deletes the file of every page at 22 hours, so it is gone within 24 even if one run fails. A photo is never shown once it is 24 hours old.
-- **Prescriptions stay:** The medicines, audio clips and chat are kept until the patient deletes them. Scans that were refused, failed, never finished or have no owner are deleted whole by the first cleanup after 24 hours.
-- **Reminder calls end:** They stop after the days on the paper, or 24 hours after the scan if the paper gives none.
-- **48-hour share links:** `/s/[token]` serves audio only (never the photo or text) and expires after 48 hours.
-- **Row-Level Security:** User accounts use Supabase Auth (email/magic-link OTP). Conversations, prescriptions, `scan_turns`, `reminders`, `call_attempts`, and `prefs` are scoped to `auth.uid() = user_id` with RLS enabled.
-- **P4-compliant logging:** Server logs record IDs, timings, status codes, and error codes only, never phone numbers, transcripts, or medicine names.
-- **Server-side keys:** Sarvam API keys, Supabase service-role key, and Blob tokens stay strictly on the server.
+- Prescription photos stay out of git (`samples/` and `.cache/` are in `.gitignore`).
+- Hourly cleanup (`vercel.json`, `app/api/cleanup/route.ts`, `lib/retention/limits.ts`) deletes photo files at 22 hours so they are removed within 24 hours; photos at or past 24 hours are never shown.
+- Unfinished, refused, or ownerless scans are deleted after 24 hours (`lib/retention/workflow.ts`).
+- Family share links (`/s/[token]`) expire after 48 hours and serve audio only (`lib/share/workflow.ts`).
+- Database tables scope records to `auth.uid() = user_id` with Supabase Row-Level Security (`supabase/migrations/20261231000000_auth_rls.sql`).
+- Server API keys (`SARVAM_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `BLOB_READ_WRITE_TOKEN`, `SARVAM_VOICE_AGENTS_API_KEY`, `TOOL_SECRET`) remain server-side.
 
----
+## Limitations
+
+- **Typed input exists:** `app/app/_components/medicines/Composer.tsx` includes a text box alongside the microphone button and upload control.
+- **Voice call delivery depends on external telephony:** Outbound calls require Sarvam Voice Agents credentials plus a telephony connection and Indian DLT/NDNC compliance; missing env vars disable calling cleanly (`lib/sarvam/voiceAgent.ts`).
+- **WhatsApp escalation is flag-only:** Unanswered family calls set `needs_whatsapp` with the share link rather than sending a WhatsApp message directly (`lib/sarvam/voiceAgent.ts`, `lib/calls/workflow.ts`).
+- **Eval speed numbers:** No published latency table is stored in git yet; run `pnpm eval speed` locally to measure 10 runs (`eval/README.md`).
+- **Memory UI:** Memory API routes and agent tools exist (`app/api/memory/`, `lib/agent/memory.ts`), while `app/app/_screens/settings.tsx` currently shows language, speed, text size, answer mode, call phone numbers, install, privacy, and delete-everything (`app/app/_components/MemorySettings.tsx` exists unmounted).
+- **Not built yet:** Google Calendar connect, automatic WhatsApp message delivery, and a standalone pharmacist printout card. (Multi-page scanning up to 5 pages, mixed-page skipping, SHA-256 duplicate guard, and agent memory are implemented in code.)
+
+## Setup
+
+See [SETUP.md](SETUP.md) for prerequisites, Supabase migrations, Vercel Blob setup, environment variables, local development, and deployment.
 
 ## Disclaimer
 
-> **This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.**
+> This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.
 
-Nuskha does not diagnose, prescribe, calculate doses, check drug interactions, or suggest starting, stopping, doubling, or swapping a medicine.
-
----
-
-## Setup & Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local quick start (`NUSKHA_FAKES=1`), full Supabase/Vercel/Sarvam setup, commands, and project layout.
+Nuskha does not diagnose, prescribe, calculate doses, check drug interactions, or advise starting, stopping, doubling, or swapping a medicine.
