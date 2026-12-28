@@ -1,5 +1,11 @@
 # Nuskha
 
+The prescription is already correct. It is just written in a language the patient cannot read.
+
+Point a phone at the paper and it says each medicine out loud in the patient's language. Ask a follow-up by voice and it answers only from what is written. Share one audio file with family. At the time the doctor mentioned, a voice agent calls to ask whether the medicine was taken, and if the patient says no, the son or daughter gets a call.
+
+It works on a keypad phone: the call needs no smartphone and no data.
+
 **Your prescription, spoken first in your language.** Point your phone at a prescription photo or PDF and hear every medicine explained in 11 Indian languages, ask follow-up questions by voice (text also supported), share one audio file with family, and get daily reminder calls on any keypad phone where the voice agent runs 8 live in-call tools (request refills, record purchases, change reminder times, report side effects, book lab tests, check prices, log BP/sugar readings, and escalate emergencies).
 
 ## The problem
