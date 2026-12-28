@@ -33,7 +33,10 @@ export default function Home() {
         titleInMenu
         language={{
           value: flow.language,
-          onChange: flow.setLanguage,
+          onChange: (next) => {
+            sheet.close();
+            flow.setLanguage(next);
+          },
           open: sheet.open,
           onOpen: () => sheet.show(),
           onClose: sheet.close,
