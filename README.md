@@ -50,7 +50,7 @@ flowchart LR
     subgraph MODELS["Sarvam APIs"]
         M1["Document AI classify<br/>sarvam-vision-v1 extract"]
         M2["sarvam-105b<br/>sarvam-105b-conversations"]
-        M3["bulbul:v4-flash / v3"]
+        M3["bulbul:v4-flash"]
         M4["saaras:v4"]
         M5["Sarvam Voice Agents<br/>patient & family calls"]
     end
