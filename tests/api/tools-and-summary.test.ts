@@ -6,6 +6,7 @@ import { POST as bookLabRoute } from "@/app/api/tools/book_lab_test/route";
 import { POST as checkPriceRoute } from "@/app/api/tools/check_price/route";
 import { POST as emergencyRoute } from "@/app/api/tools/escalate_emergency/route";
 import { POST as logReadingRoute } from "@/app/api/tools/log_reading/route";
+import { POST as recordPurchaseRoute } from "@/app/api/tools/record_purchase/route";
 import { POST as reportSideEffectRoute } from "@/app/api/tools/report_side_effect/route";
 import { POST as requestRefillRoute } from "@/app/api/tools/request_refill/route";
 import { POST as setReminderRoute } from "@/app/api/tools/set_reminder_time/route";
@@ -15,6 +16,8 @@ import { normalizeReminderTime } from "@/lib/tools/handlers";
 import { TOOL_DEFINITIONS } from "@/lib/tools/registry";
 import {
   listAppointments,
+  listCareOverview,
+  listMedicinePurchases,
   listRecentReadings,
   listRefillRequests,
   listSideEffectReports,
@@ -60,7 +63,7 @@ beforeEach(() => {
 
 describe("tool definitions", () => {
   test("never expose user_id in any tool schema", () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(7);
+    expect(TOOL_DEFINITIONS).toHaveLength(8);
     for (const def of TOOL_DEFINITIONS) {
       const props = (def.function.parameters as { properties?: Record<string, unknown> }).properties ?? {};
       expect("user_id" in props).toBe(false);
@@ -419,5 +422,73 @@ describe("care activity endpoint", () => {
       { params: Promise.resolve({ id: rx.id }) },
     );
     expect(unauthRes.status).toBe(401);
+  });
+});
+
+describe("record_purchase tool", () => {
+  test("sets, adds, rejects unknown medicines, isolates users, and appears in care overview", async () => {
+    const rx = aPrescription({
+      userId: USER_A,
+      medicines: [
+        {
+          ...aMedicine("Ascoril"),
+          boxes: { value: [1, 0, 1], state: "ok" },
+          timesPerDay: { value: 2, state: "ok" },
+          days: { value: 5, state: "ok" },
+          form: { value: "tablet", state: "ok" },
+        },
+      ],
+    });
+    await fakeServices.database.savePrescription(rx);
+
+    fakes.setUser({ id: USER_A });
+    const setRes = await recordPurchaseRoute(
+      jsonPost("http://localhost/api/tools/record_purchase", {
+        scan_id: rx.id,
+        medicine: "Ascoril",
+        quantity: 8,
+        mode: "set",
+      }),
+    );
+    expect(setRes.status).toBe(200);
+    expect(await setRes.json()).toMatchObject({
+      ok: true,
+      medicine: "Ascoril",
+      requiredQty: 10,
+      boughtQty: 8,
+      remainingQty: 2,
+      unit: "tablets",
+    });
+
+    const addRes = await recordPurchaseRoute(
+      jsonPost("http://localhost/api/tools/record_purchase", {
+        scan_id: rx.id,
+        medicine: "Ascoril",
+        quantity: 2,
+        mode: "add",
+      }),
+    );
+    expect(await addRes.json()).toMatchObject({
+      ok: true,
+      requiredQty: 10,
+      boughtQty: 10,
+      remainingQty: 0,
+    });
+
+    const unknownRes = await recordPurchaseRoute(
+      jsonPost("http://localhost/api/tools/record_purchase", {
+        scan_id: rx.id,
+        medicine: "NoSuchMed",
+        quantity: 5,
+      }),
+    );
+    expect(await unknownRes.json()).toMatchObject({
+      ok: false,
+      reason: "not_on_prescription",
+    });
+
+    expect(await listMedicinePurchases(USER_A)).toHaveLength(1);
+    expect(await listMedicinePurchases(USER_B)).toHaveLength(0);
+    expect((await listCareOverview(USER_A)).purchases).toHaveLength(1);
   });
 });

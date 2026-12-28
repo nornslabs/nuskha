@@ -5,6 +5,7 @@ import { ChoiceChips } from "@/components/design/ChoiceChips";
 import type { SavedPrescription } from "@/lib/records";
 import { buildCombinedDoseTimeline } from "@/lib/schedule/timeline";
 import { useText } from "../use-text";
+import type { CarePurchase } from "./types";
 
 type PersonKey = "all" | "mom" | "dad" | "me" | "other";
 
@@ -16,11 +17,57 @@ function personBucket(person: string | null | undefined): Exclude<PersonKey, "al
   return "other";
 }
 
-export function ScheduleTab({ list }: { list: readonly SavedPrescription[] }) {
+export function ScheduleTab({
+  list,
+  purchases = [],
+  onRefresh,
+}: {
+  list: readonly SavedPrescription[];
+  purchases?: readonly CarePurchase[];
+  onRefresh?: () => void;
+}) {
   const t = useText();
   const words = t.care.schedule;
   const [selectedPerson, setSelectedPerson] = useState<PersonKey>("all");
+  const [requestingId, setRequestingId] = useState<string | null>(null);
+  const [requestedIds, setRequestedIds] = useState<Record<string, boolean>>({});
   const [now] = useState(() => new Date());
+
+  const pendingPurchases = useMemo(
+    () =>
+      purchases
+        .map((p) => {
+          const remaining =
+            p.requiredQty !== null ? Math.max(0, Math.round((p.requiredQty - p.boughtQty) * 100) / 100) : 0;
+          return { ...p, remaining };
+        })
+        .filter((p) => p.remaining > 0),
+    [purchases],
+  );
+
+  async function requestRefillFor(purchase: CarePurchase & { remaining: number }) {
+    setRequestingId(purchase.id);
+    try {
+      const res = await fetch("/api/tools/request_refill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scan_id: purchase.prescriptionId,
+          medicine: purchase.medicineName,
+          quantity: `${purchase.remaining} ${purchase.unit}`,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean };
+        if (data.ok) {
+          setRequestedIds((prev) => ({ ...prev, [purchase.id]: true }));
+          onRefresh?.();
+        }
+      }
+    } finally {
+      setRequestingId(null);
+    }
+  }
 
   const personOptions = useMemo(
     () => [
@@ -64,6 +111,35 @@ export function ScheduleTab({ list }: { list: readonly SavedPrescription[] }) {
         onChange={setSelectedPerson}
         stretch={false}
       />
+
+      {pendingPurchases.length > 0 && (
+        <section className="rounded-3xl border border-hairline bg-card p-4">
+          <h2 className="text-label font-semibold text-coral-text">Remaining to buy</h2>
+          <ul className="divide-y divide-hairline pt-1">
+            {pendingPurchases.map((p) => {
+              const requested = Boolean(requestedIds[p.id]);
+              return (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-body font-medium text-ink">{p.medicineName}</p>
+                    <p className="text-label text-ink-secondary">
+                      Bought {p.boughtQty} of {p.requiredQty} {p.unit} · {p.remaining} left
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={requested || requestingId === p.id}
+                    onClick={() => void requestRefillFor(p)}
+                    className="shrink-0 rounded-full border border-hairline bg-tint px-3 py-1.5 text-label font-medium text-coral-text disabled:opacity-60"
+                  >
+                    {requested ? "Requested" : requestingId === p.id ? "Requesting…" : "Request refill"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {timeline.nextDose && (
         <section className="rounded-3xl border border-hairline bg-tint p-4">

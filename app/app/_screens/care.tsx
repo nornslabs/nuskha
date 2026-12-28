@@ -89,7 +89,13 @@ export default function CareScreen() {
           onHaze
         />
 
-        {tab === "schedule" && <ScheduleTab list={list} />}
+        {tab === "schedule" && (
+          <ScheduleTab
+            list={list}
+            purchases={overview?.purchases ?? []}
+            onRefresh={() => void loadOverview()}
+          />
+        )}
         {tab === "family" && (
           <FamilyTab
             isSignedIn={isSignedIn}

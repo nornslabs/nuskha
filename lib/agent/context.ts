@@ -36,7 +36,7 @@ const systemPrompt = (canLookUp: boolean) => [
 ].join(" ");
 
 /** "1-0-1" in plain words, since the model misreads it (#201). Left out when the paper is not clear. */
-function plainly(medicine: Medicine) {
+export function plainly(medicine: Medicine) {
   const words = howOften(medicine, "en-IN");
   const { amounts } = scheduleOf(medicine);
   return {
@@ -44,6 +44,26 @@ function plainly(medicine: Medicine) {
     ...(amounts ? { timesOfDay: DOSE_TIMES.filter((_, time) => amounts[time] > 0) } : {}),
     ...(medicine.whenNeeded.state === "ok" && medicine.whenNeeded.value ? { onlyWhenNeeded: true } : {}),
   };
+}
+
+/** Deterministic time-of-day grouping so the model never misreads 1-0-1 or lists wrong-time medicines. */
+export function scheduleByTimeOfDay(medicines: Medicine[]) {
+  const morning: string[] = [];
+  const noon: string[] = [];
+  const night: string[] = [];
+  const unclearOrWhenNeeded: string[] = [];
+  for (const medicine of medicines) {
+    const label = [medicine.name.value, medicine.strength.value].filter(Boolean).join(" ").trim() || "Unknown medicine";
+    const { amounts } = scheduleOf(medicine);
+    if (!amounts) {
+      unclearOrWhenNeeded.push(label);
+      continue;
+    }
+    if (amounts[0] > 0) morning.push(label);
+    if (amounts[1] > 0) noon.push(label);
+    if (amounts[2] > 0) night.push(label);
+  }
+  return { morning, noon, night, ...(unclearOrWhenNeeded.length ? { unclearOrWhenNeeded } : {}) };
 }
 
 export type ContextInput = {

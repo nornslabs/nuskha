@@ -9,6 +9,7 @@ import {
   runCheckPrice,
   runEscalateEmergency,
   runLogReading,
+  runRecordPurchase,
   runReportSideEffect,
   runRequestRefill,
   runSetReminderTime,
@@ -18,6 +19,7 @@ export const AGENT_TOOLS_PROMPT = [
   "TOOLS",
   "You can do these things for the patient with a tool call. Read the result back. Never say it is done unless the tool returned ok true.",
   "- If the patient says they ran out of a medicine: request_refill.",
+  "- If the patient says they bought a quantity of a medicine (e.g. 'I bought 8' or 'I bought 2 more'): record_purchase (use mode='add' for additional purchases, mode='set' for initial purchase or correction).",
   "- If they want the call at another time: set_reminder_time.",
   '- If they report a side effect: report_side_effect, then say "please contact your doctor".',
   "- If they want a blood test or a doctor visit: book_lab_test, confirm first.",
@@ -29,6 +31,7 @@ export const AGENT_TOOLS_PROMPT = [
 
 export const TOOL_NAMES = [
   "request_refill",
+  "record_purchase",
   "set_reminder_time",
   "report_side_effect",
   "book_lab_test",
@@ -43,6 +46,11 @@ const schemas = {
   request_refill: z.strictObject({
     medicine: z.string().trim().min(1).max(160),
     quantity: z.string().trim().max(64).optional(),
+  }),
+  record_purchase: z.strictObject({
+    medicine: z.string().trim().min(1).max(160),
+    quantity: z.number().finite().nonnegative().max(10_000),
+    mode: z.enum(["set", "add"]).optional(),
   }),
   set_reminder_time: z.strictObject({
     time: z.string().trim().min(1).max(24),
@@ -71,6 +79,7 @@ const schemas = {
 
 const descriptions: Record<ToolName, string> = {
   request_refill: "Record a refill request for a medicine that is on the user's latest prescription.",
+  record_purchase: "Record how many units/doses of a prescribed medicine the user bought. Use mode='add' when they bought additional units, or mode='set' for an initial count or correction.",
   set_reminder_time: "Update the user's active daily reminder call time (24-hour HH:MM).",
   report_side_effect: "Log a reported side effect for any medicine and notify the family. Always tell the patient to contact their doctor.",
   book_lab_test: "Book a lab test for a date (YYYY-MM-DD). Confirm with the patient before setting confirmed=true.",
@@ -123,6 +132,8 @@ export async function executeTool(
   switch (toolName) {
     case "request_refill":
       return runRequestRefill(parsed.data as z.infer<typeof schemas.request_refill>, ctx);
+    case "record_purchase":
+      return runRecordPurchase(parsed.data as z.infer<typeof schemas.record_purchase>, ctx);
     case "set_reminder_time":
       return runSetReminderTime(parsed.data as z.infer<typeof schemas.set_reminder_time>, ctx);
     case "report_side_effect":

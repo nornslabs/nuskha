@@ -6,6 +6,17 @@ export type CareReading = {
   createdAt: string;
 };
 
+export type CarePurchase = {
+  id: string;
+  prescriptionId: string;
+  medicineKey: string;
+  medicineName: string;
+  requiredQty: number | null;
+  boughtQty: number;
+  unit: string;
+  updatedAt: string;
+};
+
 export type CareOverview = {
   reminderTimes: string[];
   calls: Array<{
@@ -42,4 +53,5 @@ export type CareOverview = {
     createdAt: string;
   }>;
   readings: CareReading[];
+  purchases?: CarePurchase[];
 };
