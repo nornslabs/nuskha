@@ -16,7 +16,11 @@ git clone https://github.com/nornslabs/nuskha.git
 ```
 
 ```bash
-cd nuskha && pnpm install
+cd nuskha
+```
+
+```bash
+pnpm install
 ```
 
 ```bash
@@ -72,7 +76,8 @@ Copy `.env.example` to `.env.local` and set the values you need. Server-only var
 | `SARVAM_API_KEY` | Live mode | Used by `lib/sarvam/calls.ts` for Classify, Extract, Chat, TTS, STT, Translate |
 | `SUPABASE_URL` | Live mode | Supabase project URL (server) |
 | `NEXT_PUBLIC_SUPABASE_URL` | Live mode | Supabase project URL (browser) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Live mode | Supabase anon key (`proxy.ts` also checks `SUPABASE_ANON_KEY`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Live mode | Supabase anon key (browser) |
+| `SUPABASE_ANON_KEY` | Optional | Server-side fallback checked by `proxy.ts` when `NEXT_PUBLIC_SUPABASE_ANON_KEY` is unset |
 | `SUPABASE_SERVICE_ROLE_KEY` | Live mode | Server-only service role key |
 | `SUPABASE_DB_URL` | `pnpm db:migrate` | Postgres connection string |
 | `BLOB_READ_WRITE_TOKEN` | Live mode | Private Vercel Blob token |

@@ -8,13 +8,13 @@ It works on a keypad phone: the call needs no smartphone and no data.
 
 ## The problem
 
-In India, prescriptions are usually written in English using shorthand such as `1-0-1`, `BD`, `TDS`, `HS`, and `SOS`, often in handwriting that patients cannot read. According to the 2011 Census figure cited in this repository's design notes, about 128 million Indians (10.6%) report speaking English, which leaves most patients trying to follow written English dosage instructions without reading them clearly.
+In India, prescriptions are usually written in English using shorthand such as `1-0-1`, `BD`, `TDS`, `HS`, and `SOS`, often in handwriting that patients cannot read. According to the 2011 Census of India, about 128 million people (10.6%) report speaking English, which leaves most patients trying to follow written English dosage instructions without reading them clearly.
 
 When an instruction is misread, common mistakes follow: an antibiotic course ends early, a twice-daily tablet is taken once, or an `SOS` tablet is taken daily. Nuskha treats this as a language and format problem rather than a medical knowledge problem, reading only what is printed on the paper and speaking it alongside the text.
 
 ## What it does
 
-- **Gate and multi-page read (`lib/scan/workflow.ts`, `lib/scan/gate.ts`, `lib/scan/merge.ts`):** Classifies each uploaded page with Document AI before extraction, skips non-prescription and mixed pages, deduplicates identical pages by SHA-256 hash (`MAX_PAGES = 5`), and extracts structured medicines with per-field confidence (`ok`, `check`, `missing`).
+- **Gate and multi-page read (`lib/scan/workflow.ts`, `lib/scan/gate.ts`, `lib/scan/merge.ts`):** Classifies each uploaded page with Document AI before extraction, skips non-prescription and mixed pages, deduplicates identical pages by SHA-256 hash (`MAX_PAGES = 5`), and extracts structured medicines with a **Clarity State** (**Verified**, **Uncertain**, or **Missing**).
 - **Explain and speak (`lib/explain/workflow.ts`, `lib/voices.ts`, `lib/text/`):** Turns dosage shorthand into plain sentences and per-medicine audio clips across 11 Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`), with UI copy localized across the same 11 languages.
 - **Grounded Q&A and optional agent (`app/api/ask/route.ts`, `lib/answer/`, `lib/agent/`):** Answers spoken (`saaras:v4`) or typed (`app/app/_components/medicines/Composer.tsx`) questions from the prescription only, refusing unwritten dosage advice. With `NUSKHA_AGENT=1`, adds openFDA general medicine lookup (`lib/medicine-info/`), history comparison (`lib/agent/history.ts`), and memory APIs (`lib/agent/memory.ts`, `app/api/memory/`). With `NUSKHA_LLM_DIRECT=1`, enables a bounded tool loop (`lib/agent/llm-answer.ts`).
 - **Family audio share (`lib/share/workflow.ts`, `app/s/[token]/route.ts`):** Concatenates the intro, every medicine clip, and the safety line into one downloadable audio file behind a random token link that expires after 48 hours and serves audio only.

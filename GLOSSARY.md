@@ -13,7 +13,7 @@ The person named or labeled as taking the medicines on a **Prescription**.
 _Avoid_: Person, profile
 
 **Family Member**:
-A designated caregiver who receives a **Share Link** or an **Escalation Call** when a **Patient** misses a dose, reports a side effect, or triggers an emergency.
+A designated recipient who receives a **Share Link** or an **Escalation Call** when a **Patient** misses a dose, reports a side effect, or triggers an emergency.
 _Avoid_: Contact, relative, caregiver (when referring to the recipient role)
 
 ## Documents
@@ -69,3 +69,7 @@ _Avoid_: Alert call, call, callback
 **In-Call Tool**:
 A structured action triggered during a **Reminder Call** on the **Patient**'s behalf (refill request, purchase record, reminder time change, side-effect report, lab test booking, price check, **Reading** log, or emergency escalation).
 _Avoid_: Tool call, function call, agent call
+
+---
+
+> This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.
