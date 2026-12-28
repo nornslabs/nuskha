@@ -5,9 +5,8 @@ import { Button } from "@/components/design/Button";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { IconButton } from "@/components/design/IconButton";
-import { CAMERA, LOCK, SLIDERS, TRASH } from "@/components/design/icons";
+import { CAMERA, CLOCK, LOCK, SLIDERS, TRASH } from "@/components/design/icons";
 import type { SavedPrescription } from "@/lib/records";
-import { TEXT } from "@/lib/text";
 import { useApp } from "../_components/app-context";
 import { BackHeader } from "../_components/BackHeader";
 import { DeleteConfirm } from "../_components/DeleteConfirm";
@@ -16,9 +15,8 @@ import { groupSaved } from "../_components/saved/group";
 import { CompareSaved } from "../_components/saved/CompareSaved";
 import { savedName, SavedRow, savedSummary } from "../_components/saved/SavedRow";
 import { useSavedList } from "../_components/saved/use-saved-list";
+import { useText } from "../_components/use-text";
 import { goToStart, navigate, useSheet } from "../_nav/navigation";
-
-const words = TEXT.saved;
 
 type GroupProps = {
   group: ReturnType<typeof groupSaved>[number];
@@ -28,6 +26,7 @@ type GroupProps = {
 
 function Group({ group, onOpen, onDelete }: GroupProps) {
   const titleId = useId();
+  const words = useText().saved;
 
   return (
     <section className="flex flex-col gap-2">
@@ -53,17 +52,21 @@ function Group({ group, onOpen, onDelete }: GroupProps) {
 
 /** An empty list alone would say that everything is gone. */
 function DeleteUnfinished() {
+  const t = useText();
+  const words = t.saved;
   return (
     <section role="status" className="flex flex-col gap-2 rounded-3xl border border-hairline bg-card p-4">
       <p className="text-medicine">{words.deleteUnfinished.title}</p>
       <p className="text-body text-ink-secondary">{words.deleteUnfinished.detail}</p>
-      <Button variant="tint" onClick={() => void flushDeleteEverything()}>{TEXT.errors.tryAgain}</Button>
+      <Button variant="tint" onClick={() => void flushDeleteEverything()}>{t.errors.tryAgain}</Button>
     </section>
   );
 }
 
 function Actions() {
   const { flow } = useApp();
+  const t = useText();
+  const words = t.saved;
 
   function startOver() {
     flow.startOver();
@@ -74,7 +77,11 @@ function Actions() {
     <footer className="flex flex-col gap-2 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
       <Button onClick={startOver}>
         <Icon d={CAMERA} />
-        {TEXT.header.newPrescription}
+        {t.header.newPrescription}
+      </Button>
+      <Button variant="white" onClick={() => navigate("care")}>
+        <Icon d={CLOCK} />
+        {t.care.title}
       </Button>
       <div className="flex flex-wrap gap-2">
         <Button variant="white" className="flex-1" onClick={() => navigate("settings")}>
@@ -92,6 +99,8 @@ function Actions() {
 
 export default function Saved() {
   const { entry, flow } = useApp();
+  const t = useText();
+  const words = t.saved;
   // Screens are drawn only on the phone, so this is the patient's own clock.
   const [now] = useState(() => new Date());
   const { list, open, remove } = useSavedList(now);

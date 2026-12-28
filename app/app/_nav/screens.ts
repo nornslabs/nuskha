@@ -11,6 +11,7 @@ export type ScreenId =
   | "voice"
   | "answers"
   | "saved"
+  | "care"
   | "settings"
   | "privacy"
   | "mic-off"

@@ -8,18 +8,18 @@ import { Haze } from "@/components/design/Haze";
 import type { Language } from "@/lib/records";
 import { WIDE } from "@/components/design/wide-layout";
 import { classNames } from "@/lib/design/class-names";
-import { TEXT } from "@/lib/text";
 import { AppNameHeader } from "../_components/AppNameHeader";
 import { useApp } from "../_components/app-context";
 import { LANGUAGE_OPTIONS } from "../_components/language-options";
+import { useText } from "../_components/use-text";
 import { goToStart } from "../_nav/navigation";
 import { saveLanguage } from "../_store/language";
-
-const words = TEXT.language;
 
 /** Asked once, on the first visit. English is preselected. */
 export default function LanguageScreen() {
   const { entry, flow } = useApp();
+  const t = useText();
+  const words = t.language;
   const [choice, setChoice] = useState<Language>(flow.language);
 
   function save() {
@@ -40,7 +40,7 @@ export default function LanguageScreen() {
           "large:flex-row-reverse large:items-center large:gap-[clamp(2.5rem,8vw,7.5rem)] large:px-10",
         )}
       >
-        <DottedCapsule label={TEXT.home.capsule} className="mx-auto max-w-[36dvh] tablet:max-w-[min(23rem,36dvh)] large:mx-0 large:w-92 large:max-w-[min(23rem,70dvh)]" />
+        <DottedCapsule label={t.home.capsule} className="mx-auto max-w-[36dvh] tablet:max-w-[min(23rem,36dvh)] large:mx-0 large:w-92 large:max-w-[min(23rem,70dvh)]" />
         <div className="flex-1 tablet:hidden" />
         <div className="flex flex-col gap-3 tablet:mx-auto tablet:w-full tablet:max-w-100 large:mx-0 large:w-100 large:min-w-0">
           <h1 className={classNames("animate-rise text-screen", WIDE.headline)}>{words.question}</h1>

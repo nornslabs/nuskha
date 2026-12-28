@@ -7,11 +7,11 @@ import { CHEVRON_RIGHT, DOWNLOAD, LOCK, TRASH } from "@/components/design/icons"
 import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import { classNames } from "@/lib/design/class-names";
 import { TEXT_SIZES } from "@/lib/design/text-size";
-import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
 import { MemorySettings } from "../_components/MemorySettings";
 import { LANGUAGE_OPTIONS } from "../_components/language-options";
 import { useDeleteEverything } from "../_components/use-delete-everything";
+import { useText } from "../_components/use-text";
 import { navigate } from "../_nav/navigation";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode } from "../_store/answer-mode";
 import { saveLanguage, useSavedLanguage } from "../_store/language";
@@ -19,11 +19,6 @@ import { useInstall } from "../_store/install";
 import { SPEEDS, saveSpeed, useSpeed } from "../_store/speed";
 import { saveTextSize, useSavedTextSize } from "../_store/text-size";
 
-const words = TEXT.settings;
-
-const ANSWER_OPTIONS = ANSWER_MODES.map((value) => ({ value, label: words.answerModes[value] }));
-const SPEED_OPTIONS = SPEEDS.map((value) => ({ value, label: words.speeds[value] }));
-const SIZE_OPTIONS = TEXT_SIZES.map((value) => ({ value, label: words.textSizes[value] }));
 type RowProps = { icon: string; label: string; onClick?: () => void; danger?: boolean };
 
 /** A line that opens something, or deletes. */
@@ -45,6 +40,11 @@ function Row({ icon, label, onClick, danger }: RowProps) {
 }
 
 export default function Settings() {
+  const t = useText();
+  const words = t.settings;
+  const answerOptions = ANSWER_MODES.map((value) => ({ value, label: words.answerModes[value] }));
+  const speedOptions = SPEEDS.map((value) => ({ value, label: words.speeds[value] }));
+  const sizeOptions = TEXT_SIZES.map((value) => ({ value, label: words.textSizes[value] }));
   const deleteEverything = useDeleteEverything();
   const { installed } = useInstall();
   const answerMode = useAnswerMode();
@@ -60,9 +60,9 @@ export default function Settings() {
         {/* A phone has the title in the header. */}
         <h1 className="sr-only tablet:not-sr-only tablet:text-screen">{words.title}</h1>
         <div data-card className="contents tablet:flex tablet:flex-col tablet:gap-4 tablet:rounded-3xl tablet:border tablet:border-hairline tablet:bg-card tablet:p-5">
-          <SegmentedSwitch label={words.answers} options={ANSWER_OPTIONS} value={answerMode} onChange={saveAnswerMode} onHaze />
-          <SegmentedSwitch label={words.speed} options={SPEED_OPTIONS} value={speed} onChange={saveSpeed} />
-          <SegmentedSwitch label={words.textSize} options={SIZE_OPTIONS} value={textSize} onChange={saveTextSize} />
+          <SegmentedSwitch label={words.answers} options={answerOptions} value={answerMode} onChange={saveAnswerMode} onHaze />
+          <SegmentedSwitch label={words.speed} options={speedOptions} value={speed} onChange={saveSpeed} />
+          <SegmentedSwitch label={words.textSize} options={sizeOptions} value={textSize} onChange={saveTextSize} />
           <ChoiceChips label={words.language} options={LANGUAGE_OPTIONS} value={language} onChange={saveLanguage} stretch={false} />
           <MemorySettings />
           <div className="tablet:divide-y tablet:divide-hairline tablet:border-t tablet:border-hairline">

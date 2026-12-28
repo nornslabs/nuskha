@@ -23,7 +23,7 @@ export const scan = {
   dismissSymbol: "×",
   notOnPrescription: "Not on your prescription",
   evidenceLine: (name: string) => `This line is where ${name} came from.`,
-  stoppedNotPrescription: "Stopped before reading — not a prescription",
+  stoppedNotPrescription: "Stopped before reading: not a prescription",
   compareHeading: "Compare two prescriptions",
   compareNewer: "Newer",
   compareOlder: "Older",

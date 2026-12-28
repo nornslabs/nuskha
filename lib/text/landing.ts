@@ -1,7 +1,7 @@
-// The landing page at /. Exact words from docs/specs/11-landing-page.md.
+// The landing page at /.
 export const landing = {
-  title: "Nuskha: your prescription, in plain words",
-  pictureAlt: "Nuskha: your prescription, in plain words. One handwritten line for Metformin, explained.",
+  title: "Nuskha: Read aloud in your language, called to any phone",
+  pictureAlt: "Nuskha: your prescription explained aloud in your language, with daily calls to any keypad phone.",
   header: {
     links: "Page sections",
     example: "Example",
@@ -10,10 +10,10 @@ export const landing = {
   },
   install: "Install app",
   hero: {
-    headline: "Your prescription, in plain words",
-    text: "Take a photo. Nuskha explains every medicine in your language, and reads it to you.",
+    headline: "Your prescription, spoken aloud.",
+    text: "A voice-first app for every home. Scan once to hear every medicine in your language, and send daily reminder calls to any basic keypad phone.",
     seeExample: "See an example",
-    note: "For phone and computer. No app store needed.",
+    note: "Works on smartphones, computers, and keypad phones. No app store needed.",
     card: "Example: one line of a prescription, explained",
     onPaper: "On the paper",
     // Before the days: "After food, 30 days".
@@ -25,13 +25,13 @@ export const landing = {
   languages: "Languages",
   example: {
     headline: ["Three lines of handwriting.", "Thirty days of medicine."],
-    text: "What those lines ask you to take, one dot for each tablet. When something isn't clear, Nuskha tells you. It never guesses.",
+    text: "Voice-first from the first tap. One dot for each tablet, spoken aloud in 11 Indian languages, with daily reminder calls that work on any keypad phone. When something isn't clear, Nuskha tells you. It never guesses.",
     day: "Day",
     daysNotClear: "Days not clear. Ask your pharmacist.",
   },
   how: {
-    headline: ["Touch a word.", "See what it means."],
-    text: "Pick anything on the paper and Nuskha shows you the plain version. If it can't read something, it says so.",
+    headline: ["Touch a word.", "Hear what it means."],
+    text: "Pick anything on the paper and Nuskha reads out the plain version in your language. No smartphone needed for your parents' daily calls. Nuskha rings any keypad phone.",
     paper: "The prescription, as written",
     daysNotClear: "Days not clear",
   },
@@ -71,13 +71,13 @@ export const landing = {
     },
   },
   facts: [
+    { fact: "Keypad phone", detail: "Voice reminder & family alert calls work on any basic phone" },
+    { fact: "Voice-first", detail: "Spoken aloud in 11 Indian languages, no reading required" },
     { fact: "24 hours", detail: "Then your photo is deleted" },
-    { fact: "No password", detail: "Sign in with your email" },
-    { fact: "Offline", detail: "Saved prescriptions still open and play" },
-    { fact: "Family", detail: "Send the audio to someone at home" },
+    { fact: "Family", detail: "Send the audio home & stay updated on missed doses" },
   ],
   keep: {
-    headline: "Keep Nuskha on your phone",
-    text: "It installs from this page and opens like any other app. It works on your computer too.",
+    headline: "Made for your phone. Built to reach theirs.",
+    text: "Install Nuskha on your smartphone or computer to scan and share. Parents answer daily voice reminders on any keypad phone, with no internet or app needed on their side.",
   },
 } as const;

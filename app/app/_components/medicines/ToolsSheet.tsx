@@ -6,10 +6,10 @@ import { SegmentedSwitch } from "@/components/design/SegmentedSwitch";
 import { Sheet } from "@/components/design/Sheet";
 import { languageSchema, type Language, type Medicine } from "@/lib/records";
 import type { StripCheckResult } from "@/lib/strip-check/workflow";
-import { TEXT } from "@/lib/text";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import { sendStripCheck } from "../../_store/conversation";
 import type { Scan } from "../scan-api";
+import { useText } from "../use-text";
 import { prefetchReminders, ReminderControl } from "./ReminderControl";
 import { StripCheckButton } from "./StripCheckButton";
 
@@ -71,13 +71,14 @@ export function ToolsSheet({
   onLanguageChange,
 }: ToolsSheetProps) {
   const answerMode = useAnswerMode();
+  const t = useText();
 
   useEffect(() => {
     if (scan?.id) void prefetchReminders(scan);
   }, [scan]);
 
   return (
-    <Sheet open={open} onClose={onClose} title={TEXT.medicines.tools}>
+    <Sheet open={open} onClose={onClose} title={t.medicines.tools}>
       <div className="flex flex-col gap-4">
         <ReminderControl scan={scan} />
 
@@ -85,7 +86,7 @@ export function ToolsSheet({
           scan={scan}
           onCheck={(file, imageUrl) => {
             if (!scan) return;
-            const copy = TEXT.medicines.stripCheck;
+            const copy = t.medicines.stripCheck;
             void sendStripCheck({
               key: conversationKey,
               language,
@@ -126,30 +127,27 @@ export function ToolsSheet({
 
         <div className="border-t border-hairline pt-3">
           <SegmentedSwitch<AnswerMode>
-            label={TEXT.medicines.answerMode}
+            label={t.medicines.answerMode}
             value={answerMode}
             onChange={saveAnswerMode}
             options={ANSWER_MODES.map((mode) => ({
               value: mode,
-              label: mode === "voice" ? TEXT.settings.answerModes.voice : TEXT.settings.answerModes.text,
+              label: mode === "voice" ? t.settings.answerModes.voice : t.settings.answerModes.text,
             }))}
           />
         </div>
 
         <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-          <p className="text-label text-ink-secondary">{TEXT.medicines.languageLabel}</p>
+          <p className="text-label text-ink-secondary">{t.medicines.languageLabel}</p>
           <div className="flex flex-wrap gap-2">
             {languageSchema.options.map((code) => (
               <Button
                 key={code}
                 variant={code === language ? "black" : "white"}
                 className="min-h-12 px-4"
-                onClick={() => {
-                  onLanguageChange(code);
-                  onClose();
-                }}
+                onClick={() => onLanguageChange(code)}
               >
-                {TEXT.language.englishNames[code]}
+                {t.language.englishNames[code]}
               </Button>
             ))}
           </div>

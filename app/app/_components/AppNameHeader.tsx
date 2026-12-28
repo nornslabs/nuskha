@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useContext, type ComponentProps } from "react";
 import { classNames } from "@/lib/design/class-names";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { TEXT } from "@/lib/text";
 import { AppContext } from "./app-context";
+import { useText } from "./use-text";
 import { WideLanguage } from "./WideLanguage";
 
 type AppNameHeaderProps = ComponentProps<typeof WideLanguage> & { className?: string };
@@ -15,6 +15,7 @@ type AppNameHeaderProps = ComponentProps<typeof WideLanguage> & { className?: st
 export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
   const ctx = useContext(AppContext);
   const router = useRouter();
+  const t = useText();
 
   async function handleSignOut() {
     try {
@@ -33,7 +34,7 @@ export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
         className,
       )}
     >
-      <span className="text-medicine tablet:hidden">{TEXT.appName}</span>
+      <span className="text-medicine tablet:hidden">{t.appName}</span>
       <div className="flex items-center gap-2">
         <WideLanguage choice={choice} />
         {ctx?.isSignedIn ? (
@@ -42,7 +43,7 @@ export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
             onClick={handleSignOut}
             className="rounded-full border border-hairline bg-card px-4 py-1.5 text-label text-ink-secondary cursor-pointer"
           >
-            {TEXT.auth.signOut}
+            {t.auth.signOut}
           </button>
         ) : (
           <div className="flex items-center gap-2">
@@ -50,13 +51,13 @@ export function AppNameHeader({ className, choice }: AppNameHeaderProps) {
               href="/login?next=/app"
               className="rounded-full border border-hairline bg-card px-4 py-1.5 text-label text-ink-secondary"
             >
-              {TEXT.auth.signIn}
+              {t.auth.signIn}
             </Link>
             <Link
               href="/login?next=/app"
               className="rounded-full bg-ink text-page px-4 py-1.5 text-label"
             >
-              {TEXT.auth.signUp}
+              {t.auth.signUp}
             </Link>
           </div>
         )}
