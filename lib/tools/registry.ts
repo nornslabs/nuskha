@@ -165,6 +165,9 @@ export async function handleToolRoute(name: ToolName, request: Request): Promise
 
   try {
     const result = await executeTool(name, toolArgs, ctx);
+    const updated = typeof result.updated_reminders === "number" ? result.updated_reminders : "na";
+    const reason = result.ok === false ? String(result.reason ?? "unknown") : "none";
+    console.info(`tools: ${name} ok=${String(result.ok)} reason=${reason} channel=${ctx.channel} scan=${ctx.scanId?.slice(0, 8) ?? "none"} updated=${updated}`);
     return Response.json(result, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error(`tool ${name}: failed`, error instanceof Error ? error.name : "unknown");

@@ -253,6 +253,16 @@ async function enrichMedicinesForCall(
   return { medicinesText, medicineInfoText };
 }
 
+function formatTime12ForCall(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+  const suffix = h >= 12 ? "pm" : "am";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
 async function loadCallMemory(
   userId: string | null | undefined,
   scanId: string,
@@ -262,7 +272,7 @@ async function loadCallMemory(
     getServices().database.getRemindersForScan(scanId, userId).catch(() => []),
     listRecentReadings(userId, 5).catch(() => []),
   ]);
-  const times = reminders.filter((r) => r.enabled).map((r) => r.timeOfDay);
+  const times = reminders.filter((r) => r.enabled).map((r) => formatTime12ForCall(r.timeOfDay));
   const latestByKind = new Map<string, string>();
   for (const r of readings) {
     if (!latestByKind.has(r.kind)) latestByKind.set(r.kind, `${r.kind} ${r.value}`);

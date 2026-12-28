@@ -51,7 +51,7 @@ function buildItems(data: CareActivityData): ActivityItem[] {
 
 export function CareActivityCard({ scanId }: { scanId: string }) {
   const [items, setItems] = useState<ActivityItem[]>([]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
@@ -70,6 +70,16 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
 
   useEffect(() => {
     void load();
+    const onFocus = () => void load();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [load]);
 
   if (!items.length) return null;
@@ -77,9 +87,12 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
   return (
     <section className="mx-4 mt-2 rounded-2xl border border-hairline bg-card px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-label min-w-0 flex-1 font-semibold text-ink">
-          {TEXT.chat.activityHeading(items.length)}
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="text-label font-semibold text-ink">
+            {TEXT.chat.activityHeading(items.length)}
+          </p>
+          {!open && <p className="text-label truncate text-ink-secondary">{items[0].label}</p>}
+        </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"

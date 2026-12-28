@@ -62,7 +62,7 @@ export function useExplain({ show, generationRef, onSaved }: Needs) {
       const pace = PACES[savedSpeed()];
       const summary = await api.recordSummary(current, pace, wanted);
       // Not waited for, and not stopped by leaving: it is for the saved copy.
-      void keepAudio(current, result, pace, summary);
+      void keepAudio(current, result, pace, summary, { stopOnFailure: true });
       if (wanted()) show({ explanation: result, recording: false });
     } catch (cause) {
       if (wanted()) fallBack(kept, cause, TEXT.app.retryExplanation);

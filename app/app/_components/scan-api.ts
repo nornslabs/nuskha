@@ -259,6 +259,7 @@ export async function fetchSpeech(
   wanted: () => boolean,
   signal?: AbortSignal,
 ): Promise<Blob | null> {
+  let failureStatus: number | null = null;
   for (let attempt = 0; attempt < SPEECH_ATTEMPTS && wanted(); attempt += 1) {
     const response = await fetch(`/api/scan/${scan.id}/speech`, {
       method: "POST",
@@ -270,11 +271,14 @@ export async function fetchSpeech(
       await wait(1_000);
       continue;
     }
-    if (!response.ok) break;
+    if (!response.ok) {
+      failureStatus = response.status;
+      break;
+    }
     return await response.blob();
   }
   if (!wanted()) return null;
-  throw new Error("speech_unavailable");
+  throw new Error(failureStatus ? `speech_unavailable:${failureStatus}` : "speech_unavailable");
 }
 
 /**
