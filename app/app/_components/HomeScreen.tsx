@@ -71,9 +71,12 @@ export function HomeScreen({ error, pickers }: HomeScreenProps) {
 
   return (
     <main className="flex flex-1 flex-col px-5 tablet:mx-auto tablet:w-full tablet:max-w-140 large:max-w-6xl large:flex-row-reverse large:items-center large:gap-10 large:px-10">
-      <div className="contents tablet:flex tablet:flex-1 tablet:items-start tablet:pt-8 large:items-center large:pt-0">
-        {/* Shrinks on a short screen, so the buttons stay in view. */}
-        <DottedCapsule label={words.capsule} className="mx-auto mt-1 max-w-[42dvh] tablet:max-w-[38dvh] large:max-w-[min(32rem,65dvh)]" />
+      <div className="-mx-5 tablet:mx-0 tablet:flex tablet:flex-1 tablet:items-start tablet:pt-8 large:items-center large:pt-0">
+        {/* Fills mobile width so the capsule aligns with header menu/edit buttons; shrinks on tablet/short screens. */}
+        <DottedCapsule
+          label={words.capsule}
+          className="mx-auto mt-1 max-w-[50dvh] tablet:max-w-[38dvh] large:max-w-[min(32rem,65dvh)]"
+        />
       </div>
       <div className="min-h-4 flex-1 tablet:flex-none large:hidden" />
       <div className="contents large:flex large:w-120 large:max-w-[55%] large:flex-col">
