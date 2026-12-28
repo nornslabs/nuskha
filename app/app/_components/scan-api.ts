@@ -260,6 +260,7 @@ export async function fetchSpeech(
   signal?: AbortSignal,
 ): Promise<Blob | null> {
   let failureStatus: number | null = null;
+  let transientRetried = false;
   for (let attempt = 0; attempt < SPEECH_ATTEMPTS && wanted(); attempt += 1) {
     const response = await fetch(`/api/scan/${scan.id}/speech`, {
       method: "POST",
@@ -269,6 +270,12 @@ export async function fetchSpeech(
     });
     if (response.status === 202) {
       await wait(1_000);
+      continue;
+    }
+    if ((response.status === 502 || response.status === 503 || response.status === 504) && !transientRetried) {
+      transientRetried = true;
+      failureStatus = response.status;
+      await wait(1_500);
       continue;
     }
     if (!response.ok) {
