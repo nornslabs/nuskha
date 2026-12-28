@@ -108,12 +108,12 @@ sequenceDiagram
 | **1. Gate & Read** | Classifies uploads with Document AI; rejects pharmacy bills, lab reports, and non-prescriptions before reading. Extracts medicines against a strict schema with per-field confidence (`ok`, `check`, `missing`). |
 | **2. Explain & Speak** | Translates shorthand (`1-0-1`, `BD`, `HS`, `SOS`, `PC`) into plain sentences in 11 Indian languages (English, Hindi, Bengali, Marathi, Tamil, Telugu, Kannada, Gujarati, Punjabi, Malayalam, Odia) with per-medicine and "Play all" audio. Explanations, "Play all", family audio, and calls use only the paper. |
 | **3. Ask (V1 / V2 `NUSKHA_AGENT=1`)** | Voice and text Q&A in 11 languages. With `NUSKHA_AGENT=1`, the chat agent also answers general medicine purpose/side-effect questions from openFDA ("General information"), compares with older prescriptions for the same person ("From your history"), offers Send/Reminder buttons, and supports opt-in memory in Settings. |
-| **3. Grounded Q&A** | Answers spoken or typed follow-up questions strictly from the prescription. Unwritten questions (e.g. "Can I take two tablets?") are refused clearly; urgent overdose queries return an urgent warning. Turns persist in `scan_turns`. |
-| **4. Family Share** | Concatenates the intro, every medicine clip, and the safety line into one downloadable/shareable audio file with a 48-hour expiring `/s/[token]` link (no photo or text exposed). |
-| **5. Scheduled Reminder Calls** | Automatically schedules daily reminder calls from prescription timings/days via `GET /api/cron/reminders`, with a "Call now" button for testing. Escalates to a family voice call on negative answers or side effects, and sets a WhatsApp fallback flag (`needs_whatsapp`) + share link when family doesn't answer. |
-| **6. Strip Check & Refill Diff** | Checks a blister strip photo against the prescription and compares a refill prescription against an earlier scan. |
-| **7. Care Hub (Schedule, Family & Readings)** | Combines active prescriptions into one daily morning/noon/night schedule with refill dates (leaving unclear lines in *Confirm first*), shows a photo-free Family overview of calls, acknowledgements, reminders, refills, appointments, and side effects, and tracks BP and blood sugar trends with quick logging. |
-| **8. Localized UI (All 11 Languages)** | App chrome labels translate live across all 11 supported Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`) with automatic English fallback for any unspecified subkey. |
+| **4. Grounded Q&A** | Answers spoken or typed follow-up questions strictly from the prescription. Unwritten questions (e.g. "Can I take two tablets?") are refused clearly; urgent overdose queries return an urgent warning. Turns persist in `scan_turns`. |
+| **5. Family Share** | Concatenates the intro, every medicine clip, and the safety line into one downloadable/shareable audio file with a 48-hour expiring `/s/[token]` link (no photo or text exposed). |
+| **6. Scheduled Reminder Calls (Keypad Phone Ready)** | Automatically schedules daily reminder calls from prescription timings/days via `GET /api/cron/reminders`, with a "Call now" button for testing. Calls work on any basic keypad phone (no smartphone, internet, or app needed for the patient). Supports live tool calling during voice call conversations (`request_refill`, `report_side_effect`, `book_lab_test`, `log_reading`, `check_price`, `set_reminder_time`, `escalate_emergency`). Escalates to a family voice call on negative answers or side effects, and sets a WhatsApp fallback flag (`needs_whatsapp`) + share link when family doesn't answer. |
+| **7. Strip Check & Refill Diff** | Checks a blister strip photo against the prescription and compares a refill prescription against an earlier scan. |
+| **8. Care Hub (Schedule, Family & Readings)** | Combines active prescriptions into one daily morning/noon/night schedule with refill dates (leaving unclear lines in *Confirm first*), shows a photo-free Family overview of calls, acknowledgements, reminders, refills, appointments, and side effects, and tracks BP and blood sugar trends with quick logging. |
+| **9. Localized UI (All 11 Languages)** | App chrome labels translate live across all 11 supported Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`) with automatic English fallback for any unspecified subkey. |
 
 ### Built with Sarvam
 
@@ -125,7 +125,7 @@ sequenceDiagram
 | `sarvam-105b-conversations` | Grounded follow-up Q&A |
 | `bulbul:v4-flash` | Text-to-speech clips and stitched family audio |
 | `saaras:v4` | Speech-to-text for spoken questions |
-| Sarvam Voice Agents | Outbound patient reminder calls and family escalation calls |
+| Sarvam Voice Agents | Outbound patient reminder calls on any keypad phone, live in-call tool calling (7 tools), and family escalation calls |
 
 All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts` for Voice Agents), with retries and per-route rate limits.
 
