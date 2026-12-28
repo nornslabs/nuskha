@@ -1,5 +1,5 @@
 // Per-call summary generator. Uses ONLY that one call's transcript, variables,
-// status, and duration — never the scan, chat turns, or other calls.
+// status, and duration, never the scan, chat turns, or other calls.
 import "server-only";
 import { explain, speak } from "@/lib/sarvam/calls";
 import type { SpeakRequest } from "@/lib/services/types";

@@ -2,7 +2,7 @@
 
 **Your prescription, said out loud in your language.**
 
-Point your phone at a prescription. Nuskha checks that it is a real prescription, reads it, and explains what to take, when, and for how many days — in text and voice, in the language you speak at home. Ask follow-up questions by voice or text, share the same audio with family, and schedule daily reminder calls.
+Point your phone at a prescription. Nuskha checks that it is a real prescription, reads it, and explains what to take, when, and for how many days, in text and voice, in the language you speak at home. Ask follow-up questions by voice or text, share the same audio with family, and schedule daily reminder calls.
 
 Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026.
 
@@ -10,7 +10,7 @@ Built during the Sarvam AI Year-End Hackathon, 25–30 December 2026.
 
 ## The problem
 
-In India, a consultation ends with a piece of paper. It is written in English, the dose is in shorthand — `1-0-1`, `BD`, `TDS`, `SOS` — and it is in handwriting a pharmacist decodes in seconds and a patient cannot decode at all.
+In India, a consultation ends with a piece of paper. It is written in English, the dose is in shorthand (`1-0-1`, `BD`, `TDS`, `SOS`), and it is in handwriting a pharmacist decodes in seconds and a patient cannot decode at all.
 
 The 2011 Census recorded about 128 million Indians who report English, roughly 10.6% of the country. That is the count for *speaking* it, not for reading a handwritten prescription at a pharmacy counter. The other nine in ten are handed an instruction in a language they do not read.
 
@@ -135,7 +135,7 @@ All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts`
 
 Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`reading` and `gate` sections) over **20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`)** and **8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random)** from `samples/eval/`.
 
-### Field accuracy (`pnpm eval reading` — 20 prescriptions, 60 medicine lines)
+### Field accuracy (`pnpm eval reading`: 20 prescriptions, 60 medicine lines)
 
 | Field | Correct | Said "not clear" | Wrong | Sample size |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ Measured on live Sarvam services using [`eval/run-eval.ts`](eval/run-eval.ts) (`
 
 Medicines listed that were not on the paper: **0** (20 prescriptions).
 
-### Gate accuracy (`pnpm eval gate` — 28 photos)
+### Gate accuracy (`pnpm eval gate`: 28 photos)
 
 | Document type | Photos | Accepted | Stopped | Stopped and named | No answer |
 |---|---|---|---|---|---|
@@ -172,7 +172,7 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 - **Reminder calls end:** They stop after the days on the paper, or 24 hours after the scan if the paper gives none.
 - **48-hour share links:** `/s/[token]` serves audio only (never the photo or text) and expires after 48 hours.
 - **Row-Level Security:** User accounts use Supabase Auth (email/magic-link OTP). Conversations, prescriptions, `scan_turns`, `reminders`, `call_attempts`, and `prefs` are scoped to `auth.uid() = user_id` with RLS enabled.
-- **P4-compliant logging:** Server logs record IDs, timings, status codes, and error codes only — never phone numbers, transcripts, or medicine names.
+- **P4-compliant logging:** Server logs record IDs, timings, status codes, and error codes only, never phone numbers, transcripts, or medicine names.
 - **Server-side keys:** Sarvam API keys, Supabase service-role key, and Blob tokens stay strictly on the server.
 
 ---
