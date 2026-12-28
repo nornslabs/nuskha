@@ -179,23 +179,6 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 
 ---
 
-## Nuskha vs other apps
-
-| Feature | Nuskha | Generic OCR / AI chat apps | Typical reminder apps |
-|---|---|---|---|
-| Stops non-prescriptions before reading (bills, lab reports) | ✅ | ❌ | ❌ |
-| Never guesses unclear handwriting or missing days | ✅ | ❌ | ❌ |
-| Voice-first explanations in 11 Indian languages | ✅ | ❌ | ❌ |
-| Daily reminder calls on basic keypad phones (no internet/app) | ✅ | ❌ | ❌ |
-| Live in-call tool calling (refills, side effects, readings, labs, prices) | ✅ | ❌ | ❌ |
-| Family escalation calls and 48-hour audio-only share links | ✅ | ❌ | ❌ |
-| Prescription photos auto-deleted within 24 hours | ✅ | ❌ | ❌ |
-| Grounded Q&A that refuses dose-change advice | ✅ | ❌ | ❌ |
-| Unified multi-prescription schedule and health reading trends | ✅ | ❌ | ❌ |
-| Full UI localized across 11 Indian languages | ✅ | ❌ | ❌ |
-
----
-
 ## Disclaimer
 
 > **This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.**
