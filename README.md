@@ -2,9 +2,6 @@
 
 Read a prescription photo or PDF and hear what each medicine says in 11 Indian languages, with grounded follow-up Q&A, family audio sharing, and keypad-phone reminder calls.
 
-- Demo video: TODO (add link after recording)
-- Live URL: TODO (add deployed Vercel URL)
-
 ## The problem
 
 In India, prescriptions are usually written in English using shorthand such as `1-0-1`, `BD`, `TDS`, `HS`, and `SOS`, often in handwriting that patients cannot read. According to the 2011 Census figure cited in this repository's design notes, about 128 million Indians (10.6%) report speaking English, which leaves most patients trying to follow written English dosage instructions without reading them clearly.
