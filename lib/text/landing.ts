@@ -7,6 +7,7 @@ export const landing = {
     example: "Example",
     how: "How it works",
     privacy: "Privacy",
+    dashboard: "Dashboard",
   },
   install: "Install app",
   hero: {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { classNames } from "@/lib/design/class-names";
 import { TEXT } from "@/lib/text";
+import { AuthButton } from "./AuthButton";
 import styles from "./Header.module.css";
 import { Logo } from "./Logo";
 import page from "./Page.module.css";
@@ -22,7 +23,7 @@ export function Header() {
         <a href="#privacy" className={styles.link}>{words.privacy}</a>
       </nav>
       <div className={styles.end}>
-        <Link href="/login" className={styles.signIn}>{TEXT.auth.signIn}</Link>
+        <AuthButton />
       </div>
     </header>
   );
