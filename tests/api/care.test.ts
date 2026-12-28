@@ -66,4 +66,55 @@ describe("Care Hub API", () => {
     expect(overview.calls).toEqual([]);
     expect(overview.reminderTimes).toEqual([]);
   });
+
+  it("isolates care data strictly per userId", async () => {
+    const { createAppointment, createRefillRequest, createSideEffectReport } = await import("@/lib/tools/store");
+
+    // Seed data owned by user-a.
+    getSessionUser.mockResolvedValue({ id: "user-a", email: "a@example.com" });
+    await postReading(
+      new Request("http://localhost/api/care/readings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "sugar", value: "118" }),
+      }),
+    );
+    await createRefillRequest({ userId: "user-a", scanId: null, medicine: "Metformin" });
+    await createAppointment({
+      userId: "user-a",
+      scanId: null,
+      type: "lab",
+      item: "HbA1c",
+      appointmentDate: "2026-12-30",
+      bookedBy: "family_app",
+    });
+    await createSideEffectReport({
+      userId: "user-a",
+      scanId: null,
+      medicine: "Metformin",
+      symptom: "Nausea",
+    });
+
+    // user-b must see none of user-a's care data.
+    getSessionUser.mockResolvedValue({ id: "user-b", email: "b@example.com" });
+    const bRes = await getCare(new Request("http://localhost/api/care"));
+    expect(bRes.status).toBe(200);
+    const bOverview = await bRes.json();
+    expect(bOverview.readings).toEqual([]);
+    expect(bOverview.refills).toEqual([]);
+    expect(bOverview.appointments).toEqual([]);
+    expect(bOverview.sideEffects).toEqual([]);
+    expect(bOverview.calls).toEqual([]);
+    expect(bOverview.reminderTimes).toEqual([]);
+
+    // user-a still sees all of their own care data.
+    getSessionUser.mockResolvedValue({ id: "user-a", email: "a@example.com" });
+    const aRes = await getCare(new Request("http://localhost/api/care"));
+    expect(aRes.status).toBe(200);
+    const aOverview = await aRes.json();
+    expect(aOverview.readings).toHaveLength(1);
+    expect(aOverview.refills).toHaveLength(1);
+    expect(aOverview.appointments).toHaveLength(1);
+    expect(aOverview.sideEffects).toHaveLength(1);
+  });
 });

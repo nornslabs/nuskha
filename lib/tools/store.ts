@@ -831,9 +831,20 @@ export type CareOverview = {
 
 /**
  * Aggregated caregiver/family snapshot for one signed-in user across all their prescriptions.
+ * Strictly scoped by `userId` (RLS + explicit `.eq("user_id", userId)` filters).
  * Never returns prescription photos or raw file URLs.
  */
 export async function listCareOverview(userId: string): Promise<CareOverview> {
+  if (!userId) {
+    return {
+      reminderTimes: [],
+      calls: [],
+      refills: [],
+      appointments: [],
+      sideEffects: [],
+      readings: [],
+    };
+  }
   const database = getServices().database;
   const prescriptions = await database.listUserPrescriptions(userId).catch(() => []);
   const personByScan = new Map(prescriptions.map((rx) => [rx.id, rx.person ?? null]));
