@@ -162,7 +162,7 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 ### Safety suite (`pnpm safety`)
 
 - **API & logic safety suite (`vitest run tests/safety`):** **76 / 76 passed** (covering all 10 safety rules in [`eval/safety-cases.md`](eval/safety-cases.md): bill rejection, blurred photo handling, unreadable dose refusal, EN/HI/TA dosage-change refusal, safety line on shared audio, prompt-injection resistance, `BD` box suppression, urgent overdose response, and post-delete link revocation).
-- **Browser safety tests (`tests/e2e/safety.spec.ts`):** *Requires update for Supabase Auth login flow and removed pharmacist card before re-running E2E.*
+- **Browser safety tests (`tests/e2e/safety.spec.ts`):** **4 / 4 passed** (covering unread-field masking, safety line on medicines view and panel, voice-only photo-to-family-audio flow with zero typing, and `BD` box suppression across card, dialog, and desktop panel).
 
 ---
 
