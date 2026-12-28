@@ -21,10 +21,15 @@ export function labelPrescription(account: string | null, id: string, person: st
   const choice = { person, chosenAt: Date.now() };
   chosen.set(id, choice);
   if (!account) return;
-  void outbox.put(account, id, choice);
+  const saved = outbox.put(account, id, choice);
   window.clearTimeout(typingTimer);
-  if (typing) typingTimer = window.setTimeout(() => void outbox.flush(account), TYPING_PAUSE_MS);
-  else void outbox.flush(account);
+  if (typing) {
+    typingTimer = window.setTimeout(() => {
+      void saved.then(() => outbox.flush(account));
+    }, TYPING_PAUSE_MS);
+  } else {
+    void saved.then(() => outbox.flush(account));
+  }
 }
 
 /** Those still failing stay queued for the next reconnect. */

@@ -157,7 +157,7 @@ export default function Saved() {
         initialName={renaming?.person ?? ""}
         onClose={() => setRenaming(null)}
         onSave={(nextName) => {
-          if (renaming) flow.renameSaved(renaming.id, nextName, true);
+          if (renaming) flow.renameSaved(renaming.id, nextName, false);
         }}
       />
       <DeleteConfirm

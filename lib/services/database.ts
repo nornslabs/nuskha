@@ -20,7 +20,7 @@ import type {
   UserPrefsRecord,
 } from "./types";
 
-const DATABASE_TIMEOUT_MS = 5_000;
+const DATABASE_TIMEOUT_MS = 15_000;
 
 // Milliseconds until a rate limit slot frees up; 0 means one was taken.
 const waitSchema = z.number().int().nonnegative();
