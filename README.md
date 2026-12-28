@@ -1,6 +1,6 @@
 # Nuskha
 
-Read a prescription photo or PDF and hear what each medicine says in 11 Indian languages, with grounded follow-up Q&A, family audio sharing, and keypad-phone reminder calls.
+**Your prescription, spoken first in your language.** Point your phone at a prescription photo or PDF and hear every medicine explained in 11 Indian languages, with voice follow-up questions (text also supported), family audio sharing, and daily reminder calls on any keypad phone.
 
 ## The problem
 
