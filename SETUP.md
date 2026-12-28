@@ -101,8 +101,6 @@ Copy `.env.example` to `.env.local` and set the values you need. Server-only var
 | `SARVAM_WEBHOOK_SECRET` | Optional | Webhook verification secret (`lib/calls/workflow.ts`; preferred over `CALLING_WEBHOOK_SECRET`) |
 | `CALLING_WEBHOOK_SECRET` | Optional | Fallback webhook verification secret |
 
-Note: `lib/sarvam/voice-agents.ts` is unused by any importer and references older env names (`SARVAM_VOICE_ORG_ID`, etc.). Use the `SARVAM_*` names above, which match `lib/sarvam/voiceAgent.ts` and `.env.example`.
-
 ## 6. Run locally
 
 ```bash
