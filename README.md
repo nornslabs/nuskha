@@ -78,7 +78,7 @@ Model IDs come from `lib/sarvam/calls.ts` and outbound call integration from `li
 
 Numbers below were recorded from `eval/run-eval.ts` over 20 prescriptions (60 medicine lines across `hi-IN`, `mr-IN`, `ta-IN`, and `bn-IN`) and 8 non-prescriptions (3 pharmacy bills, 2 lab reports, 3 blank/blurred/random) in `samples/eval/` (gitignored). Raw per-photo outputs stay in `.cache/eval/reading.md` (gitignored).
 
-### Field accuracy (`pnpm eval reading`, 20 prescriptions, 60 medicine lines)
+### Field accuracy (20 prescriptions, 60 medicine lines)
 
 | Field | Correct | Said "not clear" | Wrong | Sample size |
 |---|---:|---:|---:|---|
@@ -91,7 +91,7 @@ Numbers below were recorded from `eval/run-eval.ts` over 20 prescriptions (60 me
 
 Medicines listed that were not on the paper: 0 (20 prescriptions).
 
-### Gate accuracy (`pnpm eval gate`, 28 photos)
+### Gate accuracy (28 photos)
 
 | Document type | Photos | Accepted | Stopped | Stopped and named | No answer |
 |---|---:|---:|---:|---:|---:|
@@ -100,10 +100,10 @@ Medicines listed that were not on the paper: 0 (20 prescriptions).
 | Lab reports | 2 | 0 | 2 | 2 | 0 |
 | Blank / blurred / random | 3 | 1 | 2 | n/a | 0 |
 
-### Safety suite (`pnpm safety`)
+### Safety suite
 
-- API and logic safety tests (`vitest run tests/safety`): 76 / 76 passed (rules documented in `eval/safety-cases.md`).
-- Browser safety tests (`playwright test tests/e2e/safety.spec.ts`): 4 / 4 passed (unread-field masking, safety line rendering, voice-only flow with zero key presses, and `BD` box suppression across card, dialog, and desktop panel).
+- API and logic safety tests (`tests/safety/`): 76 / 76 passed (rules documented in `eval/safety-cases.md`).
+- Browser safety tests (`tests/e2e/safety.spec.ts`): 4 / 4 passed (unread-field masking, safety line rendering, voice-only flow with zero key presses, and `BD` box suppression across card, dialog, and desktop panel).
 
 ## Privacy
 
@@ -119,7 +119,7 @@ Medicines listed that were not on the paper: 0 (20 prescriptions).
 - **Typed input exists:** `app/app/_components/medicines/Composer.tsx` includes a text box alongside the microphone button and upload control.
 - **Voice call delivery depends on external telephony:** Outbound calls require Sarvam Voice Agents credentials plus a telephony connection and Indian DLT/NDNC compliance; missing env vars disable calling cleanly (`lib/sarvam/voiceAgent.ts`).
 - **WhatsApp escalation is flag-only:** Unanswered family calls set `needs_whatsapp` with the share link rather than sending a WhatsApp message directly (`lib/sarvam/voiceAgent.ts`, `lib/calls/workflow.ts`).
-- **Eval speed numbers:** No published latency table is stored in git yet; run `pnpm eval speed` locally to measure 10 runs (`eval/README.md`).
+- **Eval speed numbers:** No published latency table is stored in git yet (see `eval/README.md` for how latency is measured).
 - **Memory UI:** Memory API routes and agent tools exist (`app/api/memory/`, `lib/agent/memory.ts`), while `app/app/_screens/settings.tsx` currently shows language, speed, text size, answer mode, call phone numbers, install, privacy, and delete-everything (`app/app/_components/MemorySettings.tsx` exists unmounted).
 - **Not built yet:** Google Calendar connect, automatic WhatsApp message delivery, and a standalone pharmacist printout card. (Multi-page scanning up to 5 pages, mixed-page skipping, SHA-256 duplicate guard, and agent memory are implemented in code.)
 
