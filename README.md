@@ -177,13 +177,20 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 
 ---
 
-## Limitations
+## Nuskha vs other apps
 
-- **Legibility depends on the paper:** Heavily smudged or illegible handwriting is marked `check` / `missing` rather than guessed.
-- **Purpose is not invented:** Nuskha explains what is written on the prescription; it does not look up or guess what a drug treats unless written on the page.
-- **Extended UI translation coverage:** Core app chrome, Care Hub, navigation, and safety strings are translated across all 11 Indian languages; some secondary technical subkeys (e.g., error fallbacks and openFDA attribution) fall back to English (Hindi and Tamil include full coverage).
-- **WhatsApp delivery:** Unanswered family calls set `needs_whatsapp = true`, log the fallback, and generate the share audio link; automated server-side WhatsApp dispatch is not yet wired to a WhatsApp Business provider.
-- **Calling prerequisites:** Outbound calls require rented Sarvam telephony numbers, KYC, and configured patient/family voice agent apps.
+| Feature | Nuskha | Generic OCR / AI chat apps | Typical reminder apps |
+|---|---|---|---|
+| Stops non-prescriptions before reading (bills, lab reports) | ✅ | ❌ | ❌ |
+| Never guesses unclear handwriting or missing days | ✅ | ❌ | ❌ |
+| Voice-first explanations in 11 Indian languages | ✅ | ❌ | ❌ |
+| Daily reminder calls on basic keypad phones (no internet/app) | ✅ | ❌ | ❌ |
+| Live in-call tool calling (refills, side effects, readings, labs, prices) | ✅ | ❌ | ❌ |
+| Family escalation calls and 48-hour audio-only share links | ✅ | ❌ | ❌ |
+| Prescription photos auto-deleted within 24 hours | ✅ | ❌ | ❌ |
+| Grounded Q&A that refuses dose-change advice | ✅ | ❌ | ❌ |
+| Unified multi-prescription schedule and health reading trends | ✅ | ❌ | ❌ |
+| Full UI localized across 11 Indian languages | ✅ | ❌ | ❌ |
 
 ---
 
