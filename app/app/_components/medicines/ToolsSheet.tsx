@@ -8,6 +8,7 @@ import { languageSchema, type Language, type Medicine } from "@/lib/records";
 import type { StripCheckResult } from "@/lib/strip-check/workflow";
 import { ANSWER_MODES, saveAnswerMode, useAnswerMode, type AnswerMode } from "../../_store/answer-mode";
 import { sendStripCheck } from "../../_store/conversation";
+import { useApp } from "../app-context";
 import type { Scan } from "../scan-api";
 import { useText } from "../use-text";
 import { prefetchReminders, ReminderControl } from "./ReminderControl";
@@ -70,8 +71,10 @@ export function ToolsSheet({
   language,
   onLanguageChange,
 }: ToolsSheetProps) {
+  const { flow } = useApp();
   const answerMode = useAnswerMode();
   const t = useText();
+  const translating = flow.translatingTo !== null;
 
   useEffect(() => {
     if (scan?.id) void prefetchReminders(scan);
@@ -145,6 +148,7 @@ export function ToolsSheet({
                 key={code}
                 variant={code === language ? "black" : "white"}
                 className="min-h-12 px-4"
+                disabled={translating}
                 onClick={() => onLanguageChange(code)}
               >
                 {t.language.englishNames[code]}

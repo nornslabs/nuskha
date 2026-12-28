@@ -21,6 +21,10 @@ export type ScanView = {
   offlineOpened: boolean;
   pages: api.ScanPageSummary[];
   duplicateNotice: string | null;
+  /** Target language while re-explaining an open prescription inline. */
+  translatingTo: Language | null;
+  /** Error from an inline language translation, keeping the previous explanation visible. */
+  translateError: { language: Language; message: string } | null;
 };
 
 export const BLANK_VIEW: ScanView = {
@@ -35,6 +39,8 @@ export const BLANK_VIEW: ScanView = {
   offlineOpened: false,
   pages: [],
   duplicateNotice: null,
+  translatingTo: null,
+  translateError: null,
 };
 
 export type Show = (change: Partial<ScanView>) => void;

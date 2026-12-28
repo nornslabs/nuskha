@@ -13,7 +13,7 @@ type WideLanguageProps = {
 };
 
 function Control({ choice }: WideLanguageProps) {
-  const { entry, flow } = useApp();
+  const { flow } = useApp();
   const sheet = useSheet("language");
   const change = useLanguageChange();
 
@@ -23,14 +23,11 @@ function Control({ choice }: WideLanguageProps) {
       triggerClassName="max-tablet:hidden"
       value={choice?.value ?? flow.language}
       onChange={(next) => {
+        sheet.close();
         if (choice) {
-          sheet.close();
           choice.onChange(next);
           return;
         }
-        // useLanguageChange closes the sheet via closeSheetThen when re-explaining.
-        // Only close here when no re-explain sheet transition happens.
-        if (!flow.explanation || entry.data.prescription) sheet.close();
         change(next);
       }}
       open={sheet.open}

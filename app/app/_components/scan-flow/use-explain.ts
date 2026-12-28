@@ -19,7 +19,11 @@ import type { ScanView, Show } from "./view";
 
 export type FallBack = (kept: DeviceSavedPrescription | null, cause: unknown, message: string) => void;
 
-export type Explain = (scan: api.Scan, overrideLanguage?: Language) => Promise<void>;
+export type Explain = (
+  scan: api.Scan,
+  overrideLanguage?: Language,
+  options?: { inline?: boolean },
+) => Promise<void>;
 
 type Needs = {
   show: Show;
@@ -41,11 +45,13 @@ function useFallBack(show: Show): FallBack {
 export function useExplain({ show, generationRef, onSaved }: Needs) {
   const fallBack = useFallBack(show);
 
-  const explain: Explain = useCallback(async (current, overrideLanguage) => {
+  const explain: Explain = useCallback(async (current, overrideLanguage, options) => {
     const asked = generationRef.current;
     const wanted = () => generationRef.current === asked;
-    show({ error: null, savedIn: null });
+    const inline = options?.inline === true;
     const language = overrideLanguage ?? savedLanguage();
+    if (inline) show({ translatingTo: language, translateError: null, error: null, savedIn: null });
+    else show({ error: null, savedIn: null });
     let kept = getSavedPrescription(current.id);
     if (kept && kept.language !== language) {
       // Nothing made in the other language may be shown, played or asked about again (R3.17).
@@ -57,15 +63,30 @@ export function useExplain({ show, generationRef, onSaved }: Needs) {
       const result = await api.fetchExplanation(current, language, wanted);
       if (!result || !wanted()) return;
       onSaved(keepOnDevice(current, result));
-      show({ recording: true });
+      if (!inline) show({ recording: true });
       // The speed chosen now is the one the saved copy plays at without a connection.
       const pace = PACES[savedSpeed()];
       const summary = await api.recordSummary(current, pace, wanted);
       // Not waited for, and not stopped by leaving: it is for the saved copy.
       void keepAudio(current, result, pace, summary, { stopOnFailure: true });
-      if (wanted()) show({ explanation: result, recording: false });
+      if (wanted()) {
+        show({
+          explanation: result,
+          recording: false,
+          translatingTo: null,
+          translateError: null,
+        });
+      }
     } catch (cause) {
-      if (wanted()) fallBack(kept, cause, TEXT.app.retryExplanation);
+      if (!wanted()) return;
+      if (inline) {
+        show({
+          translatingTo: null,
+          translateError: { language, message: TEXT.app.retryExplanation },
+        });
+      } else {
+        fallBack(kept, cause, TEXT.app.retryExplanation);
+      }
     }
   }, [show, generationRef, onSaved, fallBack]);
 
@@ -98,8 +119,7 @@ export function useExplainAgain({ chosenLanguage, scan, view, show, generationRe
     // that nothing in the old language stays on screen (R3.17).
     stoppedOffline();
     startTransition(() => {
-      show({ explanation: null, recording: false });
-      void explain(scan);
+      void explain(scan, chosenLanguage, { inline: true });
     });
   }, [chosenLanguage, scan, status, explanation, show, generationRef, explain]);
 }
