@@ -354,7 +354,7 @@ export function MedicinesView({ shown, chat, variant, onRetake, onSend }: Medici
           }}
         />
       </main>
-      <footer className="sticky bottom-0 z-20 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+      <footer className="sticky bottom-0 z-20 border-t border-hairline bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
         <div className="mx-auto flex max-w-chat flex-col gap-2">
           {shown.medicines.length > 0 && (
             <>
