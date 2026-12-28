@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { POST as callSummaryRoute } from "@/app/api/calls/[attemptId]/summary/route";
+import { GET as activityRoute } from "@/app/api/scan/[id]/activity/route";
 import { POST as bookLabRoute } from "@/app/api/tools/book_lab_test/route";
 import { POST as checkPriceRoute } from "@/app/api/tools/check_price/route";
 import { POST as emergencyRoute } from "@/app/api/tools/escalate_emergency/route";
@@ -10,6 +11,7 @@ import { POST as requestRefillRoute } from "@/app/api/tools/request_refill/route
 import { POST as setReminderRoute } from "@/app/api/tools/set_reminder_time/route";
 import { answerWithLlm } from "@/lib/agent/llm-answer";
 import { fakeServices, fakes } from "@/lib/fakes";
+import { normalizeReminderTime } from "@/lib/tools/handlers";
 import { TOOL_DEFINITIONS } from "@/lib/tools/registry";
 import {
   listAppointments,
@@ -92,7 +94,58 @@ describe("seven agentic tool routes", () => {
     expect(await bad.json()).toMatchObject({ ok: false, reason: "invalid_time" });
 
     const ok = await setReminderRoute(jsonPost("http://localhost/api/tools/set_reminder_time", { time: "09:00" }));
-    expect(await ok.json()).toMatchObject({ ok: true, time: "09:00" });
+    expect(await ok.json()).toMatchObject({ ok: true, time: "09:00", updated_reminders: 0 });
+  });
+
+  test("set_reminder_time collapses multiple reminders on the same scan without conflicts", async () => {
+    const { rx: rxA } = await seedScan(USER_A);
+    const { rx: rxB } = await seedScan(USER_A);
+    const { rx: rxOther } = await seedScan(USER_B);
+
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rxA.id, timeOfDay: "08:00", enabled: true });
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rxA.id, timeOfDay: "20:00", enabled: true });
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rxB.id, timeOfDay: "08:00", enabled: true });
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rxB.id, timeOfDay: "09:00", enabled: false });
+    await fakeServices.database.upsertReminder({ userId: USER_B, scanId: rxOther.id, timeOfDay: "07:00", enabled: true });
+
+    const res = await setReminderRoute(jsonPost("http://localhost/api/tools/set_reminder_time", { time: "09:00" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, time: "09:00", updated_reminders: 2 });
+
+    const remA = await fakeServices.database.getRemindersForScan(rxA.id, USER_A);
+    expect(remA).toHaveLength(1);
+    expect(remA[0]).toMatchObject({ timeOfDay: "09:00", enabled: true });
+
+    const remB = await fakeServices.database.getRemindersForScan(rxB.id, USER_A);
+    expect(remB).toHaveLength(1);
+    expect(remB[0]).toMatchObject({ timeOfDay: "09:00", enabled: true });
+
+    const remOther = await fakeServices.database.getRemindersForScan(rxOther.id, USER_B);
+    expect(remOther).toHaveLength(1);
+    expect(remOther[0]).toMatchObject({ timeOfDay: "07:00", enabled: true });
+  });
+
+  test("normalizeReminderTime converts common spoken formats and rejects invalid ones", async () => {
+    expect(normalizeReminderTime("09:00")).toBe("09:00");
+    expect(normalizeReminderTime("9:00")).toBe("09:00");
+    expect(normalizeReminderTime("08.30")).toBe("08:30");
+    expect(normalizeReminderTime("9am")).toBe("09:00");
+    expect(normalizeReminderTime("9:30 pm")).toBe("21:30");
+    expect(normalizeReminderTime("12am")).toBe("00:00");
+    expect(normalizeReminderTime("12pm")).toBe("12:00");
+    expect(normalizeReminderTime("subah 9 baje")).toBe("09:00");
+    expect(normalizeReminderTime("dopahar 2")).toBe("14:00");
+    expect(normalizeReminderTime("shaam 6:30")).toBe("18:30");
+    expect(normalizeReminderTime("raat 9")).toBe("21:00");
+    expect(normalizeReminderTime("25:99")).toBeNull();
+    expect(normalizeReminderTime("13pm")).toBeNull();
+    expect(normalizeReminderTime("")).toBeNull();
+
+    const { rx } = await seedScan(USER_A);
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rx.id, timeOfDay: "08:00", enabled: true });
+    const res = await setReminderRoute(jsonPost("http://localhost/api/tools/set_reminder_time", { time: "9:30 pm" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, time: "21:30", updated_reminders: 1 });
   });
 
   test("report_side_effect logs even if medicine is not on prescription", async () => {
@@ -321,5 +374,50 @@ describe("per-call summary endpoint", () => {
       { params: Promise.resolve({ attemptId }) },
     );
     expect(res.status).toBe(404);
+  });
+});
+
+describe("care activity endpoint", () => {
+  test("requires auth, isolates by user, and returns latest tool actions", async () => {
+    const { rx } = await seedScan(USER_A);
+    await fakeServices.database.upsertReminder({ userId: USER_A, scanId: rx.id, timeOfDay: "09:00", enabled: true });
+    await requestRefillRoute(
+      jsonPost("http://localhost/api/tools/request_refill", { scan_id: rx.id, medicine: "Telma 40" }),
+    );
+    await logReadingRoute(
+      jsonPost("http://localhost/api/tools/log_reading", { kind: "sugar", value: "142" }),
+    );
+
+    const okRes = await activityRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/activity`),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(okRes.status).toBe(200);
+    const body = await okRes.json();
+    expect(body.reminderTimes).toEqual(["09:00"]);
+    expect(body.refills).toHaveLength(1);
+    expect(body.readings).toHaveLength(1);
+    expect(body.readings[0]).toMatchObject({ kind: "sugar", value: "142" });
+
+    fakes.setUser({ id: USER_B });
+    const otherRes = await activityRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/activity`),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(otherRes.status).toBe(200);
+    expect(await otherRes.json()).toEqual({
+      reminderTimes: [],
+      refills: [],
+      appointments: [],
+      sideEffects: [],
+      readings: [],
+    });
+
+    fakes.setUser(null);
+    const unauthRes = await activityRoute(
+      new Request(`http://localhost/api/scan/${rx.id}/activity`),
+      { params: Promise.resolve({ id: rx.id }) },
+    );
+    expect(unauthRes.status).toBe(401);
   });
 });

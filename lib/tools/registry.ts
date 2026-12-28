@@ -45,7 +45,7 @@ const schemas = {
     quantity: z.string().trim().max(64).optional(),
   }),
   set_reminder_time: z.strictObject({
-    time: z.string().trim().min(4).max(5),
+    time: z.string().trim().min(1).max(24),
   }),
   report_side_effect: z.strictObject({
     medicine: z.string().trim().min(1).max(160),
