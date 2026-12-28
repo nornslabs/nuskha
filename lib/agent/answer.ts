@@ -11,6 +11,7 @@ import { lookupTool } from "./lookup";
 import { AGENT_BUDGET_MS, runAgent } from "./loop";
 import { createMemoryTools, loadMemoryContext, type MemoryState } from "./memory";
 import { asksForInformation, asksForSchedule } from "./questions";
+import { answerPriceQuestion } from "./price-estimate";
 import { answerTimeOfDay } from "./time-of-day";
 import type { AgentReply } from "./tools";
 
@@ -47,6 +48,8 @@ export async function answerWithAgent(
   if (isDirectLlmEnabled()) return answerWithLlm(input);
   const directSchedule = answerTimeOfDay(input.question, input.medicines, input.language);
   if (directSchedule) return directSchedule;
+  const directPrice = await answerPriceQuestion(input.question, input.medicines, input.language);
+  if (directPrice) return directPrice;
   let isLookingUp = false;
   let isOver = false;
   const tell = (progress: AskProgress) => {
