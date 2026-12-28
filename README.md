@@ -52,7 +52,8 @@ flowchart LR
         M2["sarvam-105b<br/>sarvam-105b-conversations"]
         M3["bulbul:v4-flash"]
         M4["saaras:v4"]
-        M5["Sarvam Voice Agents<br/>patient & family calls"]
+        M5["mayura:v1"]
+        M6["Sarvam Voice Agents<br/>patient & family calls"]
     end
 
     subgraph DATA["Data"]
@@ -125,6 +126,7 @@ sequenceDiagram
 | `sarvam-105b-conversations` | Grounded follow-up Q&A |
 | `bulbul:v4-flash` | Text-to-speech clips and stitched family audio |
 | `saaras:v4` | Speech-to-text for spoken questions |
+| `mayura:v1` | Translation across Indian languages |
 | Sarvam Voice Agents | Outbound patient reminder calls on any keypad phone, live in-call tool calling (7 tools), and family escalation calls |
 
 All model calls go through `lib/sarvam/calls.ts` (and `lib/sarvam/voiceAgent.ts` for Voice Agents), with retries and per-route rate limits.
