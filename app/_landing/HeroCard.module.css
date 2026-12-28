@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   width: 362px;
   max-width: 100%;
   overflow: hidden;
@@ -10,10 +11,40 @@
     0 40px 70px -28px color-mix(in srgb, var(--shadow) 42%, transparent);
 }
 .paper {
+  position: relative;
+  overflow: hidden;
   container-type: inline-size;
   padding: 17px 20px 16px;
+  border-radius: 18px 18px 0 0;
   /* Between the page and a white card. */
   background: color-mix(in srgb, var(--color-card), var(--color-page));
+}
+@keyframes scanMove {
+  from {
+    transform: translateY(-30px);
+  }
+  to {
+    transform: translateY(54px);
+  }
+}
+.scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30px;
+  background: linear-gradient(180deg, rgb(236 102 54 / 0), rgb(236 102 54 / 0.3));
+  border-bottom: 1.5px solid var(--color-coral);
+  animation: scanMove 1s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.fold {
+  display: grid;
+  transition: grid-template-rows 0.75s cubic-bezier(0.3, 1.1, 0.35, 1), opacity 0.5s;
+}
+.foldInner {
+  overflow: hidden;
+  min-height: 0;
 }
 .onPaper {
   font-size: 11.5px;
@@ -79,19 +110,29 @@
   height: 25px;
   border-radius: 50%;
   background: var(--color-dot-empty);
+  transition: transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 0.35s, background 0.3s;
 }
 .dot[data-dot="filled"] {
   background: var(--color-coral);
 }
-/* Kept for the dotted voice wave (#227). */
+/* Dotted voice wave canvas. */
 .wave {
+  display: block;
+  width: 320px;
+  max-width: 100%;
   height: 42px;
+}
+.wordFade {
+  transition: opacity 0.35s;
 }
 .spoken {
   min-height: 40px;
   margin-top: 7px;
   font-size: 14px;
   line-height: 20px;
+}
+.unclear {
+  color: var(--color-warning);
 }
 .ask {
   display: flex;
@@ -110,4 +151,13 @@
 }
 .answer {
   font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan,
+  .fold,
+  .dot,
+  .wordFade {
+    animation: none;
+    transition: none;
+  }
 }

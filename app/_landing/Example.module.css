@@ -63,8 +63,27 @@
   margin-block: 4px;
   border-radius: 50%;
 }
+@keyframes day {
+  0%,
+  14%,
+  100% {
+    transform: none;
+    background: var(--color-coral);
+  }
+  5% {
+    transform: scale(1.5);
+    background: #f0824f;
+  }
+}
 .dot[data-dot="filled"] {
   background: var(--color-coral);
+  animation: day 6s ease-in-out infinite;
+  animation-delay: calc(var(--day) * 90ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot[data-dot="filled"] {
+    animation: none;
+  }
 }
 .dot[data-dot="after"] {
   scale: 0.45;
