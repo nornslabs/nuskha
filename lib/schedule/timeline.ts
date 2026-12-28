@@ -1,4 +1,5 @@
-import type { Medicine } from "@/lib/records";
+import type { Medicine, SavedPrescription } from "@/lib/records";
+import { courseEndDate } from "./refill";
 
 export type DosePeriod = "morning" | "noon" | "night";
 
@@ -7,6 +8,32 @@ export type DoseItem = {
   strength: string | null;
   foodTiming: "Before food" | "After food" | null;
   durationDays: number | null;
+};
+
+export type CombinedDoseItem = DoseItem & {
+  prescriptionId: string;
+  person: string | null;
+  refillDate: string | null;
+};
+
+export type CombinedDoseSlot = {
+  time24: string;
+  timeLabel: string;
+  period: DosePeriod;
+  items: CombinedDoseItem[];
+};
+
+export type CombinedConfirmItem = {
+  prescriptionId: string;
+  person: string | null;
+  name: string;
+};
+
+export type CombinedDoseTimeline = {
+  slots: CombinedDoseSlot[];
+  nextDose: { time24: string; timeLabel: string; items: CombinedDoseItem[] } | null;
+  asNeeded: CombinedConfirmItem[];
+  confirmFirst: CombinedConfirmItem[];
 };
 
 export type DoseSlot = {
@@ -192,4 +219,88 @@ export function buildDoseTimeline(medicines: readonly Medicine[], now: Date = ne
     asNeeded,
     confirmFirst,
   };
+}
+
+/**
+ * Combine multiple saved prescriptions into one daily morning / noon / night schedule.
+ * Respects S1: uncertain (`check` / `missing`) medicines go into `confirmFirst` and are
+ * never auto-scheduled, and refill dates are only shown when `days.state === "ok"`.
+ */
+export function buildCombinedDoseTimeline(
+  prescriptions: readonly Pick<SavedPrescription, "id" | "person" | "createdAt" | "medicines">[],
+  now: Date = new Date(),
+): CombinedDoseTimeline {
+  const slotMap = new Map<string, CombinedDoseSlot>();
+  const asNeeded: CombinedConfirmItem[] = [];
+  const confirmFirst: CombinedConfirmItem[] = [];
+
+  for (const prescription of prescriptions) {
+    const person = prescription.person ?? null;
+    for (const medicine of prescription.medicines) {
+      const name = medicine.name.state === "ok" ? medicine.name.value?.trim() : null;
+      if (!name) {
+        const doubted = medicine.name.state === "missing" ? null : medicine.name.value?.trim();
+        confirmFirst.push({
+          prescriptionId: prescription.id,
+          person,
+          name: doubted || "Unclear medicine",
+        });
+        continue;
+      }
+
+      const schedule = resolveMedicineSchedule(medicine);
+      if (!schedule) {
+        confirmFirst.push({ prescriptionId: prescription.id, person, name });
+        continue;
+      }
+      if (schedule.asNeeded) {
+        asNeeded.push({ prescriptionId: prescription.id, person, name });
+        continue;
+      }
+
+      const foodTiming = resolveFoodTiming(medicine);
+      const strength = medicine.strength.state === "ok" ? medicine.strength.value : null;
+      const durationDays = medicine.days.state === "ok" ? medicine.days.value : null;
+      const refillInfo = courseEndDate(prescription.createdAt, medicine.days);
+
+      for (const period of schedule.periods) {
+        const times = SLOT_TIMES[period];
+        const time24 =
+          schedule.bedtime && period === "night" && times.bedtime
+            ? times.bedtime
+            : foodTiming === "Before food"
+              ? times.before
+              : times.default;
+
+        let slot = slotMap.get(time24);
+        if (!slot) {
+          slot = { time24, timeLabel: formatTime12(time24), period, items: [] };
+          slotMap.set(time24, slot);
+        }
+        slot.items.push({
+          prescriptionId: prescription.id,
+          person,
+          medicineName: name,
+          strength,
+          foodTiming,
+          durationDays,
+          refillDate: refillInfo?.formattedDate ?? null,
+        });
+      }
+    }
+  }
+
+  const slots = [...slotMap.values()].sort((a, b) => a.time24.localeCompare(b.time24));
+  let nextDose: CombinedDoseTimeline["nextDose"] = null;
+  if (slots.length > 0) {
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const upcoming = slots.find((slot) => toMinutes(slot.time24) > nowMinutes) ?? slots[0];
+    nextDose = {
+      time24: upcoming.time24,
+      timeLabel: upcoming.timeLabel,
+      items: upcoming.items,
+    };
+  }
+
+  return { slots, nextDose, asNeeded, confirmFirst };
 }

@@ -4,22 +4,21 @@ import { Button } from "@/components/design/Button";
 import { Haze } from "@/components/design/Haze";
 import { Icon } from "@/components/design/Icon";
 import { CROSS, LOCK, SEND_PLANE, TICK, TRASH } from "@/components/design/icons";
-import { TEXT } from "@/lib/text";
 import { BackHeader } from "../_components/BackHeader";
 import { useDeleteEverything } from "../_components/use-delete-everything";
-
-const words = TEXT.privacy;
-
-const PROMISES = [
-  { icon: LOCK, ...words.promises.photo },
-  { icon: TRASH, ...words.promises.kept },
-  { icon: SEND_PLANE, ...words.promises.audio },
-  { icon: TICK, ...words.promises.written },
-  { icon: CROSS, ...words.promises.dose },
-  { icon: LOCK, ...words.promises.memory },
-];
+import { useText } from "../_components/use-text";
 
 export default function Privacy() {
+  const t = useText();
+  const words = t.privacy;
+  const promises = [
+    { icon: LOCK, ...words.promises.photo },
+    { icon: TRASH, ...words.promises.kept },
+    { icon: SEND_PLANE, ...words.promises.audio },
+    { icon: TICK, ...words.promises.written },
+    { icon: CROSS, ...words.promises.dose },
+    { icon: LOCK, ...words.promises.memory },
+  ];
   const deleteEverything = useDeleteEverything();
 
   return (
@@ -31,7 +30,7 @@ export default function Privacy() {
         {/* A wider screen has the promises and Delete all in one card. A phone ends with the button. */}
         <div data-card className="contents tablet:flex tablet:flex-col tablet:rounded-3xl tablet:border tablet:border-hairline tablet:bg-card tablet:px-5 tablet:pt-1 tablet:pb-5">
           <ul className="divide-y divide-hairline border-t border-hairline tablet:border-t-0">
-            {PROMISES.map(({ icon, title, detail }) => (
+            {promises.map(({ icon, title, detail }) => (
               <li key={title} className="flex gap-3 py-4">
                 <Icon d={icon} className="mt-0.5 size-5 fill-none stroke-coral stroke-2" />
                 <div className="min-w-0">
@@ -47,7 +46,7 @@ export default function Privacy() {
         </div>
         <div className="flex-1 tablet:hidden" />
         <p className="rounded-3xl border border-hairline bg-card p-4 text-body tablet:border-0 tablet:bg-transparent tablet:px-1 tablet:py-0 tablet:text-label tablet:text-ink-secondary">
-          {TEXT.safetyLine}
+          {t.safetyLine}
         </p>
       </main>
       {deleteEverything.confirm}

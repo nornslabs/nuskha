@@ -112,6 +112,8 @@ sequenceDiagram
 | **4. Family Share** | Concatenates the intro, every medicine clip, and the safety line into one downloadable/shareable audio file with a 48-hour expiring `/s/[token]` link (no photo or text exposed). |
 | **5. Scheduled Reminder Calls** | Automatically schedules daily reminder calls from prescription timings/days via `GET /api/cron/reminders`, with a "Call now" button for testing. Escalates to a family voice call on negative answers or side effects, and sets a WhatsApp fallback flag (`needs_whatsapp`) + share link when family doesn't answer. |
 | **6. Strip Check & Refill Diff** | Checks a blister strip photo against the prescription and compares a refill prescription against an earlier scan. |
+| **7. Care Hub (Schedule, Family & Readings)** | Combines active prescriptions into one daily morning/noon/night schedule with refill dates (leaving unclear lines in *Confirm first*), shows a photo-free Family overview of calls, acknowledgements, reminders, refills, appointments, and side effects, and tracks BP and blood sugar trends with quick logging. |
+| **8. Localized UI (EN / HI / TA)** | App chrome labels translate live into English, Hindi (`हिन्दी`), and Tamil (`தமிழ்`) based on the patient's chosen language, with English fallback for the other 8 explanation languages. |
 
 ### Built with Sarvam
 
@@ -179,7 +181,7 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 
 - **Legibility depends on the paper:** Heavily smudged or illegible handwriting is marked `check` / `missing` rather than guessed.
 - **Purpose is not invented:** Nuskha explains what is written on the prescription; it does not look up or guess what a drug treats unless written on the page.
-- **English UI labels:** Explanations, Q&A, and audio run in all 11 Indian languages; app chrome labels are currently English.
+- **Partial UI translation:** Explanations, Q&A, and audio run in all 11 Indian languages; app chrome labels are currently translated into English, Hindi, and Tamil (other languages fall back to English).
 - **WhatsApp delivery:** Unanswered family calls set `needs_whatsapp = true`, log the fallback, and generate the share audio link; automated server-side WhatsApp dispatch is not yet wired to a WhatsApp Business provider.
 - **Calling prerequisites:** Outbound calls require rented Sarvam telephony numbers, KYC, and configured patient/family voice agent apps.
 

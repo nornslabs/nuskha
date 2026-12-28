@@ -1,7 +1,8 @@
 // R1.3: every piece of screen text lives in this folder, one file per area.
-// Labels are English for now.
+// English is the default export; Hindi and Tamil UI overrides live in ./locales/.
 import { app } from "./app";
 import { auth } from "./auth";
+import { care } from "./care";
 import { chat, conversation } from "./chat";
 import { checkPhoto } from "./check-photo";
 import { common } from "./common";
@@ -29,6 +30,7 @@ export const TEXT = {
   ...common,
   app,
   auth,
+  care,
   chat,
   checkPhoto,
   conversation,

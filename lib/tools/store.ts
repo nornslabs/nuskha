@@ -807,3 +807,96 @@ export async function listCareActivityForScan(scanId: string, userId: string): P
     readings: readings.slice(0, 5),
   };
 }
+
+export type CareOverviewCall = {
+  attemptId: string;
+  prescriptionId: string;
+  person: string | null;
+  kind: string;
+  status: string;
+  duration: number | null;
+  familyAcknowledged: boolean;
+  summary: string | null;
+  createdAt: string;
+};
+
+export type CareOverview = {
+  reminderTimes: string[];
+  calls: CareOverviewCall[];
+  refills: RefillRequestRecord[];
+  appointments: AppointmentRecord[];
+  sideEffects: SideEffectReportRecord[];
+  readings: ReadingRecord[];
+};
+
+/**
+ * Aggregated caregiver/family snapshot for one signed-in user across all their prescriptions.
+ * Never returns prescription photos or raw file URLs.
+ */
+export async function listCareOverview(userId: string): Promise<CareOverview> {
+  const database = getServices().database;
+  const prescriptions = await database.listUserPrescriptions(userId).catch(() => []);
+  const personByScan = new Map(prescriptions.map((rx) => [rx.id, rx.person ?? null]));
+  const scanIds = prescriptions.map((rx) => rx.id);
+
+  const [remindersPerScan, calls, refills, appointments, sideEffects, readings] = await Promise.all([
+    Promise.all(scanIds.map((scanId) => database.getRemindersForScan(scanId, userId).catch(() => []))),
+    (async (): Promise<CareOverviewCall[]> => {
+      if (scanIds.length === 0) return [];
+      if (isFakeMode()) {
+        const { state } = await import("@/lib/fakes/state");
+        const scanSet = new Set(scanIds);
+        return [...state.callAttempts.values()]
+          .filter((a) => scanSet.has(a.prescriptionId))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 20)
+          .map((a) => ({
+            attemptId: a.attemptId,
+            prescriptionId: a.prescriptionId,
+            person: personByScan.get(a.prescriptionId) ?? null,
+            kind: a.kind,
+            status: a.status,
+            duration: a.duration ?? null,
+            familyAcknowledged: Boolean(a.familyAcknowledged),
+            summary: fakeCallSummaries.get(a.attemptId)?.summary ?? null,
+            createdAt: a.createdAt,
+          }));
+      }
+      const { data, error } = await supabase()
+        .from("call_attempts")
+        .select("attempt_id, prescription_id, kind, status, duration, family_acknowledged, summary, created_at")
+        .in("prescription_id", scanIds)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) return [];
+      return (data ?? []).map((row) => ({
+        attemptId: row.attempt_id,
+        prescriptionId: row.prescription_id,
+        person: personByScan.get(row.prescription_id) ?? null,
+        kind: row.kind,
+        status: row.status,
+        duration: row.duration,
+        familyAcknowledged: Boolean(row.family_acknowledged),
+        summary: row.summary ?? null,
+        createdAt: row.created_at,
+      }));
+    })(),
+    listRefillRequests(userId).catch(() => []),
+    listAppointments(userId).catch(() => []),
+    listSideEffectReports(userId).catch(() => []),
+    listRecentReadings(userId, 30).catch(() => []),
+  ]);
+
+  const reminderTimes = [...new Set(
+    remindersPerScan.flat().filter((r) => r.enabled).map((r) => r.timeOfDay),
+  )].sort();
+
+  return {
+    reminderTimes,
+    calls,
+    refills,
+    appointments,
+    sideEffects,
+    readings,
+  };
+}

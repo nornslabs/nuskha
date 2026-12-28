@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TEXT } from "@/lib/text";
+import type { AppText } from "@/lib/text/locale";
+import { useText } from "../use-text";
 
 type ActivityItem = { id: string; label: string; createdAt?: string };
 
@@ -23,25 +24,25 @@ function formatTime12(hhmm: string): string {
   return `${hour12}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
-function buildItems(data: CareActivityData): ActivityItem[] {
+function buildItems(data: CareActivityData, t: AppText): ActivityItem[] {
   const items: ActivityItem[] = [];
   if (data.reminderTimes.length > 0) {
     items.push({
       id: "reminders",
-      label: TEXT.chat.activityReminder(data.reminderTimes.map(formatTime12).join(", ")),
+      label: t.chat.activityReminder(data.reminderTimes.map(formatTime12).join(", ")),
     });
   }
   const dated: ActivityItem[] = [
-    ...data.refills.map((r) => ({ id: `refill-${r.id}`, label: TEXT.chat.activityRefill(r.medicine), createdAt: r.createdAt })),
-    ...data.readings.map((r) => ({ id: `reading-${r.id}`, label: TEXT.chat.activityReading(r.kind, r.value), createdAt: r.takenAt })),
+    ...data.refills.map((r) => ({ id: `refill-${r.id}`, label: t.chat.activityRefill(r.medicine), createdAt: r.createdAt })),
+    ...data.readings.map((r) => ({ id: `reading-${r.id}`, label: t.chat.activityReading(r.kind, r.value), createdAt: r.takenAt })),
     ...data.appointments.map((a) => ({
       id: `appt-${a.id}`,
-      label: TEXT.chat.activityAppointment(a.item, a.appointmentDate),
+      label: t.chat.activityAppointment(a.item, a.appointmentDate),
       createdAt: a.createdAt,
     })),
     ...data.sideEffects.map((s) => ({
       id: `se-${s.id}`,
-      label: TEXT.chat.activitySideEffect(s.medicine, s.symptom),
+      label: t.chat.activitySideEffect(s.medicine, s.symptom),
       createdAt: s.createdAt,
     })),
   ].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
@@ -50,7 +51,8 @@ function buildItems(data: CareActivityData): ActivityItem[] {
 }
 
 export function CareActivityCard({ scanId }: { scanId: string }) {
-  const [items, setItems] = useState<ActivityItem[]>([]);
+  const t = useText();
+  const [data, setData] = useState<CareActivityData | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -59,8 +61,7 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
     try {
       const res = await fetch(`/api/scan/${encodeURIComponent(scanId)}/activity`, { cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as CareActivityData;
-      setItems(buildItems(data));
+      setData((await res.json()) as CareActivityData);
     } catch {
       // Ignore transient network errors; keep showing last loaded items.
     } finally {
@@ -69,7 +70,18 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
   }, [scanId]);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    const fetchInitial = async () => {
+      try {
+        const res = await fetch(`/api/scan/${encodeURIComponent(scanId)}/activity`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as CareActivityData;
+        if (!cancelled) setData(json);
+      } catch {
+        // Ignore transient network errors; keep showing last loaded items.
+      }
+    };
+    void fetchInitial();
     const onFocus = () => void load();
     const onVisibility = () => {
       if (document.visibilityState === "visible") void load();
@@ -77,11 +89,13 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      cancelled = true;
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [load, scanId]);
 
+  const items = data ? buildItems(data, t) : [];
   if (!items.length) return null;
 
   return (
@@ -89,7 +103,7 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-label font-semibold text-ink">
-            {TEXT.chat.activityHeading(items.length)}
+            {t.chat.activityHeading(items.length)}
           </p>
           {!open && <p className="text-label truncate text-ink-secondary">{items[0].label}</p>}
         </div>
@@ -100,7 +114,7 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
             onClick={() => void load()}
             className="text-label inline-flex h-8 items-center rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint disabled:opacity-60"
           >
-            {TEXT.chat.activityRefresh}
+            {t.chat.activityRefresh}
           </button>
           <button
             type="button"
@@ -108,7 +122,7 @@ export function CareActivityCard({ scanId }: { scanId: string }) {
             aria-expanded={open}
             className="text-label inline-flex h-8 items-center rounded-full border border-line bg-page px-3 font-semibold text-ink transition hover:bg-tint"
           >
-            {open ? TEXT.chat.callsHide : TEXT.chat.callsShow}
+            {open ? t.chat.callsHide : t.chat.callsShow}
           </button>
         </div>
       </div>

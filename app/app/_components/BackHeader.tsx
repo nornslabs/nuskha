@@ -1,9 +1,11 @@
+"use client";
+
 import { Icon } from "@/components/design/Icon";
 import { IconButton } from "@/components/design/IconButton";
 import { CHEVRON_LEFT } from "@/components/design/icons";
 import { classNames } from "@/lib/design/class-names";
-import { TEXT } from "@/lib/text";
 import { goBack } from "../_nav/navigation";
+import { useText } from "./use-text";
 import { WideLanguage } from "./WideLanguage";
 
 /**
@@ -11,6 +13,7 @@ import { WideLanguage } from "./WideLanguage";
  * From 720 wide the side menu leads away, so only the language is here.
  */
 export function BackHeader({ title, className }: { title?: string; className?: string }) {
+  const t = useText();
   return (
     <header
       className={classNames(
@@ -18,7 +21,7 @@ export function BackHeader({ title, className }: { title?: string; className?: s
         className,
       )}
     >
-      <IconButton variant="text" className="tablet:hidden" label={TEXT.back} onClick={goBack}>
+      <IconButton variant="text" className="tablet:hidden" label={t.back} onClick={goBack}>
         <Icon d={CHEVRON_LEFT} />
       </IconButton>
       <span className="min-w-0 flex-1 truncate text-medicine tablet:invisible">{title}</span>
