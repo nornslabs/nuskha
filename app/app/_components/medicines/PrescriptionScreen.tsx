@@ -66,7 +66,7 @@ function Header({ shown, onBack }: { shown: Shown; onBack: () => void }) {
         initialName={shown.person ?? ""}
         onClose={() => setRenameOpen(false)}
         onSave={(nextName) => {
-          if (shown.scan) flow.renameSaved(shown.scan.id, nextName, true);
+          if (shown.scan) flow.renameSaved(shown.scan.id, nextName, false);
         }}
       />
       <ToolsSheet
