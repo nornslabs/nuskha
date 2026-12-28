@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { answerWithAgent } from "@/lib/agent/answer";
 import { fakes } from "@/lib/fakes";
-import { METFORMIN } from "./asking";
+import { METFORMIN, PANTOPRAZOLE } from "./asking";
 import { chats, saying } from "./scripted";
 
 beforeEach(() => {
@@ -48,5 +48,39 @@ describe("direct LLM answer mode (NUSKHA_LLM_DIRECT=1)", () => {
     });
 
     expect(result).toBeNull();
+  });
+
+  test("passes structured scheduleByTimeOfDay and plain timesOfDay so the model cannot misread 1-0-1", async () => {
+    vi.stubEnv("NUSKHA_LLM_DIRECT", "1");
+    fakes.sarvamChatResponse(saying("No medicine on this prescription is scheduled for noon."));
+
+    await answerWithAgent({
+      question: "dupure ki khabo?",
+      language: "bn-IN",
+      medicines: [METFORMIN, PANTOPRAZOLE],
+      person: "Mom",
+      scan: null,
+      userId: null,
+    });
+
+    const messages = chats()[0].messages;
+    const systemPrompt = String(messages[0].content);
+    const payload = JSON.parse(String(messages[1].content));
+
+    expect(systemPrompt).toContain("scheduleByTimeOfDay");
+    expect(systemPrompt).toContain("'1-0-1' means morning and night ONLY");
+    expect(payload.scheduleByTimeOfDay).toEqual({
+      morning: ["Metformin 500 mg", "Pantoprazole 500 mg"],
+      noon: [],
+      night: ["Metformin 500 mg"],
+    });
+    expect(payload.medicines[0]).toMatchObject({
+      howOften: "2 times a day (morning, night)",
+      timesOfDay: ["morning", "night"],
+    });
+    expect(payload.medicines[1]).toMatchObject({
+      howOften: "once a day (morning)",
+      timesOfDay: ["morning"],
+    });
   });
 });
