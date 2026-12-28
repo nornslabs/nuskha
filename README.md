@@ -1,6 +1,6 @@
 # Nuskha
 
-**Your prescription, spoken first in your language.** Point your phone at a prescription photo or PDF and hear every medicine explained in 11 Indian languages, with voice follow-up questions (text also supported), family audio sharing, and daily reminder calls on any keypad phone.
+**Your prescription, spoken first in your language.** Point your phone at a prescription photo or PDF and hear every medicine explained in 11 Indian languages, ask follow-up questions by voice (text also supported), share one audio file with family, and get daily reminder calls on any keypad phone where the voice agent runs 8 live in-call tools (request refills, record purchases, change reminder times, report side effects, book lab tests, check prices, log BP/sugar readings, and escalate emergencies).
 
 ## The problem
 
