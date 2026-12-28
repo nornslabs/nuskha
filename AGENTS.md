@@ -62,5 +62,4 @@ Use `skills/conventional-commits/SKILL.md` whenever creating a commit.
 - Issue tracker: GitHub Issues on `nornslabs/nuskha` via `gh` CLI (`docs/agents/issue-tracker.md`).
 - Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (`docs/agents/triage-labels.md`).
 - Domain docs: `docs/agents/domain.md` (single-context convention).
-- Design screenshots: `docs/design/`.
 - Note: `docs/specs/` is not present in this checkout (TODO: restore or remove references if archived elsewhere).
