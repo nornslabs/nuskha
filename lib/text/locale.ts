@@ -1,6 +1,14 @@
 import { TEXT } from "./index";
+import { bn } from "./locales/bn";
+import { gu } from "./locales/gu";
 import { hi } from "./locales/hi";
+import { kn } from "./locales/kn";
+import { ml } from "./locales/ml";
+import { mr } from "./locales/mr";
+import { od } from "./locales/od";
+import { pa } from "./locales/pa";
 import { ta } from "./locales/ta";
+import { te } from "./locales/te";
 import type { AppText, DeepPartial } from "./locales/types";
 
 export type { AppText } from "./locales/types";
@@ -27,18 +35,24 @@ function mergeText(base: AppText, override: DeepPartial<AppText>): AppText {
 }
 
 const EN_TEXT: AppText = TEXT;
-const HI_TEXT: AppText = mergeText(EN_TEXT, hi);
-const TA_TEXT: AppText = mergeText(EN_TEXT, ta);
 
 export const UI_TEXT_BY_LANGUAGE: Readonly<Record<string, AppText>> = {
   "en-IN": EN_TEXT,
-  "hi-IN": HI_TEXT,
-  "ta-IN": TA_TEXT,
+  "hi-IN": mergeText(EN_TEXT, hi),
+  "bn-IN": mergeText(EN_TEXT, bn),
+  "mr-IN": mergeText(EN_TEXT, mr),
+  "ta-IN": mergeText(EN_TEXT, ta),
+  "te-IN": mergeText(EN_TEXT, te),
+  "kn-IN": mergeText(EN_TEXT, kn),
+  "gu-IN": mergeText(EN_TEXT, gu),
+  "pa-IN": mergeText(EN_TEXT, pa),
+  "ml-IN": mergeText(EN_TEXT, ml),
+  "od-IN": mergeText(EN_TEXT, od),
 };
 
 /**
- * Returns the UI strings for the given language code (`en-IN`, `hi-IN`, `ta-IN`).
- * All other languages safely fall back to English while explanations/audio stay localized.
+ * Returns the UI strings for any of the 11 supported Indian languages,
+ * with automatic English fallback for any unspecified key or unknown code.
  */
 export function getText(language?: string | null): AppText {
   if (!language) return EN_TEXT;

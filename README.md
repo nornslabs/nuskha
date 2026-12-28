@@ -113,7 +113,7 @@ sequenceDiagram
 | **5. Scheduled Reminder Calls** | Automatically schedules daily reminder calls from prescription timings/days via `GET /api/cron/reminders`, with a "Call now" button for testing. Escalates to a family voice call on negative answers or side effects, and sets a WhatsApp fallback flag (`needs_whatsapp`) + share link when family doesn't answer. |
 | **6. Strip Check & Refill Diff** | Checks a blister strip photo against the prescription and compares a refill prescription against an earlier scan. |
 | **7. Care Hub (Schedule, Family & Readings)** | Combines active prescriptions into one daily morning/noon/night schedule with refill dates (leaving unclear lines in *Confirm first*), shows a photo-free Family overview of calls, acknowledgements, reminders, refills, appointments, and side effects, and tracks BP and blood sugar trends with quick logging. |
-| **8. Localized UI (EN / HI / TA)** | App chrome labels translate live into English, Hindi (`हिन्दी`), and Tamil (`தமிழ்`) based on the patient's chosen language, with English fallback for the other 8 explanation languages. |
+| **8. Localized UI (All 11 Languages)** | App chrome labels translate live across all 11 supported Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `gu-IN`, `pa-IN`, `ml-IN`, `od-IN`) with automatic English fallback for any unspecified subkey. |
 
 ### Built with Sarvam
 
@@ -181,7 +181,7 @@ Medicines listed that were not on the paper: **0** (20 prescriptions).
 
 - **Legibility depends on the paper:** Heavily smudged or illegible handwriting is marked `check` / `missing` rather than guessed.
 - **Purpose is not invented:** Nuskha explains what is written on the prescription; it does not look up or guess what a drug treats unless written on the page.
-- **Partial UI translation:** Explanations, Q&A, and audio run in all 11 Indian languages; app chrome labels are currently translated into English, Hindi, and Tamil (other languages fall back to English).
+- **Extended UI translation coverage:** Core app chrome, Care Hub, navigation, and safety strings are translated across all 11 Indian languages; some secondary technical subkeys (e.g., error fallbacks and openFDA attribution) fall back to English (Hindi and Tamil include full coverage).
 - **WhatsApp delivery:** Unanswered family calls set `needs_whatsapp = true`, log the fallback, and generate the share audio link; automated server-side WhatsApp dispatch is not yet wired to a WhatsApp Business provider.
 - **Calling prerequisites:** Outbound calls require rented Sarvam telephony numbers, KYC, and configured patient/family voice agent apps.
 
