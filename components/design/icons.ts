@@ -17,3 +17,4 @@ export const ARROW_UP = "M12 19V5M6 11l6-6 6 6";
 export const MIC_OFF = `${MIC}M4 4l16 16`;
 export const OFFLINE = "M3 9a13 13 0 0 1 18 0M6.5 12.5a8 8 0 0 1 11 0M10 16a3 3 0 0 1 4 0M12 19h.01M4 4l16 16";
 export const CLOCK = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2";
+export const PENCIL = "M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4";

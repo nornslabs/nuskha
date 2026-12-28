@@ -19,6 +19,8 @@ export const chat = {
   failed: "I could not answer just now. Please try again.",
   working: "Working…",
   typing: "Typing…",
+  translatingTo: (language: string) => `Translating to ${language}…`,
+  retry: "Retry",
   /** Shown under each part of an answer: where it came from. */
   sources: {
     prescription: "From your prescription",

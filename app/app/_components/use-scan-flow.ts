@@ -232,10 +232,16 @@ export function useScanFlow({ onStart, account, initialConversation }: ScanFlowE
   const deleteUnfinished = useDeleteUnfinished(account);
   const restartPolling = () => setRestart((value) => value + 1);
   const clearDuplicateNotice = useCallback(() => show({ duplicateNotice: null }), [show]);
+  const retryTranslate = useCallback(() => {
+    if (!scan || !view.translateError) return;
+    if (stoppedOffline()) return;
+    generationRef.current += 1;
+    void explain(scan, view.translateError.language, { inline: true });
+  }, [scan, view.translateError, explain]);
 
   return {
     ...view, scan, language, uploading, photo, photos, savedItems, deleteUnfinished,
-    setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, upload, startOver, personOf, ...saved,
+    setLanguage: saveLanguage, choose, addPage, removePage, clearDuplicateNotice, retryTranslate, upload, startOver, personOf, ...saved,
     ...recovery({ scan, offlineOpened: view.offlineOpened, show, explain, restartPolling, keepPhotoAgain }),
   };
 }
