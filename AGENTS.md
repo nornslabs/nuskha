@@ -46,7 +46,8 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ## Git commits
 
-Use the repository skill at `skills/conventional-commits/SKILL.md` whenever creating a commit.
+- **Never commit or push directly to `main`.** Always create a feature branch from `main`, commit changes there, push the branch, and open a pull request (`gh pr create`).
+- Use the repository skill at `skills/conventional-commits/SKILL.md` whenever creating a commit.
 
 ## Agent skills
 
