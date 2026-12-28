@@ -10,6 +10,7 @@ import { TEXT } from "@/lib/text";
 import { AGENT_TOOLS_PROMPT, executeTool, TOOL_DEFINITIONS } from "@/lib/tools/registry";
 import type { CheckedAnswer } from "./check";
 import { plainly, scheduleByTimeOfDay, type ContextInput } from "./context";
+import { answerTimeOfDay } from "./time-of-day";
 
 const RECENT_TURNS = 6;
 const MAX_ANSWER_CHARS = 2_200;
@@ -60,6 +61,9 @@ function parseToolArgs(raw: string): Record<string, unknown> {
 /** Returns a direct answer from Sarvam with in-process tool calling, or null if the call failed or returned empty text. */
 export async function answerWithLlm(input: ContextInput): Promise<CheckedAnswer | null> {
   const { question, language, medicines, person, userId, scan } = input;
+  // Answer pure morning/noon/night questions deterministically so the model never lists wrong-time medicines.
+  const directSchedule = answerTimeOfDay(question, medicines, language);
+  if (directSchedule) return directSchedule;
   try {
     const recentTurns = await loadRecentTurns(input);
     const data = {

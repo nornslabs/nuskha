@@ -50,13 +50,69 @@ describe("direct LLM answer mode (NUSKHA_LLM_DIRECT=1)", () => {
     expect(result).toBeNull();
   });
 
-  test("passes structured scheduleByTimeOfDay and plain timesOfDay so the model cannot misread 1-0-1", async () => {
+  test("answers empty noon slot deterministically in Bengali without calling the LLM", async () => {
     vi.stubEnv("NUSKHA_LLM_DIRECT", "1");
-    fakes.sarvamChatResponse(saying("No medicine on this prescription is scheduled for noon."));
 
-    await answerWithAgent({
+    const romanized = await answerWithAgent({
       question: "dupure ki khabo?",
       language: "bn-IN",
+      medicines: [METFORMIN, PANTOPRAZOLE],
+      person: "Mom",
+      scan: null,
+      userId: null,
+    });
+    const native = await answerWithAgent({
+      question: "আচ্ছা, দুপুরে কোনটা খাবো?",
+      language: "bn-IN",
+      medicines: [METFORMIN, PANTOPRAZOLE],
+      person: "Mom",
+      scan: null,
+      userId: null,
+    });
+
+    for (const result of [romanized, native]) {
+      expect(result?.kind).toBe("answer");
+      expect(result?.text).toContain("এই প্রেসক্রিপশনে দুপুরের জন্য কোনো ওষুধ নির্ধারিত নেই");
+      expect(result?.text).not.toContain("Metformin");
+      expect(result?.text).not.toContain("Pantoprazole");
+    }
+    expect(chats()).toHaveLength(0);
+  });
+
+  test("answers matching morning and night slots deterministically with only scheduled medicines", async () => {
+    vi.stubEnv("NUSKHA_LLM_DIRECT", "1");
+
+    const night = await answerWithAgent({
+      question: "What should I take at night?",
+      language: "en-IN",
+      medicines: [METFORMIN, PANTOPRAZOLE],
+      person: "Mom",
+      scan: null,
+      userId: null,
+    });
+    const morning = await answerWithAgent({
+      question: "What should I take in the morning?",
+      language: "en-IN",
+      medicines: [METFORMIN, PANTOPRAZOLE],
+      person: "Mom",
+      scan: null,
+      userId: null,
+    });
+
+    expect(night?.text).toContain("Metformin");
+    expect(night?.text).not.toContain("Pantoprazole");
+    expect(morning?.text).toContain("Metformin");
+    expect(morning?.text).toContain("Pantoprazole");
+    expect(chats()).toHaveLength(0);
+  });
+
+  test("still sends non-schedule time-of-day questions to the LLM with scheduleByTimeOfDay", async () => {
+    vi.stubEnv("NUSKHA_LLM_DIRECT", "1");
+    fakes.sarvamChatResponse(saying("Metformin can be taken as advised by your doctor."));
+
+    await answerWithAgent({
+      question: "What are the side effects of taking it at night?",
+      language: "en-IN",
       medicines: [METFORMIN, PANTOPRAZOLE],
       person: "Mom",
       scan: null,
@@ -77,10 +133,6 @@ describe("direct LLM answer mode (NUSKHA_LLM_DIRECT=1)", () => {
     expect(payload.medicines[0]).toMatchObject({
       howOften: "2 times a day (morning, night)",
       timesOfDay: ["morning", "night"],
-    });
-    expect(payload.medicines[1]).toMatchObject({
-      howOften: "once a day (morning)",
-      timesOfDay: ["morning"],
     });
   });
 });
