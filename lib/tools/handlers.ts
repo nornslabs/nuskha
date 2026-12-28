@@ -2,6 +2,7 @@
 // none give medical advice, change doses, or diagnose.
 import "server-only";
 import { placeFamilyCall } from "@/lib/calls/workflow";
+import { computeMedicineQuantity, normalizeMedicineKey } from "@/lib/schedule/quantity";
 import { getServices } from "@/lib/services";
 import type { ToolContext } from "./auth";
 import {
@@ -11,6 +12,7 @@ import {
   createSideEffectReport,
   findMedicinePrice,
   updateUserReminderTime,
+  upsertMedicinePurchase,
 } from "./store";
 
 const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
@@ -215,6 +217,44 @@ export async function runLogReading(
     takenAt: args.taken_at?.trim() || undefined,
   });
   return { ok: true, kind: record.kind, value: record.value, taken_at: record.takenAt };
+}
+
+export async function runRecordPurchase(
+  args: { medicine: string; quantity: number; mode?: "set" | "add" },
+  ctx: ToolContext,
+) {
+  const rx = await latestPrescriptionFor(ctx);
+  const found = rx?.medicines.find((m) =>
+    matchesMedicine(args.medicine, m.name.value, m.genericName.value),
+  );
+  if (!rx || !found) {
+    return { ok: false, reason: "not_on_prescription" as const };
+  }
+  const canonicalName = found.name.value?.trim() || args.medicine.trim();
+  const medicineKey = normalizeMedicineKey(canonicalName);
+  const computed = computeMedicineQuantity(found);
+  const record = await upsertMedicinePurchase({
+    userId: ctx.userId,
+    prescriptionId: rx.id,
+    medicineKey,
+    medicineName: canonicalName,
+    requiredQty: computed.requiredQty,
+    quantity: args.quantity,
+    mode: args.mode ?? "set",
+    unit: computed.unit,
+  });
+  const remainingQty =
+    record.requiredQty !== null
+      ? Math.max(0, Math.round((record.requiredQty - record.boughtQty) * 100) / 100)
+      : null;
+  return {
+    ok: true,
+    medicine: record.medicineName,
+    requiredQty: record.requiredQty,
+    boughtQty: record.boughtQty,
+    remainingQty,
+    unit: record.unit,
+  };
 }
 
 export async function runEscalateEmergency(args: { reason: string }, ctx: ToolContext) {

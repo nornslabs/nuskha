@@ -48,6 +48,18 @@ export type ReadingRecord = {
   createdAt: string;
 };
 
+export type MedicinePurchaseRecord = {
+  id: string;
+  userId: string;
+  prescriptionId: string;
+  medicineKey: string;
+  medicineName: string;
+  requiredQty: number | null;
+  boughtQty: number;
+  unit: string;
+  updatedAt: string;
+};
+
 export type ConversationSummaryRecord = {
   summary: string;
   summaryGeneratedAt: string;
@@ -58,6 +70,7 @@ type FakeStore = {
   sideEffects: SideEffectReportRecord[];
   appointments: AppointmentRecord[];
   readings: ReadingRecord[];
+  purchases: Map<string, MedicinePurchaseRecord>;
   summaries: Map<string, ConversationSummaryRecord>;
 };
 
@@ -66,6 +79,7 @@ const fakeStore: FakeStore = {
   sideEffects: [],
   appointments: [],
   readings: [],
+  purchases: new Map(),
   summaries: new Map(),
 };
 
@@ -90,6 +104,7 @@ export function resetFakeToolStore(): void {
   fakeStore.sideEffects = [];
   fakeStore.appointments = [];
   fakeStore.readings = [];
+  fakeStore.purchases.clear();
   fakeStore.summaries.clear();
   fakeCallSummaries.clear();
 }
@@ -827,7 +842,117 @@ export type CareOverview = {
   appointments: AppointmentRecord[];
   sideEffects: SideEffectReportRecord[];
   readings: ReadingRecord[];
+  purchases: MedicinePurchaseRecord[];
 };
+
+const purchaseMapKey = (userId: string, prescriptionId: string, medicineKey: string) =>
+  `${userId}:${prescriptionId}:${medicineKey}`;
+
+export async function listMedicinePurchases(
+  userId: string,
+  prescriptionId?: string,
+): Promise<MedicinePurchaseRecord[]> {
+  if (!userId) return [];
+  if (isFakeMode()) {
+    return [...fakeStore.purchases.values()]
+      .filter((p) => p.userId === userId && (!prescriptionId || p.prescriptionId === prescriptionId))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+  let query = supabase()
+    .from("medicine_purchases")
+    .select("*")
+    .eq("user_id", userId)
+    .order("updated_at", { ascending: false });
+  if (prescriptionId) query = query.eq("prescription_id", prescriptionId);
+  const { data, error } = await query;
+  if (error) throw new Error(`medicine_purchases select failed: ${error.message}`);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    prescriptionId: row.prescription_id,
+    medicineKey: row.medicine_key,
+    medicineName: row.medicine_name,
+    requiredQty: row.required_qty === null || row.required_qty === undefined ? null : Number(row.required_qty),
+    boughtQty: Number(row.bought_qty),
+    unit: row.unit,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function upsertMedicinePurchase(input: {
+  userId: string;
+  prescriptionId: string;
+  medicineKey: string;
+  medicineName: string;
+  requiredQty: number | null;
+  quantity: number;
+  mode: "set" | "add";
+  unit: string;
+}): Promise<MedicinePurchaseRecord> {
+  const now = new Date().toISOString();
+  if (isFakeMode()) {
+    const key = purchaseMapKey(input.userId, input.prescriptionId, input.medicineKey);
+    const existing = fakeStore.purchases.get(key);
+    const nextBought =
+      input.mode === "add" ? (existing?.boughtQty ?? 0) + input.quantity : input.quantity;
+    const record: MedicinePurchaseRecord = {
+      id: existing?.id ?? randomUUID(),
+      userId: input.userId,
+      prescriptionId: input.prescriptionId,
+      medicineKey: input.medicineKey,
+      medicineName: input.medicineName,
+      requiredQty: input.requiredQty,
+      boughtQty: Math.max(0, Math.round(nextBought * 100) / 100),
+      unit: input.unit,
+      updatedAt: now,
+    };
+    fakeStore.purchases.set(key, record);
+    return record;
+  }
+
+  let nextBought = input.quantity;
+  if (input.mode === "add") {
+    const { data: existing } = await supabase()
+      .from("medicine_purchases")
+      .select("bought_qty")
+      .eq("user_id", input.userId)
+      .eq("prescription_id", input.prescriptionId)
+      .eq("medicine_key", input.medicineKey)
+      .maybeSingle();
+    if (existing) nextBought = Number(existing.bought_qty) + input.quantity;
+  }
+  const boughtQty = Math.max(0, Math.round(nextBought * 100) / 100);
+
+  const { data, error } = await supabase()
+    .from("medicine_purchases")
+    .upsert(
+      {
+        user_id: input.userId,
+        prescription_id: input.prescriptionId,
+        medicine_key: input.medicineKey,
+        medicine_name: input.medicineName,
+        required_qty: input.requiredQty,
+        bought_qty: boughtQty,
+        unit: input.unit,
+        updated_at: now,
+      },
+      { onConflict: "user_id,prescription_id,medicine_key" },
+    )
+    .select("*")
+    .single();
+  if (error) throw new Error(`medicine_purchases upsert failed: ${error.message}`);
+  return {
+    id: data.id,
+    userId: data.user_id,
+    prescriptionId: data.prescription_id,
+    medicineKey: data.medicine_key,
+    medicineName: data.medicine_name,
+    requiredQty: data.required_qty === null || data.required_qty === undefined ? null : Number(data.required_qty),
+    boughtQty: Number(data.bought_qty),
+    unit: data.unit,
+    updatedAt: data.updated_at,
+  };
+}
 
 /**
  * Aggregated caregiver/family snapshot for one signed-in user across all their prescriptions.
@@ -843,6 +968,7 @@ export async function listCareOverview(userId: string): Promise<CareOverview> {
       appointments: [],
       sideEffects: [],
       readings: [],
+      purchases: [],
     };
   }
   const database = getServices().database;
@@ -850,7 +976,7 @@ export async function listCareOverview(userId: string): Promise<CareOverview> {
   const personByScan = new Map(prescriptions.map((rx) => [rx.id, rx.person ?? null]));
   const scanIds = prescriptions.map((rx) => rx.id);
 
-  const [remindersPerScan, calls, refills, appointments, sideEffects, readings] = await Promise.all([
+  const [remindersPerScan, calls, refills, appointments, sideEffects, readings, purchases] = await Promise.all([
     Promise.all(scanIds.map((scanId) => database.getRemindersForScan(scanId, userId).catch(() => []))),
     (async (): Promise<CareOverviewCall[]> => {
       if (scanIds.length === 0) return [];
@@ -896,6 +1022,7 @@ export async function listCareOverview(userId: string): Promise<CareOverview> {
     listAppointments(userId).catch(() => []),
     listSideEffectReports(userId).catch(() => []),
     listRecentReadings(userId, 30).catch(() => []),
+    listMedicinePurchases(userId).catch(() => []),
   ]);
 
   const reminderTimes = [...new Set(
@@ -909,5 +1036,6 @@ export async function listCareOverview(userId: string): Promise<CareOverview> {
     appointments,
     sideEffects,
     readings,
+    purchases,
   };
 }
