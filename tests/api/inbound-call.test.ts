@@ -82,6 +82,8 @@ describe("POST /api/calls/inbound (#117)", () => {
       language: "English",
       medicines: "Take Telma 40 once at night after food.",
       safety_line: "This explains what your prescription says. Confirm doses with your pharmacist.",
+      reminder_times: "none",
+      last_reading: "none",
     });
   });
 

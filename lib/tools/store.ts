@@ -4,6 +4,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getServices } from "@/lib/services";
 import { SEEDED_MEDICINE_PRICES, type MedicinePriceRow } from "./prices";
 
 export type RefillRequestRecord = {
@@ -419,17 +420,100 @@ export async function findMedicinePrice(medicine: string): Promise<MedicinePrice
 }
 
 export async function updateUserReminderTime(userId: string, time: string): Promise<number> {
+  type ReminderRow = { id: string; scan_id: string; time_of_day: string; enabled: boolean };
+  const plan = (rows: ReminderRow[]) => {
+    const byScan = new Map<string, ReminderRow[]>();
+    for (const row of rows) {
+      const list = byScan.get(row.scan_id) ?? [];
+      list.push(row);
+      byScan.set(row.scan_id, list);
+    }
+    const toDelete: string[] = [];
+    const toEnable: string[] = [];
+    const toUpdateTime: string[] = [];
+    let updatedScans = 0;
+
+    for (const scanRows of byScan.values()) {
+      scanRows.sort((a, b) => a.time_of_day.localeCompare(b.time_of_day));
+      const enabledRows = scanRows.filter((r) => r.enabled);
+      if (enabledRows.length === 0) continue;
+
+      const existingAtTime = scanRows.find((r) => r.time_of_day === time);
+      const keep = existingAtTime ?? enabledRows[0];
+
+      for (const row of enabledRows) {
+        if (row.id !== keep.id) toDelete.push(row.id);
+      }
+      if (existingAtTime) {
+        if (!existingAtTime.enabled) toEnable.push(existingAtTime.id);
+      } else {
+        toUpdateTime.push(keep.id);
+      }
+      updatedScans += 1;
+    }
+
+    return { toDelete, toEnable, toUpdateTime, updatedScans };
+  };
+
   if (isFakeMode()) {
-    return 1;
+    const { state } = await import("@/lib/fakes/state");
+    const entries = [...state.reminders.entries()].filter(([, r]) => r.userId === userId);
+    const { toDelete, toEnable, toUpdateTime, updatedScans } = plan(
+      entries.map(([, r]) => ({
+        id: r.id,
+        scan_id: r.scanId,
+        time_of_day: r.timeOfDay,
+        enabled: r.enabled,
+      })),
+    );
+    const deleteSet = new Set(toDelete);
+    const enableSet = new Set(toEnable);
+    const updateSet = new Set(toUpdateTime);
+
+    for (const [key, r] of entries) {
+      if (deleteSet.has(r.id)) {
+        state.reminders.delete(key);
+      } else if (enableSet.has(r.id)) {
+        state.reminders.set(key, { ...r, enabled: true });
+      } else if (updateSet.has(r.id)) {
+        state.reminders.delete(key);
+        const next = { ...r, timeOfDay: time };
+        state.reminders.set(`${next.userId}:${next.scanId}:${next.timeOfDay}`, next);
+      }
+    }
+    return updatedScans;
   }
-  const { data, error } = await supabase()
+
+  const client = supabase();
+  const { data: rows, error: selectError } = await client
     .from("reminders")
-    .update({ time_of_day: time })
-    .eq("user_id", userId)
-    .eq("enabled", true)
-    .select("id");
-  if (error) throw new Error(`reminders update failed: ${error.message}`);
-  return data?.length ?? 0;
+    .select("id, scan_id, time_of_day, enabled")
+    .eq("user_id", userId);
+  if (selectError) throw new Error(`reminders select failed: ${selectError.message}`);
+
+  const { toDelete, toEnable, toUpdateTime, updatedScans } = plan((rows ?? []) as ReminderRow[]);
+
+  if (toDelete.length > 0) {
+    const { error } = await client.from("reminders").delete().eq("user_id", userId).in("id", toDelete);
+    if (error) throw new Error(`reminders delete failed: ${error.message}`);
+  }
+  if (toEnable.length > 0) {
+    const { error } = await client
+      .from("reminders")
+      .update({ enabled: true })
+      .eq("user_id", userId)
+      .in("id", toEnable);
+    if (error) throw new Error(`reminders enable failed: ${error.message}`);
+  }
+  if (toUpdateTime.length > 0) {
+    const { error } = await client
+      .from("reminders")
+      .update({ time_of_day: time })
+      .eq("user_id", userId)
+      .in("id", toUpdateTime);
+    if (error) throw new Error(`reminders update failed: ${error.message}`);
+  }
+  return updatedScans;
 }
 
 export async function findCallAttemptOwner(
@@ -685,4 +769,41 @@ export async function listCallCardsForScan(
     summaryGeneratedAt: row.summary_generated_at ?? null,
     createdAt: row.created_at,
   }));
+}
+
+export type CareActivity = {
+  reminderTimes: string[];
+  refills: RefillRequestRecord[];
+  appointments: AppointmentRecord[];
+  sideEffects: SideEffectReportRecord[];
+  readings: ReadingRecord[];
+};
+
+export async function listCareActivityForScan(scanId: string, userId: string): Promise<CareActivity> {
+  const empty: CareActivity = {
+    reminderTimes: [],
+    refills: [],
+    appointments: [],
+    sideEffects: [],
+    readings: [],
+  };
+  const database = getServices().database;
+  const rx = await database.findPrescription(scanId);
+  if (!rx || (rx.userId && rx.userId !== userId)) return empty;
+
+  const [reminders, refills, appointments, sideEffects, readings] = await Promise.all([
+    database.getRemindersForScan(scanId, userId).catch(() => []),
+    listRefillRequests(userId, [scanId]).catch(() => []),
+    listAppointments(userId, [scanId]).catch(() => []),
+    listSideEffectReports(userId, [scanId]).catch(() => []),
+    listRecentReadings(userId, 5).catch(() => []),
+  ]);
+
+  return {
+    reminderTimes: reminders.filter((r) => r.enabled).map((r) => r.timeOfDay),
+    refills: refills.slice(0, 5),
+    appointments: appointments.slice(0, 5),
+    sideEffects: sideEffects.slice(0, 5),
+    readings: readings.slice(0, 5),
+  };
 }

@@ -14,6 +14,7 @@ import Reading from "../../_screens/reading";
 import { useApp } from "../app-context";
 import { useLanguageChange } from "../use-language-change";
 import { CallCards } from "./CallCards";
+import { CareActivityCard } from "./CareActivityCard";
 import { fromReal, fromSample, type Shown } from "./shown";
 import { ToolsSheet } from "./ToolsSheet";
 import { useConversation, type Conversation } from "./use-conversation";
@@ -78,6 +79,7 @@ function Frame({ shown, Body }: FrameProps) {
       {/* The chat column (R8.5). A phone has no box of its own for it. */}
       <div className="contents tablet:mx-auto tablet:flex tablet:w-full tablet:max-w-chat tablet:flex-1 tablet:flex-col">
         {shown.scan && <CallCards scanId={shown.scan.id} />}
+        {shown.scan && <CareActivityCard scanId={shown.scan.id} />}
         <Body shown={shown} chat={chat} startOver={startOver} />
       </div>
     </>

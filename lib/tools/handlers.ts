@@ -13,9 +13,47 @@ import {
   updateUserReminderTime,
 } from "./store";
 
-const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 const NEXT_SLOTS = ["08:00", "09:30", "11:00"];
+const PERIOD_HALF: Record<string, "am" | "pm"> = {
+  am: "am",
+  subah: "am",
+  morning: "am",
+  pm: "pm",
+  dopahar: "pm",
+  afternoon: "pm",
+  sham: "pm",
+  shaam: "pm",
+  evening: "pm",
+  raat: "pm",
+  night: "pm",
+};
+
+/** Converts common 24-hour, 12-hour, and colloquial period inputs into `HH:MM`. */
+export function normalizeReminderTime(raw: string): string | null {
+  const text = raw.trim().toLowerCase().replace(/\./g, ":").replace(/\s+/g, " ");
+  if (!text) return null;
+
+  const hhmm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text);
+  if (hhmm) return `${hhmm[1].padStart(2, "0")}:${hhmm[2]}`;
+
+  const match =
+    /^(?:(am|pm|subah|morning|dopahar|afternoon|shaa?m|evening|raat|night)\s+)?(\d{1,2})(?::([0-5]\d))?(?:\s*(am|pm|subah|morning|dopahar|afternoon|shaa?m|evening|raat|night))?(?:\s*baje)?$/.exec(
+      text,
+    );
+  if (!match) return null;
+
+  const period = match[1] ?? match[4];
+  if (!period) return null;
+
+  let hour = Number(match[2]);
+  const minute = match[3] ?? "00";
+  if (!Number.isInteger(hour) || hour < 1 || hour > 12) return null;
+
+  const half = PERIOD_HALF[period];
+  hour = half === "am" ? (hour === 12 ? 0 : hour) : hour === 12 ? 12 : hour + 12;
+  return `${String(hour).padStart(2, "0")}:${minute}`;
+}
 
 const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
 
@@ -79,8 +117,8 @@ export async function runRequestRefill(
 }
 
 export async function runSetReminderTime(args: { time: string }, ctx: ToolContext) {
-  const time = args.time.trim();
-  if (!TIME_HHMM.test(time)) {
+  const time = normalizeReminderTime(args.time);
+  if (!time) {
     return { ok: false, reason: "invalid_time" as const, expected: "HH:MM (24-hour)" };
   }
   const updated = await updateUserReminderTime(ctx.userId, time);

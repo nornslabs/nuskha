@@ -46,4 +46,11 @@ export const chat = {
   summaryPlay: "Play",
   summaryStop: "Stop",
   summaryClose: "Close",
+  activityHeading: (count: number) => (count === 1 ? "Care activity (1)" : `Care activity (${count})`),
+  activityRefresh: "Refresh",
+  activityReminder: (times: string) => `Reminder call: ${times}`,
+  activityRefill: (medicine: string) => `Refill requested: ${medicine}`,
+  activityReading: (kind: string, value: string) => `${kind.toUpperCase()}: ${value}`,
+  activityAppointment: (item: string, date: string) => `Lab test: ${item} (${date})`,
+  activitySideEffect: (medicine: string, symptom: string) => `Side effect: ${medicine} (${symptom})`,
 } as const;

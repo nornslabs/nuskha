@@ -10,7 +10,7 @@ import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAge
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { getServices } from "@/lib/services";
 import { createShareLink } from "@/lib/share/workflow";
-import { listRefillRequests } from "@/lib/tools/store";
+import { listRecentReadings, listRefillRequests } from "@/lib/tools/store";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
 import type { CallAttemptStatus, CallConsentRecord, CallTakenStatus } from "./types";
 
@@ -253,6 +253,26 @@ async function enrichMedicinesForCall(
   return { medicinesText, medicineInfoText };
 }
 
+async function loadCallMemory(
+  userId: string | null | undefined,
+  scanId: string,
+): Promise<{ reminder_times: string; last_reading: string }> {
+  if (!userId) return { reminder_times: "none", last_reading: "none" };
+  const [reminders, readings] = await Promise.all([
+    getServices().database.getRemindersForScan(scanId, userId).catch(() => []),
+    listRecentReadings(userId, 5).catch(() => []),
+  ]);
+  const times = reminders.filter((r) => r.enabled).map((r) => r.timeOfDay);
+  const latestByKind = new Map<string, string>();
+  for (const r of readings) {
+    if (!latestByKind.has(r.kind)) latestByKind.set(r.kind, `${r.kind} ${r.value}`);
+  }
+  return {
+    reminder_times: times.length > 0 ? times.join(", ") : "none",
+    last_reading: latestByKind.size > 0 ? [...latestByKind.values()].join(", ") : "none",
+  };
+}
+
 async function placeOutbound(input: {
   prescription: SavedPrescription;
   phone: string;
@@ -289,11 +309,15 @@ export async function placePatientCall(
     throw new CallWorkflowError("no_consent");
   }
 
-  const { medicinesText } = await enrichMedicinesForCall(
-    prescription.medicines,
-    prescription.language,
-    { userId: prescription.userId ?? options.userId ?? null, scanId: prescription.id },
-  );
+  const callUserId = prescription.userId ?? options.userId ?? null;
+  const [{ medicinesText }, memory] = await Promise.all([
+    enrichMedicinesForCall(
+      prescription.medicines,
+      prescription.language,
+      { userId: callUserId, scanId: prescription.id },
+    ),
+    loadCallMemory(callUserId, prescription.id),
+  ]);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
     (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
@@ -311,6 +335,8 @@ export async function placePatientCall(
       family_relation: prescription.person ?? "Patient",
       escalation_armed: familyArmed ? "true" : "false",
       safety_line: safetyLine,
+      reminder_times: memory.reminder_times,
+      last_reading: memory.last_reading,
     },
   });
 
@@ -647,7 +673,17 @@ export type InboundCallInput = {
 };
 
 export type InboundCallOutcome =
-  | { outcome: "ok"; agent_variables: { patient_name: string; language: string; medicines: string; safety_line: string } }
+  | {
+      outcome: "ok";
+      agent_variables: {
+        patient_name: string;
+        language: string;
+        medicines: string;
+        safety_line: string;
+        reminder_times: string;
+        last_reading: string;
+      };
+    }
   | { outcome: "unauthorized" | "no_consent" | "not_found" };
 
 /**
@@ -699,11 +735,14 @@ export async function resolveInboundCall(
     }
   }
 
-  const { medicinesText } = await enrichMedicinesForCall(
-    prescription.medicines,
-    prescription.language,
-    { userId: prescription.userId ?? null, scanId: prescription.id },
-  );
+  const [{ medicinesText }, memory] = await Promise.all([
+    enrichMedicinesForCall(
+      prescription.medicines,
+      prescription.language,
+      { userId: prescription.userId ?? null, scanId: prescription.id },
+    ),
+    loadCallMemory(prescription.userId ?? null, prescription.id),
+  ]);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
 
   return {
@@ -713,6 +752,8 @@ export async function resolveInboundCall(
       language: LANGUAGE_NAME[prescription.language],
       medicines: medicinesText,
       safety_line: safetyLine,
+      reminder_times: memory.reminder_times,
+      last_reading: memory.last_reading,
     },
   };
 }
