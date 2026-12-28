@@ -11,7 +11,7 @@ import { goToStart, navigate } from "../_nav/navigation";
 import type { ScreenId } from "../_nav/screens";
 import { useApp } from "./app-context";
 import { DeleteConfirm } from "./DeleteConfirm";
-import { savedInitial, savedName } from "./saved/SavedRow";
+import { savedName } from "./saved/SavedRow";
 import { useSavedList } from "./saved/use-saved-list";
 import { useText } from "./use-text";
 
@@ -19,6 +19,17 @@ import { useText } from "./use-text";
 const ABOUT_ONE: readonly ScreenId[] = ["medicines", "answers", "voice"];
 
 const ITEM = "flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left aria-[current=page]:bg-card";
+
+function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
 
 function SavedPrescriptions() {
   const { entry, flow } = useApp();
@@ -36,8 +47,12 @@ function SavedPrescriptions() {
       <h2 id={titleId} className="px-2 text-label text-ink-secondary">{t.saved.title}</h2>
       {list.length === 0 && <p className="px-2 text-label text-ink-secondary">{t.saved.none}</p>}
       <ul aria-labelledby={titleId} className="flex flex-col gap-0.5">
-        {newestFirst.map((prescription) => {
-          const name = savedName(prescription.person);
+        {newestFirst.map((prescription, idx) => {
+          const number = newestFirst.length - idx;
+          const baseName = savedName(prescription.person);
+          const name = `${baseName} ${number}`;
+          const when = formatShortDate(prescription.createdAt);
+          const meta = [t.medicines.count(prescription.medicines.length), when].filter(Boolean).join(" · ");
           return (
             <li key={prescription.id} className="group flex items-center gap-1">
               <button
@@ -47,12 +62,12 @@ function SavedPrescriptions() {
                 onClick={() => open(prescription)}
               >
                 <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-tint text-label text-coral-text">
-                  {savedInitial(name)}
+                  {number}
                 </span>
                 <span className="min-w-0 wrap-break-word">
                   <span className="block text-medicine">{name}</span>
                   <span className="block text-label text-ink-secondary">
-                    {t.medicines.count(prescription.medicines.length)}
+                    {meta}
                   </span>
                 </span>
               </button>
