@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isAuthorizedPrescription, secretMatches } from "@/lib/access";
+import { getUserPhonesDecrypted } from "@/lib/auth/phones";
 import { SAFETY_LINE_BY_LANGUAGE } from "@/lib/explain/copy";
 import { lookUpMedicine } from "@/lib/medicine-info/lookup";
 import { ingredientsOnPaper, spokenName } from "@/lib/medicine-info/on-paper";
@@ -311,15 +312,16 @@ export async function placePatientCall(
   if (!prescription) return null;
 
   const consent = await getServices().database.findCallConsent(id);
+  const callUserId = prescription.userId ?? options.userId ?? null;
+  const userPhones = await getUserPhonesDecrypted(callUserId);
   const demoPhone = process.env.DEMO_PHONE?.trim() || null;
   const targetPhone = consent?.patientConsented && consent.patientPhoneEncrypted
     ? decryptPhone(consent.patientPhoneEncrypted)
-    : demoPhone;
+    : userPhones.patientPhone ?? demoPhone;
   if (!targetPhone) {
     throw new CallWorkflowError("no_consent");
   }
 
-  const callUserId = prescription.userId ?? options.userId ?? null;
   const [{ medicinesText }, memory] = await Promise.all([
     enrichMedicinesForCall(
       prescription.medicines,
@@ -330,7 +332,9 @@ export async function placePatientCall(
   ]);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
   const familyArmed = Boolean(
-    (consent?.familyConsented && consent.familyPhoneEncrypted) || process.env.FAMILY_PHONE?.trim(),
+    (consent?.familyConsented && consent.familyPhoneEncrypted) ||
+      userPhones.familyPhone ||
+      process.env.FAMILY_PHONE?.trim(),
   );
 
   const result = await placeOutbound({
@@ -365,9 +369,11 @@ export async function placeFamilyCall(
   if (!prescription) return null;
 
   const consent = await getServices().database.findCallConsent(id);
+  const callUserId = prescription.userId ?? options.userId ?? null;
+  const userPhones = await getUserPhonesDecrypted(callUserId);
   const familyPhone = consent?.familyConsented && consent.familyPhoneEncrypted
     ? decryptPhone(consent.familyPhoneEncrypted)
-    : process.env.FAMILY_PHONE?.trim() || null;
+    : userPhones.familyPhone ?? (process.env.FAMILY_PHONE?.trim() || null);
   if (!familyPhone) {
     throw new CallWorkflowError("no_consent");
   }
@@ -562,12 +568,13 @@ export async function processCallWebhook(
   const consent = await database.findCallConsent(attempt.prescriptionId);
   if (!prescription) return { outcome: "recorded" };
 
+  const userPhones = await getUserPhonesDecrypted(prescription.userId ?? null);
   const patientPhone = consent?.patientConsented && consent.patientPhoneEncrypted
     ? decryptPhone(consent.patientPhoneEncrypted)
-    : process.env.DEMO_PHONE?.trim() || null;
+    : userPhones.patientPhone ?? (process.env.DEMO_PHONE?.trim() || null);
   const familyPhone = consent?.familyConsented && consent.familyPhoneEncrypted
     ? decryptPhone(consent.familyPhoneEncrypted)
-    : process.env.FAMILY_PHONE?.trim() || null;
+    : userPhones.familyPhone ?? (process.env.FAMILY_PHONE?.trim() || null);
   const tzOffset = consent?.timezoneOffsetMinutes ?? 330;
 
   if (payload.status === "no_answer" || payload.status === "busy") {

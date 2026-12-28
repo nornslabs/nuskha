@@ -10,8 +10,10 @@ import { useFillSavedAudio } from "../_audio/use-fill-saved-audio";
 import { useRemoveDuePhotos } from "../_photo/use-remove-due-photos";
 import { hydrateAnswerMode, type AnswerMode } from "../_store/answer-mode";
 import { hydrateLanguage, useSavedLanguage } from "../_store/language";
+import { hydratePhoneStatus, usePhoneStatus, type PhoneStatus } from "../_store/phones";
 import { useApplyTextSize } from "../_store/text-size";
 import { AppContext } from "./app-context";
+import { PhoneOnboarding } from "./PhoneOnboarding";
 import type { ConversationResponse } from "./scan-api";
 import { useBlockFileDrops } from "./use-file-drop";
 import { useOfflineScreen } from "./use-offline-screen";
@@ -43,6 +45,7 @@ export function App({
   account = null,
   initialLanguage = null,
   initialAnswerMode = "voice",
+  initialPhoneStatus = null,
   initialConversation = null,
   agentEnabled = false,
 }: {
@@ -51,6 +54,7 @@ export function App({
   account?: string | null;
   initialLanguage?: string | null;
   initialAnswerMode?: AnswerMode;
+  initialPhoneStatus?: PhoneStatus | null;
   initialConversation?: ConversationResponse | null;
   /** Whether the agent answers questions, which takes longer than V1. */
   agentEnabled?: boolean;
@@ -58,11 +62,13 @@ export function App({
   useEffect(() => {
     hydrateLanguage(initialLanguage);
     hydrateAnswerMode(initialAnswerMode);
-  }, [initialLanguage, initialAnswerMode]);
+    hydratePhoneStatus(initialPhoneStatus);
+  }, [initialLanguage, initialAnswerMode, initialPhoneStatus]);
 
   const entry = useEntry(start);
   const flow = useScanFlow({ ...FLOW_EVENTS, account, initialConversation });
   const language = useSavedLanguage();
+  const phoneStatus = usePhoneStatus();
   const wide = useMinWidth("tablet");
   const large = useMinWidth("large");
   useApplyTextSize();
@@ -74,10 +80,28 @@ export function App({
 
   // A first visit starts with the language, unless the test menu asked for another screen.
   const firstVisit = language === null && entry.screen !== "test-menu" && !entry.data.test;
-  const screen = SCREENS.get(firstVisit ? "language" : entry.screen) ?? SCREENS.get("home")!;
+  // Signed-in users who have not completed phone onboarding see it once (zero extra GET calls).
+  const needsPhoneOnboarding =
+    account !== null &&
+    initialPhoneStatus !== null &&
+    !phoneStatus.onboarded &&
+    !firstVisit &&
+    entry.screen !== "test-menu" &&
+    !entry.data.test;
   // Its own explanation on screen, not a test-menu sample.
   const reading = entry.screen === "medicines" && !entry.data.prescription && flow.explanation !== null;
-  useFillSavedAudio(reading ? (flow.scan?.id ?? null) : null);
+  useFillSavedAudio(reading && !needsPhoneOnboarding ? (flow.scan?.id ?? null) : null);
+
+  if (needsPhoneOnboarding) {
+    return (
+      <PhoneOnboarding
+        onDone={() => {
+          // Store already updated with onboarded: true; re-render shows main app.
+        }}
+      />
+    );
+  }
+  const screen = SCREENS.get(firstVisit ? "language" : entry.screen) ?? SCREENS.get("home")!;
 
   return (
     <AppContext value={{ entry, flow, isSignedIn: account !== null, initialConversation, agentEnabled }}>
