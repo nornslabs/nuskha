@@ -1,3 +1,12 @@
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -5,6 +14,7 @@
   min-height: 590px;
 }
 .copy {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -37,6 +47,16 @@
   padding-inline: 14px;
   font-size: 14px;
   font-weight: 600;
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.seeExample:active {
+  transform: scale(0.95);
+}
+.seeExample svg {
+  transition: transform 0.2s;
+}
+.seeExample:hover svg {
+  transform: translateX(3px);
 }
 .note {
   font-size: 12.5px;
@@ -45,10 +65,18 @@
 }
 /* Tall enough for the open card, so the card can fold without moving the page. */
 .stage {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 590px;
+}
+.field {
+  position: absolute;
+  inset: -20px -90px -20px -40px;
+  width: calc(100% + 130px);
+  height: calc(100% + 40px);
+  pointer-events: none;
 }
 
 @media (width < 60rem) {
@@ -66,5 +94,18 @@
   }
   .stage {
     height: 520px;
+  }
+  .field {
+    inset: 0 -20px;
+    width: calc(100% + 40px);
+    height: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .seeExample,
+  .seeExample svg {
+    animation: none;
+    transition: none;
   }
 }
