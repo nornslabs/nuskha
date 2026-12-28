@@ -1,3 +1,11 @@
+@keyframes blob {
+  33% {
+    transform: translate(-6%, 7%) scale(1.14);
+  }
+  66% {
+    transform: translate(5%, 9%) scale(0.93);
+  }
+}
 /* Three soft shapes, each fading to nothing. Fainter than the app's Haze. Place it with `className`. */
 .glow {
   position: absolute;
@@ -6,6 +14,8 @@
 }
 .shape {
   position: absolute;
+  animation: blob 14s ease-in-out infinite;
+  will-change: transform;
 }
 .pink {
   left: 4%;
@@ -19,6 +29,7 @@
   top: 14%;
   width: 62%;
   height: 66%;
+  animation-duration: 11s;
   background: radial-gradient(closest-side, rgb(238 111 66 / 0.42), rgb(238 111 66 / 0.18) 55%, rgb(238 111 66 / 0));
 }
 .cream {
@@ -26,5 +37,12 @@
   top: 30%;
   width: 60%;
   height: 66%;
+  animation-duration: 9s;
+  animation-direction: reverse;
   background: radial-gradient(closest-side, rgb(248 230 207 / 0.9), rgb(248 230 207 / 0));
+}
+@media (prefers-reduced-motion: reduce) {
+  .shape {
+    animation: none;
+  }
 }
