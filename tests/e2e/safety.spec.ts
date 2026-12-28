@@ -3,48 +3,87 @@
  * and what the server reads from a paper, are in tests/safety/.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { explanation, id, openExplanation, secret } from "./explained";
+import { explanation, id, secret } from "./explained";
+import { sendPhoto } from "./helpers";
 import { fakeMicrophone } from "./microphone";
 
 const [aspirin] = explanation.medicines;
+const CONVERSATION = "conversation-for-safety-test";
 
-const card = (page: Page) => page.getByRole("region", { name: "Pharmacist printout" });
+/** Opens a stubbed prescription through the current server-prefs + upload flow. */
+async function openSafetyScan(page: Page, medicines = explanation.medicines) {
+  const readyExplanation = { ...explanation, medicines };
+  await page.route("**/api/scan", (route) => route.fulfill({ json: { id, secret, conversationId: CONVERSATION } }));
+  await page.route(`**/api/scan/${id}`, (route) =>
+    route.fulfill({
+      json: {
+        status: "ready",
+        summary: null,
+        timedOut: false,
+        notSurePrescription: false,
+        partial: false,
+        conversationId: CONVERSATION,
+        explanation: readyExplanation,
+        pages: [],
+        turns: [],
+      },
+    }),
+  );
+  await page.route(`**/api/scan/${id}/explain`, (route) => route.fulfill({ json: readyExplanation }));
+  await page.route(`**/api/scan/${id}/speech`, (route) => route.fulfill({ contentType: "audio/wav", body: "clip" }));
+  await page.route(`**/api/conversations/${CONVERSATION}`, (route) =>
+    route.fulfill({
+      json: {
+        id: CONVERSATION,
+        createdAt: "2026-12-27T10:00:00.000Z",
+        scans: [{ ...readyExplanation, createdAt: "2026-12-27T10:00:00.000Z", person: null, explanationSummary: readyExplanation.summary, pages: [], turns: [] }],
+        comparison: null,
+      },
+    }),
+  );
 
-/** The printout sits in the Tools sheet, which has to be open to print it. */
-async function printCard(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Tools" }).click();
-  await page.emulateMedia({ media: "print" });
+  // Returning user: skip the first-visit language screen.
+  await page.request.put("/api/prefs", { data: { language: "en-IN" } });
+  await page.goto("/app");
+  // Dismiss the post-signup phone numbers step when shown.
+  const skipPhones = page.getByRole("button", { name: "Skip for now" });
+  const upload = page.getByRole("button", { name: "Upload" });
+  await expect(skipPhones.or(upload).first()).toBeVisible();
+  if (await skipPhones.isVisible()) await skipPhones.click();
+  await sendPhoto(page);
+  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
 }
 
-test("safety 2 and 3: the printed card carries no value that could not be read", async ({ page }) => {
-  await openExplanation(page, {
-    medicines: [
-      aspirin,
-      {
-        ...aspirin,
-        name: { value: "Zyxal", state: "missing" },
-        strength: { value: "750 mg", state: "missing" },
-        frequency: { value: "7-7-7", state: "missing" },
-        originalLine: { value: "Zyxal 750 mg 7-7-7", state: "missing" },
-        spokenSentence: "The name and how often are not clear.",
-      },
-    ],
-  });
+test("safety 2 and 3: the screen and panel carry no value that could not be read", async ({ page }) => {
+  await openSafetyScan(page, [
+    aspirin,
+    {
+      ...aspirin,
+      name: { value: "Zyxal", state: "missing" },
+      strength: { value: "750 mg", state: "missing" },
+      frequency: { value: "7-7-7", state: "missing" },
+      originalLine: { value: "Zyxal 750 mg 7-7-7", state: "missing" },
+      spokenSentence: "The name and how often are not clear.",
+    },
+  ]);
 
-  await printCard(page);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("not clear");
+  await expect(main).not.toContainText(/Zyxal|750|7-7-7/);
 
-  await expect(card(page)).toContainText("not clear");
-  await expect(card(page)).not.toContainText(/Zyxal|750|7-7-7/);
-  await expect(page.getByRole("region", { name: "Dose timeline" })).not.toContainText("Zyxal");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = page.getByRole("complementary", { name: "Prescription" });
+  await expect(panel).not.toContainText(/Zyxal|750|7-7-7/);
 });
 
-test("safety 5: the printed card for the pharmacist ends with the safety line", async ({ page }) => {
-  await openExplanation(page);
+test("safety 5: the medicines view and panel show the safety line", async ({ page }) => {
+  await openSafetyScan(page);
 
-  await printCard(page);
+  await expect(page.locator("footer")).toContainText(explanation.safetyLine);
 
-  await expect(card(page)).toContainText("Aspirin");
-  expect((await card(page).innerText()).trim().endsWith(explanation.safetyLine)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = page.getByRole("complementary", { name: "Prescription" });
+  await expect(panel).toContainText(explanation.safetyLine);
 });
 
 test("safety 6: from photo to answer and family audio with taps and voice only", async ({ page }) => {
@@ -54,12 +93,6 @@ test("safety 6: from photo to answer and family audio with taps and voice only",
     window.addEventListener("keydown", (event) => typed.push(event.key), true);
   });
   await fakeMicrophone(page);
-  await page.route("**/api/scan", (route) => route.fulfill({ json: { id, secret } }));
-  await page.route(`**/api/scan/${id}`, (route) =>
-    route.fulfill({ json: { status: "ready", summary: null, timedOut: false, notSurePrescription: false, partial: false } }),
-  );
-  await page.route(`**/api/scan/${id}/explain`, (route) => route.fulfill({ json: explanation }));
-  await page.route(`**/api/scan/${id}/speech`, (route) => route.fulfill({ contentType: "audio/wav", body: "clip" }));
   await page.route("**/api/ask", (route) =>
     route.request().headers()["content-type"].startsWith("multipart/form-data")
       ? route.fulfill({ json: { transcript: "How many days?" } })
@@ -67,13 +100,7 @@ test("safety 6: from photo to answer and family audio with taps and voice only",
   );
   await page.route(`**/api/scan/${id}/share**`, (route) => route.fulfill({ contentType: "audio/mp4", body: "m4a" }));
 
-  await page.goto("/app");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Take photo" }).click();
-  await (await chooser).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: Buffer.from("fake-jpeg") });
-  await page.getByRole("button", { name: "Use this photo" }).click();
-
-  await expect(page.getByRole("heading", { name: "Aspirin 75 mg" })).toBeVisible();
+  await openSafetyScan(page);
   await page.getByRole("button", { name: "Play all" }).click();
   await page.getByRole("button", { name: "Speak" }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -87,7 +114,7 @@ test("safety 6: from photo to answer and family audio with taps and voice only",
 });
 
 test("safety 8: BD has no morning or night boxes on any screen", async ({ page }) => {
-  await openExplanation(page);
+  await openSafetyScan(page);
   const morningOrNight = page.getByRole("img", { name: /morning|night/i });
 
   const medicine = page.getByRole("article").filter({ hasText: "Aspirin" });
