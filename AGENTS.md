@@ -37,31 +37,30 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 <!-- END:nextjs-agent-feedback -->
 
+## Hard rules
+
+- Never guess a dose, strength, timing, frequency, or duration. Mark unclear or missing fields so the patient confirms with a doctor or pharmacist (`lib/confidence.ts`, `lib/normalise.ts`).
+- Never diagnose, prescribe, calculate doses, check drug interactions, or advise starting, stopping, doubling, or swapping a medicine.
+- Always include the disclaimer in UI outputs, shared audio, and docs: "This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist."
+- Keep prescription photos and raw eval outputs out of git (`samples/` and `.cache/` are gitignored).
+
 ## Nuskha structure
 
-<!-- TODO: Keep route handlers thin; place business logic in the owning `lib/` module. -->
-<!-- TODO: Keep Sarvam API calls inside `lib/sarvam/`, with one module per product. -->
-<!-- TODO: Import exact module paths; do not add barrel `index.ts` files or `src/`. -->
-<!-- TODO: Keep types next to their owning module and client directives at client entry points. -->
+- Keep route handlers thin; place business logic in the owning `lib/` module.
+- Keep Sarvam API calls inside `lib/sarvam/` (`calls.ts` for model APIs, `voiceAgent.ts` for outbound calls).
+- Import exact module paths; do not add barrel `index.ts` files or `src/`.
+- Keep types next to their owning module and `"use client"` directives at client entry points.
+- Architecture, routes, model IDs, env vars, and folder tree: see `docs/agents/context.md`.
+- Local setup, migrations, and deploy steps: see `SETUP.md`.
 
 ## Git commits
 
-Use the repository skill at `skills/conventional-commits/SKILL.md` whenever creating a commit.
+Use `skills/conventional-commits/SKILL.md` whenever creating a commit.
 
-## Agent skills
+## Agent guides
 
-### Issue tracker
-
-Issues and specs live in GitHub Issues on `nornslabs/nuskha`, via the `gh` CLI; external PRs are not a triage surface. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-## Phase specs
-
-The phase specs are in `docs/specs/`; start with `docs/specs/README.md` and read `00-product-rules.md` before any phase. Design screenshots are in `docs/design/`.
+- Issue tracker: GitHub Issues on `nornslabs/nuskha` via `gh` CLI (`docs/agents/issue-tracker.md`).
+- Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (`docs/agents/triage-labels.md`).
+- Domain docs: `docs/agents/domain.md` (single-context convention).
+- Design screenshots: `docs/design/`.
+- Note: `docs/specs/` is not present in this checkout (TODO: restore or remove references if archived elsewhere).
