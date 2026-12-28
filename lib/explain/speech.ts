@@ -99,12 +99,15 @@ export async function speakPrescriptionClip(input: {
     leaseToken,
     leaseSeconds: CACHE_LEASE_SECONDS,
   });
-  if (claim === "ready") throw new SpeechRequestError("speech_unavailable");
   if (claim === "pending") {
     return Response.json({ status: "generating" }, {
       status: 202,
       headers: { "Cache-Control": "no-store", "Retry-After": "1" },
     });
+  }
+  const staleReady = claim === "ready";
+  if (staleReady) {
+    console.warn("speech: cache row ready but blob missing, regenerating");
   }
 
   try {
@@ -121,10 +124,14 @@ export async function speakPrescriptionClip(input: {
     const bytes = binary(Buffer.from(encoded, "base64"));
     if (owner) await saveForPrescription(owner, path, bytes, "audio/wav");
     else await services.storage.save(path, bytes, "audio/wav");
-    await services.database.completeSpeechCache(key, leaseToken);
+    if (!staleReady) {
+      await services.database.completeSpeechCache(key, leaseToken);
+    }
     return audioResponse(new Blob([bytes]).stream());
   } catch (error) {
-    await services.database.releaseSpeechCache(key, leaseToken).catch(() => {});
+    if (!staleReady) {
+      await services.database.releaseSpeechCache(key, leaseToken).catch(() => {});
+    }
     if (error instanceof SpeechRequestError) throw error;
     if (error instanceof SarvamBusyError || error instanceof SarvamError) throw error;
     console.error(`speech: unavailable (${errorCode(error)})`);
