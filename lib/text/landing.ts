@@ -1,7 +1,7 @@
 // The landing page at /.
 export const landing = {
-  title: "Nuskha: voice-first prescription app that works on keypad phones",
-  pictureAlt: "Nuskha: voice-first prescription app that explains medicines in your language and calls any keypad phone.",
+  title: "Nuskha — Read aloud in your language, called to any phone",
+  pictureAlt: "Nuskha: your prescription explained aloud in your language, with daily calls to any keypad phone.",
   header: {
     links: "Page sections",
     example: "Example",
@@ -10,10 +10,10 @@ export const landing = {
   },
   install: "Install app",
   hero: {
-    headline: "A voice-first app. Works on keypad phones.",
-    text: "Take a photo once. Nuskha explains every medicine out loud in your language — and calls even a basic keypad phone with daily reminders.",
+    headline: "Your prescription, spoken aloud.",
+    text: "A voice-first app for every home. Scan once to hear every medicine in your language — and send daily reminder calls to any basic keypad phone.",
     seeExample: "See an example",
-    note: "Voice-first on phone & computer. Reminder calls work on any keypad phone — no app store needed.",
+    note: "Works on smartphones, computers, and keypad phones. No app store needed.",
     card: "Example: one line of a prescription, explained",
     onPaper: "On the paper",
     // Before the days: "After food, 30 days".
@@ -77,7 +77,7 @@ export const landing = {
     { fact: "Family", detail: "Send the audio home & stay updated on missed doses" },
   ],
   keep: {
-    headline: "Voice-first on your phone. Calls any keypad phone.",
-    text: "Install Nuskha on your smartphone or computer to scan and share. Your parents can answer daily voice reminders on any keypad phone — no internet or app needed on their side.",
+    headline: "Made for your phone. Built to reach theirs.",
+    text: "Install Nuskha on your smartphone or computer to scan and share. Parents answer daily voice reminders on any keypad phone — no internet or app needed on their side.",
   },
 } as const;
