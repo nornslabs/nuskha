@@ -125,17 +125,6 @@ pnpm test
 pnpm safety
 ```
 
-## 8. Deploy to Vercel
-
-Install or link the project in Vercel, configure all required env vars from section 5 in the Vercel project settings (leave `NUSKHA_FAKES` unset), and deploy. `vercel.json` registers two cron routes:
-
-- `/api/cleanup` (`0 * * * *`)
-- `/api/cron/reminders` (`*/5 * * * *`)
-
-```bash
-npx vercel --prod
-```
-
 ## Disclaimer
 
 > This explains what your prescription says. It does not give medical advice. Confirm doses with your doctor or pharmacist.

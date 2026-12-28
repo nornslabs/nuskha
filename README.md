@@ -125,7 +125,7 @@ Medicines listed that were not on the paper: 0 (20 prescriptions).
 
 ## Setup
 
-See [SETUP.md](SETUP.md) for prerequisites, Supabase migrations, Vercel Blob setup, environment variables, local development, and deployment.
+See [SETUP.md](SETUP.md) for prerequisites, Supabase migrations, Vercel Blob setup, environment variables, and local development.
 
 ## Disclaimer
 
