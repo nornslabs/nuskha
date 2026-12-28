@@ -6,8 +6,6 @@ Point a phone at the paper and it says each medicine out loud in the patient's l
 
 It works on a keypad phone: the call needs no smartphone and no data.
 
-**Your prescription, spoken first in your language.** Point your phone at a prescription photo or PDF and hear every medicine explained in 11 Indian languages, ask follow-up questions by voice (text also supported), share one audio file with family, and get daily reminder calls on any keypad phone where the voice agent runs 8 live in-call tools (request refills, record purchases, change reminder times, report side effects, book lab tests, check prices, log BP/sugar readings, and escalate emergencies).
-
 ## The problem
 
 In India, prescriptions are usually written in English using shorthand such as `1-0-1`, `BD`, `TDS`, `HS`, and `SOS`, often in handwriting that patients cannot read. According to the 2011 Census figure cited in this repository's design notes, about 128 million Indians (10.6%) report speaking English, which leaves most patients trying to follow written English dosage instructions without reading them clearly.
