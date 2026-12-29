@@ -7,6 +7,7 @@ import { POST as checkPriceRoute } from "@/app/api/tools/check_price/route";
 import { POST as emergencyRoute } from "@/app/api/tools/escalate_emergency/route";
 import { POST as logReadingRoute } from "@/app/api/tools/log_reading/route";
 import { POST as recordPurchaseRoute } from "@/app/api/tools/record_purchase/route";
+import { runReportSideEffect } from "@/lib/tools/handlers";
 import { POST as reportSideEffectRoute } from "@/app/api/tools/report_side_effect/route";
 import { POST as requestRefillRoute } from "@/app/api/tools/request_refill/route";
 import { POST as setReminderRoute } from "@/app/api/tools/set_reminder_time/route";
@@ -163,6 +164,20 @@ describe("seven agentic tool routes", () => {
     });
     expect(await listSideEffectReports(USER_A)).toHaveLength(1);
     expect(await listSideEffectReports(USER_B)).toHaveLength(0);
+  });
+
+  test("report_side_effect logs without re-escalating during a family call", async () => {
+    const { rx } = await seedScan(USER_A);
+    const beforeCalls = fakes.sarvamCalls().filter((c) => c.request.callKind === "family").length;
+
+    const result = await runReportSideEffect(
+      { medicine: "Telmisartan", symptom: "dizziness" },
+      { userId: USER_A, scanId: rx.id, channel: "family_call" },
+    );
+
+    expect(result).toMatchObject({ ok: true, logged: true, family_notified: false });
+    expect(await listSideEffectReports(USER_A)).toHaveLength(1);
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(beforeCalls);
   });
 
   test("book_lab_test confirms before booking and returns next_slots", async () => {
