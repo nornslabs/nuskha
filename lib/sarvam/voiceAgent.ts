@@ -46,6 +46,15 @@ export type PlaceOutboundCallResult =
   | { disabled: true }
   | { disabled: false; attemptId: string };
 
+export function extractMissingAgentVariables(detail: string): string[] {
+  const match = detail.match(/Agent variables\s*'\{([^}]+)\}'\s*not found/i);
+  if (!match) return [];
+  return match[1]
+    .split(",")
+    .map((part) => part.trim().replace(/^['"]|['"]$/g, ""))
+    .filter(Boolean);
+}
+
 /**
  * Places an instant outbound call via Sarvam Voice Agents and records the row in `call_attempts`.
  * Returns `{ disabled: true }` instead of throwing when any voice agent env var is missing.
@@ -67,6 +76,7 @@ export async function placeOutboundCall({
   const webhookUrl = `${baseUrl}/api/calls/webhook?secret=${encodeURIComponent(webhookSecret)}`;
 
   let attemptId: string;
+  let effectiveVariables = variables;
 
   const appConfig = resolveAppConfig(kind);
   if (!appConfig) {
@@ -88,7 +98,7 @@ export async function placeOutboundCall({
         attemptId,
         userPhoneNumber: to,
         languageName,
-        agentVariables: variables,
+        agentVariables: effectiveVariables,
         webhookUrl,
       },
     });
@@ -100,9 +110,9 @@ export async function placeOutboundCall({
     const agentPhoneNumber = process.env.SARVAM_AGENT_PHONE_NUMBER!.trim();
 
     const parsedVersion = /^\d+$/.test(appVersion) ? Number(appVersion) : appVersion;
-    const response = await fetch(
-      `https://apps.sarvam.ai/api/outbounds/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/outbounds`,
-      {
+    const outboundUrl = `https://apps.sarvam.ai/api/outbounds/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/outbounds`;
+    const sendOutbound = (agentVars: Record<string, string>) =>
+      fetch(outboundUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -116,7 +126,7 @@ export async function placeOutboundCall({
               connection_id: connectionId,
               agent_phone_number: agentPhoneNumber,
             },
-            agent_variables: variables,
+            agent_variables: agentVars,
             app_overrides: {
               initial_language_name: languageName,
             },
@@ -130,8 +140,29 @@ export async function placeOutboundCall({
           },
         }),
         signal: AbortSignal.timeout(15_000),
-      },
-    );
+      });
+
+    let response = await sendOutbound(effectiveVariables);
+
+    if (response.status === 422) {
+      const detail = await response.text().catch(() => "");
+      const missingKeys = extractMissingAgentVariables(detail).filter((key) => key in effectiveVariables);
+      if (missingKeys.length > 0) {
+        const missingSet = new Set(missingKeys);
+        effectiveVariables = Object.fromEntries(
+          Object.entries(effectiveVariables).filter(([key]) => !missingSet.has(key)),
+        );
+        console.warn(
+          `sarvam: app=${appId} rejected unknown agent_variables=${missingKeys.join(",")}; retrying without them`,
+        );
+        response = await sendOutbound(effectiveVariables);
+      } else {
+        console.error(`sarvam: outbound failed (${response.status}): ${detail}`);
+        throw Object.assign(new Error(`sarvam outbound failed (${response.status})`), {
+          status: response.status,
+        });
+      }
+    }
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
@@ -158,7 +189,7 @@ export async function placeOutboundCall({
     status: "placed",
     duration: null,
     transcript: null,
-    variables,
+    variables: effectiveVariables,
     taken: null,
     medicine: null,
     sideEffect: false,

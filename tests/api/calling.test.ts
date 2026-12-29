@@ -7,7 +7,7 @@ import { GET as getCallRoute } from "@/app/api/scan/[id]/call/status/route";
 import { hashSecret } from "@/lib/access";
 import { placeFamilyCall, placePatientCall, runScheduledCalls, saveConsent } from "@/lib/calls/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
-import { placeOutboundCall } from "@/lib/sarvam/voiceAgent";
+import { placeOutboundCall, extractMissingAgentVariables } from "@/lib/sarvam/voiceAgent";
 import { supabaseDatabase } from "@/lib/services/database";
 import {
   createAppointment,
@@ -869,5 +869,62 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     expect(escalatedVars.full_context).toContain("Recent calls:");
     expect(escalatedVars.report).toContain("Patient context:");
     expect(escalatedVars.report).toContain("refill for Telmisartan (1 strip, requested)");
+  });
+
+  test("extractMissingAgentVariables parses Sarvam 422 unknown variable list", () => {
+    const detail = JSON.stringify({
+      error: {
+        message: "(422) Invalid Parameter",
+        type: "invalid_parameter",
+        code: 422,
+        data: {
+          details:
+            "Agent variables '{'readings', 'patient_requests', 'full_context', 'refill_requests'}' not found in agent variables of app 'family-agen-507e3e14-211c'",
+        },
+      },
+    });
+    expect(extractMissingAgentVariables(detail)).toEqual([
+      "readings",
+      "patient_requests",
+      "full_context",
+      "refill_requests",
+    ]);
+    expect(extractMissingAgentVariables("some other error")).toEqual([]);
+  });
+
+  test("webhook returns 200 with outcome=failed instead of 500 when family escalation fails", async () => {
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "family-app-id");
+    const rx = { ...(await seedReadyPrescription()), userId: "user-1" };
+    await fakeServices.database.savePrescription(rx);
+    await saveConsent(
+      rx.id,
+      null,
+      {
+        patientPhone: "+919876543210",
+        patientConsented: true,
+        familyPhone: "+919123456789",
+        familyConsented: true,
+      },
+      "user-1",
+    );
+    const patientCall = await placePatientCall(rx.id, null, { userId: "user-1" });
+    const { attemptId } = patientCall as { attemptId: string };
+    const attempt = (await fakeServices.database.findCallAttempt(attemptId))!;
+
+    fakes.fail("sarvam", Object.assign(new Error("sarvam outbound failed (422)"), { status: 422 }));
+
+    const webhookRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: attemptId,
+          status: "connected",
+          output_agent_variables: { took_medicine: "no_not_yet", missed_medicines: "Telmisartan" },
+        }),
+      }),
+    );
+    expect(webhookRes.status).toBe(200);
+    expect((await webhookRes.json()).outcome).toBe("failed");
   });
 });
