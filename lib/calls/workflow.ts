@@ -564,19 +564,9 @@ export async function placeFamilyCall(
       report,
       safety_line: safetyLine,
       medicines: familyContext.medicines,
-      refill_requests: familyContext.refill_requests,
-      side_effects: familyContext.side_effects,
-      appointments: familyContext.appointments,
-      purchases: familyContext.purchases,
-      readings: familyContext.readings,
-      patient_requests: familyContext.patient_requests,
       patient_refill_request: familyContext.contextSummary || "none",
-      recent_calls: familyContext.recent_calls,
-      recent_questions: familyContext.recent_questions,
-      memory_notes: familyContext.memory_notes,
       reminder_times: familyContext.reminder_times,
       last_reading: familyContext.last_reading,
-      full_context: familyContext.full_context,
     },
   });
 
@@ -836,35 +826,33 @@ export async function processCallWebhook(
   const baseReport = buildFactualFamilyMessage(prescription.person, exactMedicine, taken, sideEffect);
   const report = familyContext.contextSummary ? `${baseReport} ${familyContext.contextSummary}` : baseReport;
 
-  const familyResult = await placeOutbound({
-    prescription,
-    phone: familyPhone,
-    kind: "family",
-    retryCount: 0,
-    agentVariables: {
-      escalation_reason: escalationReason,
-      missed_medicines: exactMedicine,
-      family_name: outVars.family_name ?? "Family",
-      family_relation: outVars.family_relation ?? prescription.person ?? "Patient",
-      audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
-      report,
-      safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
-      medicines: familyContext.medicines,
-      refill_requests: familyContext.refill_requests,
-      side_effects: familyContext.side_effects,
-      appointments: familyContext.appointments,
-      purchases: familyContext.purchases,
-      readings: familyContext.readings,
-      patient_requests: familyContext.patient_requests,
-      patient_refill_request: familyContext.contextSummary || "none",
-      recent_calls: familyContext.recent_calls,
-      recent_questions: familyContext.recent_questions,
-      memory_notes: familyContext.memory_notes,
-      reminder_times: familyContext.reminder_times,
-      last_reading: familyContext.last_reading,
-      full_context: familyContext.full_context,
-    },
-  });
+  let familyResult: Awaited<ReturnType<typeof placeOutbound>>;
+  try {
+    familyResult = await placeOutbound({
+      prescription,
+      phone: familyPhone,
+      kind: "family",
+      retryCount: 0,
+      agentVariables: {
+        escalation_reason: escalationReason,
+        missed_medicines: exactMedicine,
+        family_name: outVars.family_name ?? "Family",
+        family_relation: outVars.family_relation ?? prescription.person ?? "Patient",
+        audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
+        report,
+        safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
+        medicines: familyContext.medicines,
+        patient_refill_request: familyContext.contextSummary || "none",
+        reminder_times: familyContext.reminder_times,
+        last_reading: familyContext.last_reading,
+      },
+    });
+  } catch (err) {
+    console.error(
+      `calling: family escalation failed for attempt_id=${payload.attempt_id} scan=${prescription.id}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return { outcome: "failed" };
+  }
 
   if (familyResult.disabled) return { outcome: "recorded" };
   await database.recordDailyFamilyAlert(prescription.id, "__scan_daily__", dayKey);

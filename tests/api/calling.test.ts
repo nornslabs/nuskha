@@ -7,7 +7,7 @@ import { GET as getCallRoute } from "@/app/api/scan/[id]/call/status/route";
 import { hashSecret } from "@/lib/access";
 import { placeFamilyCall, placePatientCall, runScheduledCalls, saveConsent } from "@/lib/calls/workflow";
 import { fakeServices, fakes } from "@/lib/fakes";
-import { placeOutboundCall } from "@/lib/sarvam/voiceAgent";
+import { placeOutboundCall, extractMissingAgentVariables } from "@/lib/sarvam/voiceAgent";
 import { supabaseDatabase } from "@/lib/services/database";
 import {
   createAppointment,
@@ -810,28 +810,30 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
       ?.request.agentVariables as Record<string, string>;
 
     expect(manualVars.medicines).toContain("Telmisartan 40 mg tablet");
-    expect(manualVars.refill_requests).toBe("refill for Telmisartan (1 strip, requested)");
-    expect(manualVars.side_effects).toBe("side effect for Telmisartan: dizziness");
-    expect(manualVars.appointments).toBe("lab appointment for CBC on 2026-12-30 at 08:00 (booked)");
-    expect(manualVars.purchases).toBe("Telmisartan: bought 10 of 30 tablets");
-    expect(manualVars.readings).toBe("bp 130/80");
     expect(manualVars.last_reading).toBe("bp 130/80");
-    expect(manualVars.recent_questions).toContain("When should I take Telmisartan?");
-    expect(manualVars.memory_notes).toContain("Prefers calls after breakfast");
-    expect(manualVars.patient_requests).toContain("refill for Telmisartan (1 strip, requested)");
     expect(manualVars.patient_refill_request).toContain("refill for Telmisartan (1 strip, requested)");
     expect(manualVars.patient_refill_request).toContain("side effect for Telmisartan: dizziness");
     expect(manualVars.patient_refill_request).toContain("lab appointment for CBC on 2026-12-30 at 08:00 (booked)");
     expect(manualVars.patient_refill_request).toContain("Telmisartan: bought 10 of 30 tablets");
     expect(manualVars.patient_refill_request).toContain("When should I take Telmisartan?");
     expect(manualVars.patient_refill_request).toContain("Prefers calls after breakfast");
-    expect(manualVars.full_context).toContain("Refills: refill for Telmisartan (1 strip, requested)");
-    expect(manualVars.full_context).toContain("Purchases: Telmisartan: bought 10 of 30 tablets");
-    expect(manualVars.full_context).toContain("Recent questions: Q: When should I take Telmisartan?");
-    expect(manualVars.full_context).toContain("Notes: Prefers calls after breakfast");
     expect(manualVars.report).toContain("reported a side effect with Telmisartan");
     expect(manualVars.report).toContain("Patient context:");
     expect(manualVars.report).toContain("refill for Telmisartan (1 strip, requested)");
+    for (const undeclared of [
+      "refill_requests",
+      "side_effects",
+      "appointments",
+      "purchases",
+      "readings",
+      "patient_requests",
+      "recent_calls",
+      "recent_questions",
+      "memory_notes",
+      "full_context",
+    ]) {
+      expect(manualVars).not.toHaveProperty(undeclared);
+    }
 
     // 2. Escalated family call from patient call webhook
     const patientCall = await placePatientCall(rx.id, null, { userId: "user-1" });
@@ -858,16 +860,81 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
       .filter((c) => c.request.callKind === "family")[1]
       ?.request.agentVariables as Record<string, string>;
 
-    expect(escalatedVars.refill_requests).toBe("refill for Telmisartan (1 strip, requested)");
-    expect(escalatedVars.side_effects).toBe("side effect for Telmisartan: dizziness");
-    expect(escalatedVars.appointments).toBe("lab appointment for CBC on 2026-12-30 at 08:00 (booked)");
-    expect(escalatedVars.purchases).toBe("Telmisartan: bought 10 of 30 tablets");
     expect(escalatedVars.last_reading).toBe("bp 130/80");
-    expect(escalatedVars.recent_calls).toContain("patient call (connected)");
     expect(escalatedVars.patient_refill_request).toContain("refill for Telmisartan (1 strip, requested)");
     expect(escalatedVars.patient_refill_request).toContain("patient call (connected)");
-    expect(escalatedVars.full_context).toContain("Recent calls:");
     expect(escalatedVars.report).toContain("Patient context:");
     expect(escalatedVars.report).toContain("refill for Telmisartan (1 strip, requested)");
+    for (const undeclared of [
+      "refill_requests",
+      "side_effects",
+      "appointments",
+      "purchases",
+      "readings",
+      "patient_requests",
+      "recent_calls",
+      "recent_questions",
+      "memory_notes",
+      "full_context",
+    ]) {
+      expect(escalatedVars).not.toHaveProperty(undeclared);
+    }
+  });
+
+  test("extractMissingAgentVariables parses Sarvam 422 unknown variable list", () => {
+    const detail = JSON.stringify({
+      error: {
+        message: "(422) Invalid Parameter",
+        type: "invalid_parameter",
+        code: 422,
+        data: {
+          details:
+            "Agent variables '{'readings', 'patient_requests', 'full_context', 'refill_requests'}' not found in agent variables of app 'family-agen-507e3e14-211c'",
+        },
+      },
+    });
+    expect(extractMissingAgentVariables(detail)).toEqual([
+      "readings",
+      "patient_requests",
+      "full_context",
+      "refill_requests",
+    ]);
+    expect(extractMissingAgentVariables("some other error")).toEqual([]);
+  });
+
+  test("webhook returns 200 with outcome=failed instead of 500 when family escalation fails", async () => {
+    vi.stubEnv("SARVAM_FAMILY_VOICE_AGENT_APP_ID", "family-app-id");
+    const rx = { ...(await seedReadyPrescription()), userId: "user-1" };
+    await fakeServices.database.savePrescription(rx);
+    await saveConsent(
+      rx.id,
+      null,
+      {
+        patientPhone: "+919876543210",
+        patientConsented: true,
+        familyPhone: "+919123456789",
+        familyConsented: true,
+      },
+      "user-1",
+    );
+    const patientCall = await placePatientCall(rx.id, null, { userId: "user-1" });
+    const { attemptId } = patientCall as { attemptId: string };
+    const attempt = (await fakeServices.database.findCallAttempt(attemptId))!;
+
+    fakes.fail("sarvam", Object.assign(new Error("sarvam outbound failed (422)"), { status: 422 }));
+
+    const webhookRes = await webhookRoute(
+      new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt.webhookSecret)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          attempt_id: attemptId,
+          status: "connected",
+          output_agent_variables: { took_medicine: "no_not_yet", missed_medicines: "Telmisartan" },
+        }),
+      }),
+    );
+    expect(webhookRes.status).toBe(200);
+    expect((await webhookRes.json()).outcome).toBe("failed");
   });
 });
