@@ -6,6 +6,8 @@ Point a phone at the paper and it says each medicine out loud in the patient's l
 
 It works on a keypad phone: the call needs no smartphone and no data.
 
+Demo video: https://youtu.be/B6MRj_Dq8zk (click on the thumbnail below to watch)
+
 [![Nuskha demo video](https://img.youtube.com/vi/B6MRj_Dq8zk/maxresdefault.jpg)](https://youtu.be/B6MRj_Dq8zk)
 
 ## The problem
