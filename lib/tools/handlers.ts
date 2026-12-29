@@ -83,6 +83,7 @@ async function notifyFamilyBestEffort(
   ctx: ToolContext,
   reason: "side_effect" | "emergency",
 ): Promise<boolean> {
+  if (ctx.channel === "family_call") return false;
   const rx = await latestPrescriptionFor(ctx);
   if (!rx) return false;
   try {
