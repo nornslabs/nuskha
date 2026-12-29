@@ -238,7 +238,7 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
     expect(await dupRes.json()).toEqual({ outcome: "duplicate" });
     expect(fakes.sarvamCalls().filter((c) => c.request.kind === "voice_agent_outbound")).toHaveLength(2); // 1 patient + 1 family
 
-    // Up to 5 family alerts per day are allowed; the 6th is skipped (daily_limit_skipped)
+    // No daily cap on family alerts: the 6th escalation is also placed
     for (let i = 2; i <= 5; i += 1) {
       const nextCall = await (await placeCallRoute(
         new Request(`http://localhost/api/scan/${rx.id}/call`, {
@@ -270,7 +270,7 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
       { params: Promise.resolve({ id: rx.id }) },
     )).json();
     const attempt6 = (await fakeServices.database.findCallAttempt(call6.attemptId))!;
-    const dailySkipRes = await webhookRoute(
+    const sixthCallRes = await webhookRoute(
       new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt6.webhookSecret)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -281,7 +281,7 @@ describe("Phase 9 Call me & webhook outcomes (#82, #83)", () => {
         }),
       }),
     );
-    expect(await dailySkipRes.json()).toEqual({ outcome: "daily_limit_skipped" });
+    expect((await sixthCallRes.json()).outcome).toBe("family_called");
   });
 });
 
@@ -519,7 +519,7 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
     expect(await dupNoRes.json()).toEqual({ outcome: "duplicate" });
     expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(2);
 
-    // Cooldown: up to 5 family calls per day; the 6th patient escalation is skipped (daily_limit_skipped)
+    // No daily cap on family calls: the 6th patient escalation is also placed
     for (let i = 2; i <= 5; i += 1) {
       const nextCall = await (await placeCallRoute(
         new Request(`http://localhost/api/scan/${rx2.id}/call`, {
@@ -552,7 +552,7 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
       { params: Promise.resolve({ id: rx2.id }) },
     )).json();
     const attempt6 = (await fakeServices.database.findCallAttempt(call6.attemptId))!;
-    const cooldownRes = await webhookRoute(
+    const sixthRes = await webhookRoute(
       new Request(`http://localhost/api/calls/webhook?secret=${encodeURIComponent(attempt6.webhookSecret)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -563,9 +563,9 @@ describe("Phase 9 live Voice Agent env, DEMO_PHONE/FAMILY_PHONE, and HMAC webhoo
         }),
       }),
     );
-    expect(cooldownRes.status).toBe(200);
-    expect(await cooldownRes.json()).toEqual({ outcome: "daily_limit_skipped" });
-    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(6);
+    expect(sixthRes.status).toBe(200);
+    expect((await sixthRes.json()).outcome).toBe("family_called");
+    expect(fakes.sarvamCalls().filter((c) => c.request.callKind === "family")).toHaveLength(7);
   });
 
   test("returns { disabled: true } for family call when SARVAM_FAMILY_VOICE_AGENT_APP_ID is unset", async () => {

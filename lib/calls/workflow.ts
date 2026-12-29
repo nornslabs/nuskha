@@ -64,15 +64,6 @@ export function localDayKey(now = new Date(), offsetMinutes = 330): string {
   return localDate(now, offsetMinutes).toISOString().slice(0, 10);
 }
 
-function localDayBoundsIso(now: Date, offsetMinutes: number): { startIso: string; endIso: string } {
-  const local = localDate(now, offsetMinutes);
-  const startMs = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offsetMinutes * 60_000;
-  return {
-    startIso: new Date(startMs).toISOString(),
-    endIso: new Date(startMs + 86_400_000).toISOString(),
-  };
-}
-
 export function localTimeKey(now = new Date(), offsetMinutes = 330): string {
   return localDate(now, offsetMinutes).toISOString().slice(11, 16);
 }
@@ -638,7 +629,6 @@ export type WebhookOutcome =
         | "retry_scheduled"
         | "family_called"
         | "family_audio_sent"
-        | "daily_limit_skipped"
         | "failed";
       followUpAttemptId?: string;
       shareUrl?: string;
@@ -832,10 +822,6 @@ export async function processCallWebhook(
     "medicine";
 
   const dayKey = localDayKey(now, tzOffset);
-  const { startIso, endIso } = localDayBoundsIso(now, tzOffset);
-  if ((await database.countFamilyCallAttemptsBetween(prescription.id, startIso, endIso)) >= 5) {
-    return { outcome: "daily_limit_skipped" };
-  }
 
   const familyUserId = attempt.userId ?? prescription.userId ?? null;
   const [share, familyContext] = await Promise.all([
