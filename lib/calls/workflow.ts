@@ -11,7 +11,14 @@ import { isVoiceAgentConfigured, placeOutboundCall } from "@/lib/sarvam/voiceAge
 import { buildDoseTimeline } from "@/lib/schedule/timeline";
 import { getServices } from "@/lib/services";
 import { createShareLink } from "@/lib/share/workflow";
-import { listRecentReadings, listRefillRequests } from "@/lib/tools/store";
+import {
+  listAppointments,
+  listCallCardsForScan,
+  listMedicinePurchases,
+  listRecentReadings,
+  listRefillRequests,
+  listSideEffectReports,
+} from "@/lib/tools/store";
 import { decryptPhone, encryptPhone, maskEncryptedPhone, normalizePhone } from "./crypto";
 import type { CallAttemptStatus, CallConsentRecord, CallTakenStatus } from "./types";
 
@@ -284,6 +291,160 @@ async function loadCallMemory(
   };
 }
 
+const MAX_CONTEXT_TEXT = 2_000;
+
+function clipText(value: string, max = MAX_CONTEXT_TEXT): string {
+  const cleaned = value.replace(/\s+/gu, " ").trim();
+  if (cleaned.length <= max) return cleaned;
+  return `${cleaned.slice(0, max - 3).trimEnd()}...`;
+}
+
+type FamilyCallContext = {
+  medicines: string;
+  refill_requests: string;
+  side_effects: string;
+  appointments: string;
+  purchases: string;
+  readings: string;
+  patient_requests: string;
+  recent_calls: string;
+  recent_questions: string;
+  memory_notes: string;
+  reminder_times: string;
+  last_reading: string;
+  full_context: string;
+  contextSummary: string;
+};
+
+async function loadFamilyCallContext(
+  userId: string | null | undefined,
+  prescription: SavedPrescription,
+): Promise<FamilyCallContext> {
+  const medicines = prescription.medicines.map(sentenceFor).join(" ") || "none";
+  if (!userId) {
+    return {
+      medicines,
+      refill_requests: "none",
+      side_effects: "none",
+      appointments: "none",
+      purchases: "none",
+      readings: "none",
+      patient_requests: "none",
+      recent_calls: "none",
+      recent_questions: "none",
+      memory_notes: "none",
+      reminder_times: "none",
+      last_reading: "none",
+      full_context: medicines === "none" ? "none" : `Medicines: ${medicines}`,
+      contextSummary: "",
+    };
+  }
+
+  const database = getServices().database;
+  const person = prescription.person ?? undefined;
+  const [
+    memory,
+    refills,
+    sideEffects,
+    appointments,
+    readings,
+    purchases,
+    calls,
+    turns,
+    facts,
+    episodes,
+  ] = await Promise.all([
+    loadCallMemory(userId, prescription.id),
+    listRefillRequests(userId).catch(() => []),
+    listSideEffectReports(userId).catch(() => []),
+    listAppointments(userId).catch(() => []),
+    listRecentReadings(userId, 10).catch(() => []),
+    listMedicinePurchases(userId, prescription.id).catch(() => []),
+    listCallCardsForScan(prescription.id, userId).catch(() => []),
+    database.listScanTurns(prescription.id).catch(() => []),
+    database.listMemoryFacts(userId, person).catch(() => []),
+    database.listMemoryEpisodes(userId, person).catch(() => []),
+  ]);
+
+  const refillLines = refills.slice(0, 10).map((r) => {
+    const qty = r.quantity ? `${r.quantity}, ` : "";
+    return `refill for ${r.medicine} (${qty}${r.status})`;
+  });
+  const sideEffectLines = sideEffects
+    .slice(0, 10)
+    .map((s) => `side effect for ${s.medicine}: ${s.symptom}`);
+  const appointmentLines = appointments
+    .slice(0, 10)
+    .map((a) =>
+      `${a.type} appointment for ${a.item} on ${a.appointmentDate}${a.slot ? ` at ${a.slot}` : ""} (${a.status})`,
+    );
+  const purchaseLines = purchases.slice(0, 10).map((p) =>
+    p.requiredQty !== null
+      ? `${p.medicineName}: bought ${p.boughtQty} of ${p.requiredQty} ${p.unit}`
+      : `${p.medicineName}: bought ${p.boughtQty} ${p.unit}`,
+  );
+  const readingLines = readings.slice(0, 10).map((r) => `${r.kind} ${r.value}`);
+  const callLines = calls.slice(0, 5).map((c) => {
+    const summaryPart = c.summary ? `: ${clipText(c.summary, 220)}` : "";
+    return `${c.kind} call (${c.status})${summaryPart}`;
+  });
+  const turnLines = turns.slice(-6).map((t) =>
+    `Q: ${clipText(t.questionText, 120)} A: ${clipText(t.answerText, 180)}`,
+  );
+  const memoryLines = [
+    ...facts.slice(0, 10).map((f) => f.fact),
+    ...episodes.slice(0, 5).map((e) => e.summary),
+  ];
+
+  const requestLines = [...refillLines, ...sideEffectLines, ...appointmentLines];
+  const refill_requests = refillLines.length > 0 ? refillLines.join("; ") : "none";
+  const side_effects = sideEffectLines.length > 0 ? sideEffectLines.join("; ") : "none";
+  const appointmentsText = appointmentLines.length > 0 ? appointmentLines.join("; ") : "none";
+  const purchasesText = purchaseLines.length > 0 ? purchaseLines.join("; ") : "none";
+  const readingsText = readingLines.length > 0 ? readingLines.join("; ") : "none";
+  const patient_requests = requestLines.length > 0 ? requestLines.join("; ") : "none";
+  const recent_calls = callLines.length > 0 ? callLines.join(" | ") : "none";
+  const recent_questions = turnLines.length > 0 ? turnLines.join(" | ") : "none";
+  const memory_notes = memoryLines.length > 0 ? memoryLines.join("; ") : "none";
+
+  const fullParts: string[] = [];
+  if (medicines !== "none") fullParts.push(`Medicines: ${medicines}`);
+  if (refill_requests !== "none") fullParts.push(`Refills: ${refill_requests}`);
+  if (side_effects !== "none") fullParts.push(`Side effects: ${side_effects}`);
+  if (appointmentsText !== "none") fullParts.push(`Appointments: ${appointmentsText}`);
+  if (purchasesText !== "none") fullParts.push(`Purchases: ${purchasesText}`);
+  if (readingsText !== "none") fullParts.push(`Readings: ${readingsText}`);
+  if (memory.reminder_times !== "none") fullParts.push(`Reminders: ${memory.reminder_times}`);
+  if (recent_calls !== "none") fullParts.push(`Recent calls: ${recent_calls}`);
+  if (recent_questions !== "none") fullParts.push(`Recent questions: ${recent_questions}`);
+  if (memory_notes !== "none") fullParts.push(`Notes: ${memory_notes}`);
+
+  const summaryParts: string[] = [];
+  if (requestLines.length > 0) summaryParts.push(...requestLines);
+  if (purchaseLines.length > 0) summaryParts.push(`purchases: ${purchaseLines.join(", ")}`);
+  if (memory.last_reading !== "none") summaryParts.push(`latest reading: ${memory.last_reading}`);
+  if (callLines.length > 0) summaryParts.push(`recent calls: ${callLines.join("; ")}`);
+  if (turnLines.length > 0) summaryParts.push(`recent questions: ${turnLines.join("; ")}`);
+  if (memoryLines.length > 0) summaryParts.push(`notes: ${memoryLines.join("; ")}`);
+
+  return {
+    medicines: clipText(medicines),
+    refill_requests: clipText(refill_requests),
+    side_effects: clipText(side_effects),
+    appointments: clipText(appointmentsText),
+    purchases: clipText(purchasesText),
+    readings: clipText(readingsText),
+    patient_requests: clipText(patient_requests),
+    recent_calls: clipText(recent_calls),
+    recent_questions: clipText(recent_questions),
+    memory_notes: clipText(memory_notes),
+    reminder_times: memory.reminder_times,
+    last_reading: memory.last_reading,
+    full_context: clipText(fullParts.join(". "), 3_000) || "none",
+    contextSummary: summaryParts.length > 0 ? clipText(`Patient context: ${summaryParts.join("; ")}.`, 2_000) : "",
+  };
+}
+
 async function placeOutbound(input: {
   prescription: SavedPrescription;
   phone: string;
@@ -379,13 +540,24 @@ export async function placeFamilyCall(
   }
 
   const firstMedicine = prescription.medicines[0]?.name.value ?? "medicine";
-  const share = await createShareLink(
-    prescription.id,
-    null,
-    null,
-    prescription.userId ?? options.userId ?? null,
-  ).catch(() => null);
+  const [share, familyContext] = await Promise.all([
+    createShareLink(
+      prescription.id,
+      null,
+      null,
+      callUserId,
+    ).catch(() => null),
+    loadFamilyCallContext(callUserId, prescription),
+  ]);
   const safetyLine = prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language];
+  const who = prescription.person?.trim() || "Your family member";
+  const baseReport =
+    options.escalationReason === "side_effect"
+      ? `${who} reported a side effect with ${firstMedicine}. You can call them now.`
+      : options.escalationReason === "emergency"
+        ? `${who} raised an emergency alert. Please check on them right away.`
+        : buildFactualFamilyMessage(prescription.person, firstMedicine, "not_yet", false);
+  const report = familyContext.contextSummary ? `${baseReport} ${familyContext.contextSummary}` : baseReport;
 
   const result = await placeOutbound({
     prescription,
@@ -398,8 +570,22 @@ export async function placeFamilyCall(
       family_name: "Family",
       family_relation: prescription.person ?? "Patient",
       audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
-      report: buildFactualFamilyMessage(prescription.person, firstMedicine, "not_yet", false),
+      report,
       safety_line: safetyLine,
+      medicines: familyContext.medicines,
+      refill_requests: familyContext.refill_requests,
+      side_effects: familyContext.side_effects,
+      appointments: familyContext.appointments,
+      purchases: familyContext.purchases,
+      readings: familyContext.readings,
+      patient_requests: familyContext.patient_requests,
+      patient_refill_request: familyContext.contextSummary || "none",
+      recent_calls: familyContext.recent_calls,
+      recent_questions: familyContext.recent_questions,
+      memory_notes: familyContext.memory_notes,
+      reminder_times: familyContext.reminder_times,
+      last_reading: familyContext.last_reading,
+      full_context: familyContext.full_context,
     },
   });
 
@@ -651,14 +837,18 @@ export async function processCallWebhook(
     return { outcome: "daily_limit_skipped" };
   }
 
-  const share = await createShareLink(prescription.id, null, null, attempt.userId ?? prescription.userId ?? null).catch(
-    () => null,
-  );
+  const familyUserId = attempt.userId ?? prescription.userId ?? null;
+  const [share, familyContext] = await Promise.all([
+    createShareLink(prescription.id, null, null, familyUserId).catch(() => null),
+    loadFamilyCallContext(familyUserId, prescription),
+  ]);
   const escalationReason = sideEffect
     ? "side_effect"
     : rawTook === "no_not_yet" || taken === "not_yet"
       ? "no_not_yet"
       : "no_stopped";
+  const baseReport = buildFactualFamilyMessage(prescription.person, exactMedicine, taken, sideEffect);
+  const report = familyContext.contextSummary ? `${baseReport} ${familyContext.contextSummary}` : baseReport;
 
   const familyResult = await placeOutbound({
     prescription,
@@ -671,8 +861,22 @@ export async function processCallWebhook(
       family_name: outVars.family_name ?? "Family",
       family_relation: outVars.family_relation ?? prescription.person ?? "Patient",
       audio_link: share ? `${webhookBaseUrl()}${share.url}` : "",
-      report: buildFactualFamilyMessage(prescription.person, exactMedicine, taken, sideEffect),
+      report,
       safety_line: prescription.safetyLine ?? SAFETY_LINE_BY_LANGUAGE[prescription.language],
+      medicines: familyContext.medicines,
+      refill_requests: familyContext.refill_requests,
+      side_effects: familyContext.side_effects,
+      appointments: familyContext.appointments,
+      purchases: familyContext.purchases,
+      readings: familyContext.readings,
+      patient_requests: familyContext.patient_requests,
+      patient_refill_request: familyContext.contextSummary || "none",
+      recent_calls: familyContext.recent_calls,
+      recent_questions: familyContext.recent_questions,
+      memory_notes: familyContext.memory_notes,
+      reminder_times: familyContext.reminder_times,
+      last_reading: familyContext.last_reading,
+      full_context: familyContext.full_context,
     },
   });
 
